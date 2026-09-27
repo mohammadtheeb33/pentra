@@ -1,0 +1,276 @@
+# ADIS data model
+
+Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the private
+`adis` schema, which the Supabase Data API does not expose.
+
+- Models: `packages/database/models/`.
+- Repositories: `packages/database/repositories/`.
+- Migrations: `packages/database/migrations/versions/`.
+
+| Revision | Content |
+|---|---|
+| `23e849fe26bd` | `agents`, `security_events`, their indexes, row-level security |
+| `5b8e2c4f1a93` | Row-level security on `alembic_version` |
+| `8d71974ea3aa` | `feature_vectors`, its indexes, row-level security |
+| `c29a471f0d62` | `model_versions`, `model_version_events`, lifecycle constraints, immutable metadata/history triggers and RLS |
+| `d8f7a6b5c4e3` | `anomaly_results`, immutable fusion evidence, source foreign keys, unique result identity, pending-delivery index and RLS |
+
+## Model registry tables
+
+`adis.model_versions` is the sole catalog across model families. See
+[MODEL_REGISTRY.md](MODEL_REGISTRY.md) for lifecycle semantics and operator commands.
+
+| Columns | Type / rule |
+|---|---|
+| `id` | UUIDv7 application primary key |
+| `model_type`, `model_name`, `version` | Validated names; unique tuple; immutable identity |
+| `artifact_bucket`, `artifact_path`, `artifact_checksum` | Nullable before artifact registration; all present together afterward; SHA-256 is 64 lowercase hex characters |
+| `feature_schema_version`, `preprocessing_version` | Required compatibility identities |
+| `training_dataset`, `hyperparameters`, `metadata`, `metrics` | Required JSONB objects |
+| `training_started_at`, `training_completed_at` | Aware UTC timestamps; completion is nullable until artifact registration and cannot precede start |
+| `status` | CHECK: training, candidate, active, retired, failed |
+| `is_active` | Must equal `(status = 'active')`; partial unique index on active `model_type` |
+| `validated_at`, `activated_at` | Validation required for candidate/active/retired; activation time records latest promotion |
+| `created_at`, `updated_at` | Server timestamps; trigger updates `updated_at` on mutation |
+
+The update/delete trigger forbids identity changes and deletion, seals artifact/training
+metadata after artifact creation, freezes metrics after training, and validates lifecycle
+transitions. Retiring and activating use a transaction-scoped family lock plus the unique
+index. No cascading history deletion or implicit newest-version selection is permitted.
+
+`adis.model_version_events` holds UUIDv7 `id`, `version_id` (RESTRICT foreign key), `action`,
+`from_status`, `to_status`, `actor`, `reason`, and `created_at`. The service appends events
+in the same transaction as changes; a trigger rejects updates/deletes. Both tables have
+RLS with no Data API policies. Artifact objects live in private Supabase Storage, not in
+PostgreSQL. The Storage bucket/policy migration is separate from Alembic.
+
+## `adis.agents`
+
+A telemetry agent installed on a monitored host.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `uuid` | no | Primary key. UUIDv7 from the application, `gen_random_uuid()` for raw SQL. |
+| `name` | `varchar(255)` | no | |
+| `hostname` | `varchar(255)` | no | |
+| `os_type` | `varchar(32)` | no | `linux`, `windows`, `macos`, `other` (CHECK). |
+| `agent_version` | `varchar(64)` | no | |
+| `status` | `varchar(32)` | no | `pending` (default), `active`, `inactive`, `decommissioned` (CHECK). |
+| `first_seen`, `last_seen` | `timestamptz` | yes | Empty until the agent first reports; `last_seen >= first_seen` (CHECK). |
+| `created_at`, `updated_at` | `timestamptz` | no | `now()`; `updated_at` is refreshed by the ORM on every update. |
+
+Decommission agents through `status` rather than deleting them. Deleting an agent keeps
+its events and sets their `agent_id` to NULL.
+
+Rows are written by the normalizer from `system.agent_registered` events
+(`AgentRepository.register_agents`, [NORMALIZER.md](NORMALIZER.md#agent-registry)):
+
+| Method | Behavior |
+|---|---|
+| `register_agents(registrations)` | One `INSERT … ON CONFLICT (id) DO UPDATE`. New agents become `active`; known agents get the new attributes; `first_seen` only moves earlier and `last_seen` only later (`LEAST`/`GREATEST`); `decommissioned` is preserved. Several registrations of one agent in a batch keep the latest. |
+| `touch_agents({agent_id: seen_at})` | Moves `last_seen` of registered agents forward; unknown ids are ignored. |
+
+## `adis.security_events`
+
+One [canonical security event](EVENT_SCHEMA.md) per row, written by the
+[normalizer](NORMALIZER.md), which is the table's only writer. Its rows imply that the
+event was published to `adis.security.events`. **`payload` holds the complete canonical
+event as JSON, including `metadata.adis_ingestion`, and is authoritative.** The other columns are an indexed
+projection used for querying. `SecurityEventRecord.to_canonical()` rebuilds the event
+from `payload`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `uuid` | no | Primary key. Time-ordered UUIDv7 keeps inserts at the right edge of the index. |
+| `event_id` | `uuid` | no | Canonical `event_id`; UNIQUE, used for deduplication. |
+| `timestamp` | `timestamptz` | no | When the event occurred (source time, UTC). |
+| `received_at` | `timestamptz` | no | When ADIS received it. Retention is keyed on this column. |
+| `event_type` | `varchar(128)` | no | e.g. `authentication.login`. |
+| `source_type`, `source_name` | `varchar(64)`, `varchar(256)` | no | |
+| `agent_id` | `uuid` | yes | FK to `agents.id`, `ON DELETE SET NULL` (see [Agent linkage](#agent-linkage)). |
+| `host_id` | `varchar(255)` | yes | Nullable because the canonical schema allows events without a host. |
+| `severity_hint` | `varchar(16)` | yes | Nullable because the canonical field is optional. |
+| `src_ip`, `dst_ip` | `inet` | yes | IPv6 zone ids (`%eth0`) cannot be stored in `inet`. The column holds the address without the zone; `payload` keeps it. |
+| `src_port`, `dst_port` | `integer` | yes | 0–65535 (CHECK). |
+| `protocol` | `varchar(16)` | yes | Canonical protocol name. |
+| `payload` | `jsonb` | no | The full canonical event. |
+| `created_at` | `timestamptz` | no | Row insertion time. |
+
+Vocabulary columns (`severity_hint`, `protocol`) have no CHECK constraints: their values
+are validated by the canonical schema and grow with minor schema versions. Only
+invariants that never change (port ranges) are enforced in the database.
+
+### Indexes
+
+The table is append-heavy, so every index costs write throughput. There are seven
+secondary indexes, merged into composites wherever a query needs time ordering anyway:
+
+| Index | Definition | Serves |
+|---|---|---|
+| `uq_security_events_event_id` | `UNIQUE (event_id)` | Idempotent ingestion; `find_event` |
+| `ix_security_events_timestamp` | `btree (timestamp)` | `find_events_by_time_range` across all hosts; newest-first scans |
+| `ix_security_events_event_type_timestamp` | `btree (event_type, timestamp)` | Time ranges of one event type |
+| `ix_security_events_host_id_timestamp` | `btree (host_id, timestamp) WHERE host_id IS NOT NULL` | `find_events_by_host`: equality on host, range and order on time |
+| `ix_security_events_agent_id_timestamp` | `btree (agent_id, timestamp) WHERE agent_id IS NOT NULL` | Per-agent queries, and `ON DELETE SET NULL` without a table scan |
+| `ix_security_events_src_ip` / `_dst_ip` | `btree (src_ip)` / `(dst_ip) WHERE … IS NOT NULL` | Indicator lookups by address |
+| `ix_security_events_received_at_brin` | `BRIN (received_at)` | Retention deletes and ingest-time scans |
+
+- **Standalone `host_id`/`event_type`/`agent_id` indexes are not needed.** The composites
+  serve equality lookups through their leading column.
+- **Partial indexes skip rows where the column is NULL.** For example, most events have
+  no IP address, so the address indexes stay small.
+- **Time and address indexes are b-trees**, because the API needs ordered, limited reads
+  (`ORDER BY timestamp DESC LIMIT n`) and address equality.
+  - Subnet searches (`<<=`) would need a GiST `inet_ops` index. Add one only if hunting
+    queries require it.
+
+### Retention
+
+Rows are inserted in `received_at` order, which makes a BRIN index on that column
+extremely selective while staying a few pages in size.
+
+- Retention is keyed on `received_at`, not `timestamp`. Ingest time is set by ADIS,
+  while source timestamps can be skewed or forged: an attacker could otherwise backdate
+  events so they are purged early, or future-date them so they are kept forever.
+- Retention is a batched delete (the job and its setting are future work, OD-15):
+
+  ```sql
+  DELETE FROM adis.security_events
+  WHERE id IN (
+      SELECT id FROM adis.security_events
+      WHERE received_at < now() - interval '90 days'
+      LIMIT 10000
+  );
+  ```
+
+  Repeat until no rows are deleted. Because primary keys are time-ordered, the
+  primary-key pages emptied by the delete are reused by new inserts instead of
+  fragmenting the index.
+- **Partitioning** by time (dropping whole partitions) is the next step once volumes
+  demand it. It conflicts with the current global `UNIQUE (event_id)`, because PostgreSQL
+  requires unique constraints on partitioned tables to include the partition key.
+  Moving to it will therefore need a new deduplication strategy (OD-15).
+
+## Ingestion semantics
+
+`SecurityEventRepository` (`packages/database/repositories/security_events.py`):
+
+| Method | Behavior |
+|---|---|
+| `store_event(event)` | Inserts one canonical event; returns `False` if its `event_id` is already stored. |
+| `store_events_batch(events)` | One `INSERT … ON CONFLICT (event_id) DO NOTHING RETURNING event_id`, paged automatically by SQLAlchemy. Returns `BatchStoreResult(inserted, duplicates)` in input order; repeats within a batch count as duplicates. |
+| `find_event(event_id)` | By canonical `event_id`. |
+| `find_events_by_host(host_id, since=, until=, limit=, after=)` | Newest first, `since <= timestamp < until`. |
+| `find_events_by_time_range(start, end, event_type=, limit=, newest_first=, after=)` | Half-open `[start, end)`, optionally one event type. |
+| `find_payloads(event_ids)` | Stored payloads by `event_id`, used by the normalizer to tell duplicates from conflicts. |
+
+- **Idempotent.** Kafka delivery is at-least-once, so re-storing an event is a no-op, and
+  `inserted` tells the caller which events are new, for example to forward only those
+  downstream.
+- **No commits.** Repositories run inside the caller's unit of work
+  (`Database.transaction()`), so storing events and other database writes can be one
+  transaction.
+- **Bounded queries.** `limit` must be 1–1000. Datetimes must be timezone-aware, and
+  `start` must precede `end`.
+- **Deterministic order.** Results are ordered by `(timestamp, id)`.
+- **Keyset pagination.** To read beyond one page, pass
+  `after=EventCursor.after_record(page[-1])`. The next page continues strictly after
+  that `(timestamp, id)` in the query's direction, so reading page N costs the same as
+  page 1, rows sharing a timestamp are never skipped or repeated, and events inserted
+  between two reads never shift a page. The cursor must be timezone-aware.
+
+### Agent linkage
+
+The canonical `agent_id` is a free-form identifier; the column is a foreign key.
+
+- It is linked only when the canonical value is the UUID of a **registered** agent,
+  checked in one query per batch.
+- Otherwise the column is NULL and the original value stays in `payload`, and a warning
+  (`security_events_unregistered_agents`) records how many events referenced unknown
+  agents.
+- An unknown or spoofed agent id therefore never fails a batch with a foreign-key
+  violation. Events claiming to come from unregistered agents stay visible for analysis.
+
+## `adis.feature_vectors`
+
+The behavioral features of a host, computed when one of its events was received: one row
+per scored event and feature schema version, written by the
+[feature generator](FEATURE_GENERATOR.md), which is the table's only writer. A row
+implies that the vector was published to `adis.features`. The contract is
+`packages.features.EventFeatureVector` ([FEATURES.md](FEATURES.md)).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `uuid` | no | Primary key. Name-based UUID (version 5) of `(feature_schema_version, event_id)`: recomputing a vector gives the same id. |
+| `event_id` | `uuid` | no | The scored event (`security_events.event_id`). No foreign key: the normalizer publishes an event before its transaction commits, so a vector can be written first, and the tables may follow different retention. |
+| `host_id` | `varchar(255)` | no | The event's host. Events without a host get no vector. |
+| `window_start` | `timestamptz` | no | `window_end` minus the longest window (5 minutes); exclusive. |
+| `window_end` | `timestamptz` | no | The observation time: the event's time, `min(timestamp, received_at)`; inclusive. `window_start < window_end` (CHECK). |
+| `feature_schema_version` | `varchar(16)` | no | Feature set of `features`, `1.0`. `UNIQUE (event_id, feature_schema_version)`. |
+| `features` | `jsonb` | no | Every feature of the version, by name. Always a JSON object (CHECK); never partial. |
+| `created_at` | `timestamptz` | no | `now()`. |
+
+The observation's `known_at` is not stored: it is the event's `received_at`
+(`security_events.received_at`), and `adis.features` messages carry it.
+
+| Method (`FeatureVectorRepository`) | Behavior |
+|---|---|
+| `store_vectors(vectors)` | One `INSERT … ON CONFLICT (event_id, feature_schema_version) DO NOTHING RETURNING id`. Reports inserted and already stored ids; a stored vector is never rewritten. |
+| `find_features(ids)` | The stored `features` of the given vectors, to compare recomputations. |
+
+History for the feature generator comes from `security_events` through
+`SecurityEventRepository.find_host_history(host_id, since=, received_until=)`: a host's
+events with `timestamp > since` and `received_at <= received_until`, oldest first,
+keyset-paginated on `(timestamp, id)`, served by `ix_security_events_host_id_timestamp`.
+
+Indexes:
+
+| Index | Serves |
+|---|---|
+| `uq_feature_vectors_event_id` on `(event_id, feature_schema_version)` | Idempotent inserts |
+| `ix_feature_vectors_host_id_window_end` | A host's feature timeline |
+| `ix_feature_vectors_created_at_brin` | Retention deletes (rows arrive in `created_at` order) |
+
+## Authoritative anomaly results (Step 2.7)
+
+Alembic revision `d8f7a6b5c4e3` adds `adis.anomaly_results`. Its deterministic UUID and
+unique `(feature_vector_id, fusion_version)` identify one first-committed final result.
+Foreign keys to `feature_vectors.id` and `security_events.event_id` use `RESTRICT`;
+retention must archive/delete published anomaly rows before their inputs.
+
+The row stores host/source/schema identity, nullable missing IF/AE/statistical scores,
+mandatory bounded `final_score`, explicit degradation/reasons/effective weights, exact
+model versions, and the complete versioned result payload. The confidence column is
+reserved null. Original trace, producer and creation time produce an identical Kafka
+envelope on retry. `published_at` is the only mutable field and can transition once
+from pending to acknowledged. A database trigger protects evidence and completed delivery.
+
+Host/time, creation-time BRIN and a partial pending-delivery index serve history,
+retention and recovery queries. The table has RLS enabled with no client policies.
+See [FUSION.md](FUSION.md#postgresql-schema) for all columns, constraints, indexes and
+the commit → publish → receipt → input-acknowledgement sequence.
+
+## Access control
+
+- Every table has **row-level security enabled with no policies**.
+- The role that owns the tables and runs the migrations (Supabase `postgres`) is
+  unaffected. Any other role is denied by default, so the tables stay closed even if the
+  `adis` schema were ever exposed through the Data API.
+- Verified on the Supabase Postgres image (`tests/integration/database/test_supabase_roles.py`):
+  `anon` and `authenticated` have no privilege on the `adis` schema or its tables
+  (`agents`, `security_events`, `feature_vectors`), and
+  reading `adis.security_events` as either role fails with "permission denied".
+  `adis.alembic_version` also has RLS (revision `5b8e2c4f1a93`), so every table in the
+  schema denies other roles by default, as Supabase's security advisor expects.
+- A least-privilege `adis_app` role (OD-11) will need explicit grants and policies.
+
+## Changing the schema
+
+1. Change the models.
+2. Run `make db-revision m="describe the change"`, review the generated migration, and
+   write values literally rather than importing application code.
+3. Run `python -m pytest tests/unit/database/test_schema_migration.py`. It compares the
+   migration's SQL with the models without a database.
+4. With `TEST_DATABASE_URL` set, run `make test-integration`. It applies the migrations,
+   runs `alembic check` for drift, and exercises the repositories.
+5. Update this document.

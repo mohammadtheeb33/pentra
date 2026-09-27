@@ -1,0 +1,376 @@
+"""Runtime degradation, lineage rejection, bounded observability and durable Kafka ordering."""
+
+import asyncio
+from unittest.mock import patch
+
+import pytest
+
+from apps.detector.fusion import FusionRuntime
+from apps.detector.fusion_metrics import FusionMetrics
+from apps.detector.fusion_pipeline import FusionPipeline
+from apps.detector.interfaces import DetectorRuntime
+from packages.detection.errors import InvalidScoreError
+from packages.fusion.errors import (
+    DetectorUnavailableError,
+    FusionPersistenceError,
+    InvalidDetectorResultError,
+)
+from packages.fusion.policy import DETECTORS, DetectorName
+from packages.kafka import KafkaBatchConsumer, Topic, deserialize_envelope
+from packages.statistical.errors import BaselineIntegrityError, BaselineUnavailableError
+from tests.unit.detection.samples import sample
+from tests.unit.detection.test_service import FAST_RETRY, PARTITION, record_of
+from tests.unit.fusion.helpers import MemoryFusionStore, StubDetector, policy, results
+from tests.unit.kafka.fakes import (
+    ConsumerRecord,
+    FakeConsumerClient,
+    FakeProducerClient,
+    fake_producer,
+)
+
+
+def runtime(
+    store: MemoryFusionStore,
+    metrics: FusionMetrics,
+    *,
+    degraded: bool = False,
+    missing: tuple[DetectorName, ...] = (),
+) -> FusionRuntime:
+    """Runtime over typed result fakes, with explicit unavailable slots."""
+    detectors: dict[DetectorName, DetectorRuntime | None] = {
+        name: None if name in missing else StubDetector(result)
+        for name, result in results().items()
+    }
+    return FusionRuntime(
+        policy(fusion_mode="degraded" if degraded else "strict"),
+        detectors,
+        store=store,
+        metrics=metrics,
+    )
+
+
+@pytest.mark.parametrize("name", DETECTORS)
+@pytest.mark.parametrize(
+    "error",
+    [InvalidScoreError("invalid model execution"), BaselineUnavailableError("history unavailable")],
+)
+async def test_component_failure_is_explicit_in_degraded_mode(
+    name: DetectorName, error: Exception
+) -> None:
+    metrics, store = FusionMetrics(), MemoryFusionStore()
+    detectors = {
+        key: StubDetector(value, error if key == name else None) for key, value in results().items()
+    }
+    detector = FusionRuntime(
+        policy(fusion_mode="degraded"), detectors, store=store, metrics=metrics
+    )
+    output = await detector.detect_async(sample(1))
+    assert output.degraded
+    assert output.missing_detectors == (name,)
+    assert output.detector_results[name].score is None
+    assert metrics.registry.get_sample_value("adis_fusion_degraded_total") == 1
+    strict = FusionRuntime(policy(), detectors, store=store, metrics=FusionMetrics())
+    with pytest.raises(DetectorUnavailableError):
+        await strict.detect_async(sample(1))
+
+
+async def test_corrupt_history_and_invalid_results_are_fatal_even_when_degraded() -> None:
+    values = results()
+    for error in (BaselineIntegrityError("bad history"),):
+        detectors = {
+            name: StubDetector(value, error if name == "statistical" else None)
+            for name, value in values.items()
+        }
+        with pytest.raises(BaselineIntegrityError):
+            await FusionRuntime(
+                policy(fusion_mode="degraded"),
+                detectors,
+                store=MemoryFusionStore(),
+                metrics=FusionMetrics(),
+            ).detect_async(sample(1))
+    values["autoencoder"] = values["autoencoder"].model_copy(update={"host_id": "foreign-host"})
+    with pytest.raises(InvalidDetectorResultError):
+        await FusionRuntime(
+            policy(fusion_mode="degraded"),
+            {name: StubDetector(value) for name, value in values.items()},
+            store=MemoryFusionStore(),
+            metrics=FusionMetrics(),
+        ).detect_async(sample(1))
+
+
+async def test_startup_policy_and_database_readiness() -> None:
+    store, metrics = MemoryFusionStore(), FusionMetrics()
+    with pytest.raises(DetectorUnavailableError):
+        runtime(store, metrics, missing=("autoencoder",))
+    with pytest.raises(DetectorUnavailableError):
+        runtime(store, metrics, degraded=True, missing=DETECTORS)
+    detector = runtime(store, metrics, degraded=True, missing=("autoencoder", "statistical"))
+    assert await detector.healthy()
+    store.fail_find = OSError("db outage")
+    assert not await detector.healthy()
+
+
+async def test_durable_order_trace_and_completed_duplicate_skip() -> None:
+    store, metrics = MemoryFusionStore(), FusionMetrics()
+    detector = runtime(store, metrics)
+    sent = FakeProducerClient()
+    client = FakeConsumerClient(
+        batches=[{PARTITION: [record_of(), record_of(offset=1)]}], assigned={PARTITION}
+    )
+    consumer = KafkaBatchConsumer(lambda: client, topics=[Topic.FEATURES], group_id="fusion-test")
+    client.on_drained = consumer.request_stop
+    async with fake_producer(sent) as producer:
+        original = producer.publish
+
+        async def publish(*args: object, **kwargs: object) -> object:
+            assert store.saved is not None
+            assert not store.saved.published
+            assert not client.commits
+            return await original(*args, **kwargs)  # type: ignore[arg-type]
+
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        with patch.object(producer, "publish", side_effect=publish):
+            await consumer.run(pipeline)
+    assert client.commits == [{PARTITION: 2}]
+    assert store.operations == ["find", "save", "mark", "find"]
+    assert len(sent.sent) == 1
+    envelope = deserialize_envelope(sent.sent[0].value)
+    assert envelope.event_type == "detector.anomaly_fused"
+    assert envelope.event_version == 1
+    assert envelope.trace_id == "a" * 32
+    assert sent.sent[0].key == b"test-host"
+    assert envelope.payload["feature_vector_id"] == str(sample(1).id)
+    assert store.saved is not None
+    assert envelope == store.saved.envelope
+    assert metrics.registry.get_sample_value("adis_anomalies_total", {"outcome": "duplicate"}) == 1
+
+
+@pytest.mark.parametrize("crash_after_publish", [False, True])
+async def test_restart_replays_identical_saved_envelope_without_inference(
+    crash_after_publish: bool,
+) -> None:
+    store, metrics = MemoryFusionStore(), FusionMetrics()
+    detector = runtime(store, metrics)
+    sent = FakeProducerClient()
+    client = FakeConsumerClient(batches=[{PARTITION: [record_of()]}], assigned={PARTITION})
+    consumer = KafkaBatchConsumer(lambda: client, topics=[Topic.FEATURES], group_id="fusion-test")
+    async with fake_producer(sent) as producer:
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        if crash_after_publish:
+            store.fail_mark = FusionPersistenceError("crash after acknowledgement")
+            with pytest.raises(FusionPersistenceError):
+                await consumer.run(pipeline)
+        else:
+            with (
+                patch.object(
+                    producer, "publish", side_effect=RuntimeError("crash before publishing")
+                ),
+                pytest.raises(RuntimeError),
+            ):
+                await consumer.run(pipeline)
+        assert not client.commits
+        assert store.saved is not None
+        assert not store.saved.published
+        before = store.saved.envelope
+        with patch.object(
+            detector, "detect_async", side_effect=AssertionError("must not re-infer")
+        ):
+            await pipeline([record_of()])
+        delivered = await store.find(sample(1), detector.model_version)
+        assert delivered is not None
+        assert delivered.published
+        assert all(deserialize_envelope(item.value) == before for item in sent.sent)
+        assert len(sent.sent) == (2 if crash_after_publish else 1)
+
+
+async def test_database_outage_retries_before_inference_and_publication() -> None:
+    store, metrics = MemoryFusionStore(), FusionMetrics()
+    store.fail_find = OSError("private database details")
+    detector, sent = runtime(store, metrics), FakeProducerClient()
+    async with fake_producer(sent) as producer:
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        await pipeline([record_of()])
+    assert store.operations[:2] == ["find", "find"]
+    assert metrics.registry.get_sample_value("adis_fusion_database_retries_total") == 1
+    assert len(sent.sent) == 1
+
+
+async def test_broker_outage_shutdown_keeps_durable_pending_result_and_offset() -> None:
+    store, metrics, stopping = MemoryFusionStore(), FusionMetrics(), asyncio.Event()
+    detector, sent = runtime(store, metrics), FakeProducerClient()
+    client = FakeConsumerClient(batches=[{PARTITION: [record_of()]}], assigned={PARTITION})
+    consumer = KafkaBatchConsumer(lambda: client, topics=[Topic.FEATURES], group_id="fusion-test")
+    async with fake_producer(sent) as producer:
+
+        async def unavailable(*args: object, **kwargs: object) -> object:
+            stopping.set()
+            raise OSError("broker unavailable")
+
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=stopping,
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        with patch.object(producer, "publish", side_effect=unavailable):
+            await consumer.run(pipeline)
+    assert store.saved is not None
+    assert not store.saved.published
+    assert not client.commits
+    assert not sent.sent
+
+
+async def test_malformed_input_dlq_and_model_failure_not_dlq() -> None:
+    store, metrics, sent = MemoryFusionStore(), FusionMetrics(), FakeProducerClient()
+    detector = runtime(store, metrics)
+    async with fake_producer(sent) as producer:
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        await pipeline([ConsumerRecord(*PARTITION, offset=0, value=b"bad json")])
+        assert sent.sent[0].topic == "adis.deadletter"
+        assert not store.operations
+        with (
+            patch.object(
+                detector, "detect_async", side_effect=DetectorUnavailableError("strict abstention")
+            ),
+            pytest.raises(DetectorUnavailableError),
+        ):
+            await pipeline([record_of()])
+        assert len(sent.sent) == 1
+        assert store.saved is None
+
+
+async def test_idle_recovery_delivers_old_policy_without_input_or_rescoring() -> None:
+    store, metrics, sent = MemoryFusionStore(), FusionMetrics(), FakeProducerClient()
+    detector = runtime(store, metrics)
+    old = await detector.detect_async(sample(1))
+    await store.save(sample(1), old, producer="old-producer", trace_id="b" * 32)
+    newer = FusionRuntime(
+        policy(fusion_policy_revision="v2"),
+        {name: StubDetector(value) for name, value in results().items()},
+        store=store,
+        metrics=metrics,
+    )
+    async with fake_producer(sent) as producer:
+        pipeline = FusionPipeline(
+            detector=newer,
+            store=store,
+            producer=producer,
+            producer_name="new-producer",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        with patch.object(
+            newer, "detect_async", side_effect=AssertionError("recovery must not infer")
+        ):
+            await pipeline([])
+    output = deserialize_envelope(sent.sent[0].value)
+    assert output.trace_id == "b" * 32
+    assert output.producer == "old-producer"
+    assert output.payload["fusion_version"] == old.fusion_version
+    assert metrics.registry.get_sample_value("adis_anomalies_total", {"outcome": "complete"}) == 1
+
+
+async def test_delivery_receipt_database_outage_does_not_republish_in_same_attempt() -> None:
+    store, metrics, sent = MemoryFusionStore(), FusionMetrics(), FakeProducerClient()
+    store.fail_mark = OSError("database unavailable after Kafka acknowledgement")
+    detector = runtime(store, metrics)
+    async with fake_producer(sent) as producer:
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        await pipeline([record_of()])
+    assert store.operations[-2:] == ["mark", "mark"]
+    assert len(sent.sent) == 1
+
+
+async def test_kafka_recovers_without_rescoring_or_early_input_commit() -> None:
+    store, metrics, sent = MemoryFusionStore(), FusionMetrics(), FakeProducerClient()
+    detector = runtime(store, metrics)
+    client = FakeConsumerClient(batches=[{PARTITION: [record_of()]}], assigned={PARTITION})
+    consumer = KafkaBatchConsumer(lambda: client, topics=[Topic.FEATURES], group_id="fusion-test")
+    client.on_drained = consumer.request_stop
+    async with fake_producer(sent) as producer:
+        original = producer.publish
+        calls = 0
+
+        async def publish(*args: object, **kwargs: object) -> object:
+            nonlocal calls
+            calls += 1
+            assert not client.commits
+            if calls == 1:
+                raise OSError("broker unavailable")
+            return await original(*args, **kwargs)  # type: ignore[arg-type]
+
+        pipeline = FusionPipeline(
+            detector=detector,
+            store=store,
+            producer=producer,
+            producer_name="fusion",
+            consumer_group="fusion-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+        )
+        with patch.object(producer, "publish", side_effect=publish):
+            await consumer.run(pipeline)
+    assert client.commits == [{PARTITION: 1}]
+    assert store.operations.count("save") == 1
+    assert len(sent.sent) == 1
+    assert metrics.registry.get_sample_value("adis_fusion_publish_retries_total") == 1

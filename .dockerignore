@@ -1,0 +1,34 @@
+# The image needs pyproject.toml, README.md, apps/, packages/ and ml/ only.
+# Secrets and local state never enter the build context.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.git
+.github
+.venv
+venv
+.verification
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov
+**/__pycache__
+**/*.py[cod]
+build
+dist
+*.egg-info
+frontend
+docs
+tests
+scripts
+supabase
+infrastructure
+ml/models
+ml/experiments
+ml/datasets
+mlruns
+mlartifacts

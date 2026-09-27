@@ -1,0 +1,143 @@
+# ADIS continuous integration.
+#
+# - checks: lint, format, strict typing and unit tests (no services).
+# - integration: the integration and end-to-end suites against disposable Kafka,
+#   PostgreSQL and Redis containers. ADIS_REQUIRE_SERVICES=1 turns every "service not
+#   configured" skip into a failure, so the critical tests can never pass by skipping.
+# - supabase-fidelity: the database suite against the Supabase Postgres image (roles,
+#   grants, row-level security), also through the transaction-pooler code path.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade "pip>=25.1"
+          python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --editable . --group dev
+      - name: Lint
+        run: |
+          python -m ruff check .
+          python -m ruff format --check .
+      - name: Type check
+        run: python -m mypy
+      - name: Unit tests
+        run: python -m pytest tests/unit -q
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: checks
+    env:
+      ADIS_REQUIRE_SERVICES: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade "pip>=25.1"
+          python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --editable . --group dev
+      - name: Generate throwaway secrets
+        run: |
+          python - <<'EOF' >> "$GITHUB_ENV"
+          import secrets
+          for name in ("TEST_POSTGRES_PASSWORD", "REDIS_PASSWORD"):
+              value = secrets.token_urlsafe(24)
+              print(f"::add-mask::{value}")
+              print(f"{name}={value}")
+          EOF
+      - name: Start test infrastructure
+        run: docker compose --profile test up -d --wait kafka postgres-test redis
+      - name: Integration tests
+        env:
+          TEST_KAFKA_BOOTSTRAP_SERVERS: 127.0.0.1:9092
+        run: |
+          export TEST_DATABASE_URL="postgresql://adis_test:${TEST_POSTGRES_PASSWORD}@127.0.0.1:55432/adis_test"
+          export TEST_REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:6379/15"
+          python -m pytest tests/integration -m "not storage" -q
+      - name: End-to-end tests
+        env:
+          TEST_E2E: "1"
+          TEST_KAFKA_BOOTSTRAP_SERVERS: 127.0.0.1:9092
+        run: |
+          export TEST_DATABASE_URL="postgresql://adis_test:${TEST_POSTGRES_PASSWORD}@127.0.0.1:55432/adis_test"
+          python -m pytest tests/e2e -q
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose --profile test logs --tail=200
+      - name: Stop test infrastructure
+        if: always()
+        run: docker compose --profile test down --volumes
+
+  supabase-fidelity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: checks
+    env:
+      ADIS_REQUIRE_SERVICES: "1"
+      TEST_DATABASE_IS_SUPABASE: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        transaction_pooler: ["false", "true"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade "pip>=25.1"
+          python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --editable . --group dev
+      - name: Generate a throwaway secret
+        run: |
+          python - <<'EOF' >> "$GITHUB_ENV"
+          import secrets
+          value = secrets.token_urlsafe(24)
+          print(f"::add-mask::{value}")
+          print(f"TEST_SUPABASE_DB_PASSWORD={value}")
+          EOF
+      - name: Start Supabase Postgres
+        run: docker compose --profile supabase-test up -d --wait supabase-db-test
+      - name: Database tests on Supabase Postgres
+        env:
+          DB_TRANSACTION_POOLER: ${{ matrix.transaction_pooler }}
+        run: |
+          export TEST_DATABASE_URL="postgresql://postgres:${TEST_SUPABASE_DB_PASSWORD}@127.0.0.1:55433/postgres"
+          python -m pytest tests/integration/database -q
+      - name: Private Storage and registry fidelity
+        if: matrix.transaction_pooler == 'false'
+        run: python scripts/storage_test.py
+      - name: Stop Supabase Postgres
+        if: always()
+        run: docker compose --profile supabase-test down --volumes

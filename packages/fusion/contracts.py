@@ -1,0 +1,217 @@
+"""Normalized validated contributions and authoritative final anomaly event v1."""
+
+import hashlib
+import json
+import math
+from typing import Annotated, Literal, Self
+from uuid import UUID, uuid5
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
+
+from packages.autoencoder.result import AEInferenceResult
+from packages.detection.result import InferenceResult
+from packages.events import EventEnvelope
+from packages.events.canonical.v1 import Identifier, UtcDatetime
+from packages.features import EventFeatureVector
+from packages.fusion.errors import InvalidDetectorResultError
+from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy, Score
+from packages.statistical.result import StatisticalResult
+
+NAMESPACE = UUID("b83f71bf-738f-4d9a-9c74-8310084816c3")
+DetectorResult = InferenceResult | AEInferenceResult | StatisticalResult
+MissingReason = Literal[
+    "not_loaded", "inference_failed", "history_unavailable", "insufficient_history"
+]
+ReasonCode = Literal[
+    "HIGH_IF_SCORE",
+    "HIGH_AE_RECONSTRUCTION_ERROR",
+    "HIGH_STATISTICAL_DEVIATION",
+    "MULTI_MODEL_AGREEMENT",
+    "DEGRADED_MODEL_SET",
+]
+
+
+def input_fingerprint(vector: EventFeatureVector) -> str:
+    """Bind replay identity to all canonical content, including observation knowledge time."""
+    return hashlib.sha256(
+        json.dumps(vector.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def anomaly_id(vector_id: UUID, fusion_version: str) -> UUID:
+    """One first-committed authoritative result per feature and policy version."""
+    return uuid5(NAMESPACE, f"{vector_id}/{fusion_version}")
+
+
+class ModelIdentity(BaseModel):
+    """Exact detector version and, for statistics, policy/baseline fingerprints."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    name: str
+    version: str
+    registry_version_id: UUID | None = None
+    policy_fingerprint: str | None = None
+    baseline_fingerprint: str | None = None
+
+
+class Contribution(BaseModel):
+    """A validated score or explicit abstention, with the original result snapshot."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    score: Score | None
+    missing_reason: MissingReason | None
+    model: ModelIdentity | None
+    result_id: UUID | None
+    result: dict[str, JsonValue] | None
+
+
+def contribution(
+    name: DetectorName, result: DetectorResult, vector: EventFeatureVector, *, expected_version: str
+) -> Contribution:
+    """Adapt stable public contracts, rejecting forged/invalid results rather than clipping."""
+    try:
+        checked: DetectorResult
+        if name == "isolation_forest" and isinstance(result, InferenceResult):
+            checked = InferenceResult.model_validate(result.model_dump(warnings=False))
+        elif name == "autoencoder" and isinstance(result, AEInferenceResult):
+            checked = AEInferenceResult.model_validate(result.model_dump(warnings=False))
+        elif name == "statistical" and isinstance(result, StatisticalResult):
+            checked = StatisticalResult.model_validate(result.model_dump(warnings=False))
+        else:
+            raise ValueError("wrong detector result type")
+        if (
+            checked.feature_vector_id != vector.id
+            or checked.event_id != vector.event_id
+            or checked.host_id != vector.host_id
+            or checked.feature_schema_version != vector.feature_schema_version
+        ):
+            raise ValueError("detector result lineage mismatch")
+        missing: MissingReason | None = None
+        version: str
+        if isinstance(checked, StatisticalResult):
+            version = checked.algorithm_version
+            raw_score = (
+                result.statistical_anomaly_score if isinstance(result, StatisticalResult) else None
+            )
+            identity = ModelIdentity(
+                name="statistical",
+                version=version,
+                policy_fingerprint=checked.policy_fingerprint,
+                baseline_fingerprint=checked.baseline_fingerprint,
+            )
+            if checked.observation_time != vector.window_end or checked.known_at != vector.known_at:
+                raise ValueError("statistical observation mismatch")
+            if checked.insufficient_history:
+                missing = "insufficient_history"
+        else:
+            version = checked.model_version
+            if not isinstance(result, InferenceResult | AEInferenceResult):
+                raise ValueError("wrong scored result type")
+            raw_score = result.anomaly_score
+            identity = ModelIdentity(
+                name=(checked.registry_model_name or checked.model_name)
+                if isinstance(checked, InferenceResult)
+                else checked.model_name,
+                version=version,
+                registry_version_id=checked.registry_version_id,
+            )
+        if version != expected_version or type(raw_score) not in (int, float):
+            raise ValueError("detector version or score type mismatch")
+        # Validate the raw value before warm-up abstention can hide an invalid output.
+        valid = Contribution(
+            score=raw_score,
+            missing_reason=None,
+            model=identity,
+            result_id=checked.id,
+            result=checked.model_dump(mode="json"),
+        )
+        return (
+            valid.model_copy(update={"score": None, "missing_reason": missing})
+            if missing
+            else valid
+        )
+    except (ValueError, TypeError, AttributeError, ValidationError):
+        raise InvalidDetectorResultError(
+            "invalid detector result, lineage or model version"
+        ) from None
+
+
+class FusionResult(BaseModel):
+    """Complete immutable scoring evidence; confidence is omitted as scientifically unsupported."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+    feature_vector_id: UUID
+    event_id: UUID
+    host_id: Identifier
+    feature_schema_version: str
+    input_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    fusion_version: str
+    policy: FusionPolicy
+    if_score: Score | None
+    ae_score: Score | None
+    stat_score: Score | None
+    final_anomaly_score: Score
+    degraded: bool
+    missing_detectors: Annotated[tuple[DetectorName, ...], Field(max_length=3)]
+    effective_weights: dict[DetectorName, Score]
+    reason_codes: Annotated[tuple[ReasonCode, ...], Field(max_length=5)]
+    model_versions: dict[DetectorName, ModelIdentity | None]
+    detector_results: dict[DetectorName, Contribution]
+    created_at: UtcDatetime
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.fusion_version != self.policy.version:
+            raise ValueError("fusion version disagrees with policy")
+        if any(
+            set(values) != set(DETECTORS)
+            for values in (
+                self.detector_results,
+                self.model_versions,
+                self.effective_weights,
+            )
+        ):
+            raise ValueError("fusion evidence must describe each detector")
+        missing = tuple(name for name in DETECTORS if self.detector_results[name].score is None)
+        if self.missing_detectors != missing or self.degraded != bool(missing):
+            raise ValueError("fusion degradation disagrees with inputs")
+        total = math.fsum(self.policy.weights[name] for name in DETECTORS if name not in missing)
+        if total <= 0 or (self.policy.mode == "strict" and missing):
+            raise ValueError("fusion evidence violates availability policy")
+        for name, component_score in zip(
+            DETECTORS, (self.if_score, self.ae_score, self.stat_score), strict=True
+        ):
+            item = self.detector_results[name]
+            expected_weight = 0.0 if name in missing else self.policy.weights[name] / total
+            if (
+                item.score != component_score
+                or self.model_versions[name] != item.model
+                or self.effective_weights[name] != expected_weight
+                or (item.score is None) != (item.missing_reason is not None)
+            ):
+                raise ValueError("fusion evidence disagrees with components or weights")
+        expected = math.fsum(
+            self.effective_weights[name] * item.score
+            for name, item in self.detector_results.items()
+            if item.score is not None
+        ) / math.fsum(self.effective_weights.values())
+        if self.final_anomaly_score != expected:
+            raise ValueError("final score disagrees with saved evidence")
+        return self
+
+    @property
+    def id(self) -> UUID:
+        """Deterministic logical identity; inference times/model reloads do not replace a row."""
+        return anomaly_id(self.feature_vector_id, self.fusion_version)
+
+    def to_envelope(self, *, producer: str, trace_id: str) -> EventEnvelope:
+        """Distinguish final results from independent component events on the same topic."""
+        return EventEnvelope(
+            event_id=self.id,
+            event_type="detector.anomaly_fused",
+            event_version=1,
+            timestamp=self.created_at,
+            producer=producer,
+            trace_id=trace_id,
+            payload={**self.model_dump(mode="json"), "id": str(self.id)},
+        )

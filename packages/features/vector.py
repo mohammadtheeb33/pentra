@@ -1,0 +1,70 @@
+"""The feature vector: one host's behavioral features at one point in time."""
+
+from typing import Any, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from packages.events.canonical.v1 import Identifier, UtcDatetime
+from packages.features.catalog import FEATURE_NAMES, FEATURE_SET_VERSION, FEATURES_BY_NAME
+from packages.features.observation import ObservationPoint, ensure_observable
+
+
+def _feature(name: str) -> Any:  # noqa: ANN401 - returns a pydantic FieldInfo, typed as Any
+    """Declare a vector field from its catalog spec, so bounds and docs cannot drift."""
+    spec = FEATURES_BY_NAME[name]
+    constraints: dict[str, Any] = {"strict": True, "ge": 0}
+    if spec.maximum is not None:
+        constraints["le"] = spec.maximum
+    if spec.type.value_type is float:
+        constraints["allow_inf_nan"] = False
+    return Field(description=spec.description, **constraints)
+
+
+class FeatureVector(BaseModel):
+    """Behavioral features of one host as of one observation point (feature set 1.0).
+
+    Every feature is required: a vector is never partially filled with defaults. Field
+    order after the observation fields is the catalog order (``FEATURE_NAMES``).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    feature_set_version: Literal["1.0"] = Field(
+        default=FEATURE_SET_VERSION, description="Feature set the values belong to."
+    )
+    host_id: Identifier = Field(description="Host whose behavior is described.")
+    as_of: UtcDatetime = Field(description="End of every window (inclusive).")
+    known_at: UtcDatetime = Field(description="Only events received by then contributed.")
+
+    failed_logins_1m: int = _feature("failed_logins_1m")
+    failed_logins_5m: int = _feature("failed_logins_5m")
+    successful_logins_5m: int = _feature("successful_logins_5m")
+    unique_source_ips_5m: int = _feature("unique_source_ips_5m")
+    unique_destination_ports_5m: int = _feature("unique_destination_ports_5m")
+    connection_count_1m: int = _feature("connection_count_1m")
+    connection_count_5m: int = _feature("connection_count_5m")
+    bytes_sent_5m: int = _feature("bytes_sent_5m")
+    bytes_received_5m: int = _feature("bytes_received_5m")
+    process_spawn_count_5m: int = _feature("process_spawn_count_5m")
+    unique_processes_5m: int = _feature("unique_processes_5m")
+    event_rate: float = _feature("event_rate")
+    hour_of_day: int = _feature("hour_of_day")
+    day_of_week: int = _feature("day_of_week")
+
+    @model_validator(mode="after")
+    def _observable(self) -> Self:
+        ensure_observable(self.as_of, self.known_at)
+        return self
+
+    @property
+    def observation(self) -> ObservationPoint:
+        """The observation point the vector was computed for."""
+        return ObservationPoint(host_id=self.host_id, as_of=self.as_of, known_at=self.known_at)
+
+    def feature_values(self) -> dict[str, int | float]:
+        """Return the features by name, in catalog order."""
+        return {name: getattr(self, name) for name in FEATURE_NAMES}
+
+    def as_array(self) -> tuple[float, ...]:
+        """Return the feature values as floats in catalog order, for numeric models."""
+        return tuple(float(getattr(self, name)) for name in FEATURE_NAMES)

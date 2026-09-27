@@ -1,0 +1,105 @@
+"""Training-fitted log/standard scaling over the existing canonical numeric encoding."""
+
+import math
+from collections.abc import Sequence
+from typing import Annotated, Literal, Self
+
+import numpy as np
+from numpy.typing import NDArray
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from packages.detection.errors import InvalidFeatureError, SchemaMismatchError
+from packages.detection.preprocessing import (
+    MATRIX_FEATURE_NAMES,
+    FeaturePreprocessor,
+    PreprocessingMetadata,
+)
+from packages.features import FEATURE_NAMES, FEATURE_SET_VERSION, FeatureVector
+from packages.features.catalog import FEATURE_CATALOG
+
+PREPROCESSING_VERSION = "autoencoder-1.0"
+LOG_INDICES = tuple(i for i, spec in enumerate(FEATURE_CATALOG) if spec.aggregation_window)
+Finite = Annotated[float, Field(allow_inf_nan=False)]
+
+
+class ScalerMetadata(BaseModel):
+    """Persisted training-only statistics, input ordering and deterministic encoding."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True, strict=True)
+    preprocessing_version: Literal["autoencoder-1.0"] = "autoencoder-1.0"
+    feature_schema_version: str = FEATURE_SET_VERSION
+    feature_names: tuple[str, ...] = FEATURE_NAMES
+    matrix_feature_names: tuple[str, ...] = MATRIX_FEATURE_NAMES
+    encoding: Literal["log1p-windowed-cyclic-standard"] = "log1p-windowed-cyclic-standard"
+    missing_value_strategy: Literal["reject"] = "reject"
+    dtype: Literal["float32"] = "float32"
+    means: tuple[Finite, ...]
+    stddevs: tuple[Annotated[float, Field(ge=0, allow_inf_nan=False)], ...]
+    scale_floor: Annotated[float, Field(ge=1e-6, le=1, allow_inf_nan=False)]
+    fitted_count: Annotated[int, Field(ge=2)]
+
+    @model_validator(mode="after")
+    def _dimensions(self) -> Self:
+        if len(self.means) != len(self.matrix_feature_names) or len(self.stddevs) != len(
+            self.matrix_feature_names
+        ):
+            raise ValueError("scaler statistics must match the encoded feature count")
+        log_max = math.log1p(float(np.finfo(np.float32).max))
+        for index, (mean, stddev) in enumerate(zip(self.means, self.stddevs, strict=True)):
+            bound = log_max if index in LOG_INDICES else 1.0
+            if (
+                abs(mean) > bound + 1e-6
+                or stddev > bound + 1e-6
+                or (index in LOG_INDICES and mean < 0)
+            ):
+                raise ValueError("scaler statistics exceed the encoded feature range")
+        return self
+
+    def validate_compatibility(self) -> None:
+        """Reject unknown schemas/order instead of silently rearranging learned inputs."""
+        if (
+            self.feature_schema_version != FEATURE_SET_VERSION
+            or self.feature_names != FEATURE_NAMES
+            or self.matrix_feature_names != MATRIX_FEATURE_NAMES
+        ):
+            raise SchemaMismatchError("unsupported Autoencoder feature schema or ordering")
+
+
+def encoded_features(vectors: Sequence[FeatureVector]) -> NDArray[np.float64]:
+    """Reuse strict canonical/calendar encoding, then log1p nonnegative window features."""
+    matrix = FeaturePreprocessor(PreprocessingMetadata()).transform(vectors).astype(np.float64)
+    matrix[:, LOG_INDICES] = np.log1p(matrix[:, LOG_INDICES])
+    return matrix
+
+
+class AEPreprocessor:
+    """Immutable fitted transform; inference never estimates or updates statistics."""
+
+    def __init__(self, metadata: ScalerMetadata) -> None:
+        self.metadata = ScalerMetadata.model_validate(metadata.model_dump())
+        self.metadata.validate_compatibility()
+
+    @classmethod
+    def fit(cls, training: Sequence[FeatureVector], *, scale_floor: float = 0.1) -> Self:
+        """Fit population mean/stddev on explicitly selected normal training vectors only."""
+        if len(training) < 2:
+            raise ValueError("scaler needs at least two normal training vectors")
+        matrix = encoded_features(training)
+        return cls(
+            ScalerMetadata(
+                means=tuple(float(value) for value in matrix.mean(axis=0)),
+                stddevs=tuple(float(value) for value in matrix.std(axis=0)),
+                scale_floor=scale_floor,
+                fitted_count=len(training),
+            )
+        )
+
+    def transform(self, vectors: Sequence[FeatureVector]) -> NDArray[np.float32]:
+        """Apply the persisted transform without clipping away out-of-distribution values."""
+        matrix = encoded_features(vectors)
+        means = np.asarray(self.metadata.means, dtype=np.float64)
+        scales = np.maximum(self.metadata.stddevs, self.metadata.scale_floor)
+        scaled = (matrix - means) / scales
+        if not np.isfinite(scaled).all() or np.any(np.abs(scaled) > np.finfo(np.float32).max):
+            raise InvalidFeatureError("Autoencoder preprocessing produced invalid values")
+        return scaled.astype(np.float32)

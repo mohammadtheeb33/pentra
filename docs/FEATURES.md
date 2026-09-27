@@ -1,0 +1,236 @@
+# Behavioral features
+
+ADIS describes each host's recent behavior as a **feature vector**: a fixed set of
+numbers computed from its canonical events. Anomaly models (Phase 2) learn from
+these vectors and score them. The same definitions compute them online, in the
+[feature generator](FEATURE_GENERATOR.md), and offline, for training, so the two can never
+disagree.
+
+The code is in `packages/features/`:
+
+| Module | Contents |
+|---|---|
+| `spec.py` | `FeatureSpec`, `FeatureType` and `DefaultBehavior`: what a feature is |
+| `catalog.py` | Feature set 1.0: the 14 specs, in vector order, and `FEATURE_SET_VERSION` |
+| `observation.py` | `ObservationPoint` and the visibility rules that prevent future-data leakage |
+| `functions.py` | One pure function per feature |
+| `vector.py` | `FeatureVector`, the model of one host's features at one point in time |
+| `extractor.py` | `extract_feature_vector` and `compute_feature`, which bind each spec to its function |
+| `rolling.py` | `HostFeatureState`: the same values, computed incrementally for streams ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#rolling-statistics)) |
+| `record.py` | `EventFeatureVector`: one event's vector as stored in `feature_vectors` and sent on `adis.features`, with its deterministic id |
+
+This package only defines and computes features. Step 2.3's
+[Isolation Forest](ISOLATION_FOREST.md) consumes this contract without recomputing raw telemetry.
+
+## Why `packages/` and not `apps/detector`
+
+The online stream (`apps/feature_generator`, feeding the detector) and offline training
+(`ml/training`) must compute features with one implementation. Two implementations drift, and a model then scores
+values it was never trained on (training/serving skew). `ml` may import `packages/*` but
+never `apps/*` ([ARCHITECTURE.md §10](ARCHITECTURE.md#10-repository-layout-and-dependency-rules)),
+so the features are a shared package. This is an addition to the CLAUDE.md layout.
+
+## Feature definitions
+
+Every feature has a `FeatureSpec`:
+
+| Field | Meaning |
+|---|---|
+| `name` | Stable name, `^[a-z][a-z0-9_]{0,63}$`. It carries the window (`_1m`, `_5m`). |
+| `type` | `count`, `distinct_count`, `sum`, `rate` (float) or `cyclic` (a calendar position). Values are integers except for `rate`. |
+| `description` | The exact meaning, including which events count and which are skipped. |
+| `aggregation_window` | The look-back window ending at the observation time, or `None` for calendar features. |
+| `default_behavior` | `zero_when_empty` or `always_defined` (see below). |
+| `default_value` | The value for an empty window: `0` (`0.0` for rates), or `None` when always defined. |
+| `unit` | Unit of the value, for display. |
+| `source_categories` | The canonical event categories the feature reads. |
+| `maximum` | Inclusive upper bound, if any. Every feature is `>= 0`. |
+
+The spec validates itself. Windowed features need a positive window, source categories
+and `zero_when_empty` with a zero default. Calendar features have no window, no sources,
+no default, and a maximum.
+
+### Default behavior
+
+- **`zero_when_empty`**: no qualifying events in the window gives `0`. No activity is an
+  observation, not missing data.
+  - Qualifying events that lack the aggregated attribute are *skipped*, not counted as
+    zero. Examples are a flow without `bytes_sent` for `bytes_sent_5m`, and a login
+    attempt without `src_ip` for `unique_source_ips_5m`.
+- **`always_defined`**: computed from the observation time alone, so there is never a
+  missing value.
+
+A `FeatureVector` never falls back to defaults: every feature is required, so a
+half-filled vector is rejected instead of being silently padded with zeros.
+
+### Feature set 1.0
+
+Every feature is computed per host (`host_id`). Events are recognized by category and
+`event_type`. A type matches its base type or a dotted subtype: `authentication.login.ssh`
+is a login attempt, while `authentication.logout` and `authentication.logins_summary`
+are not.
+
+| # | Name | Type | Window | Default | Definition |
+|---|---|---|---|---|---|
+| 1 | `failed_logins_1m` | count | 1 min | 0 | Login attempts (`authentication.login`) with `success=false` |
+| 2 | `failed_logins_5m` | count | 5 min | 0 | Same, over 5 minutes |
+| 3 | `successful_logins_5m` | count | 5 min | 0 | Login attempts with `success=true` |
+| 4 | `unique_source_ips_5m` | distinct_count | 5 min | 0 | Distinct `src_ip` of login attempts and connections; attempts without `src_ip` are skipped |
+| 5 | `unique_destination_ports_5m` | distinct_count | 5 min | 0 | Distinct `(protocol, dst_port)` pairs of connections (tcp/53 and udp/53 are two); portless flows are skipped |
+| 6 | `connection_count_1m` | count | 1 min | 0 | Connections: network events of type `network.flow` or `network.connection_opened` |
+| 7 | `connection_count_5m` | count | 5 min | 0 | Same, over 5 minutes |
+| 8 | `bytes_sent_5m` | sum | 5 min | 0 | Sum of `bytes_sent` of connections; missing counters skipped |
+| 9 | `bytes_received_5m` | sum | 5 min | 0 | Sum of `bytes_received` of connections; missing counters skipped |
+| 10 | `process_spawn_count_5m` | count | 5 min | 0 | Process events of type `process.started` |
+| 11 | `unique_processes_5m` | distinct_count | 5 min | 0 | Distinct `process_name` (exact, case-sensitive) of process events of any type |
+| 12 | `event_rate` | rate | 5 min | 0.0 | The host's events of every category per minute, averaged over 5 minutes |
+| 13 | `hour_of_day` | cyclic | none | always defined | Hour of `as_of` in UTC, 0–23 |
+| 14 | `day_of_week` | cyclic | none | always defined | Day of `as_of` in UTC, Monday = 0 … Sunday = 6 |
+
+The recognized event types are the constants `LOGIN_EVENT_TYPE`,
+`CONNECTION_EVENT_TYPES` and `PROCESS_SPAWN_EVENT_TYPE` in `functions.py`. Connection
+closings are not connections, so a source that reports both the opening and the closing
+of a connection is counted once.
+
+**Model hints.** `cyclic` features should be encoded cyclically (for example sine and
+cosine), because 23:00 is next to 00:00. `count` and `sum` features are heavy-tailed, so
+a log transform usually helps. These choices belong to the models, not to the vector.
+
+## Avoiding future-data leakage
+
+A feature is always computed **as of an `ObservationPoint`** `(host_id, as_of, known_at)`:
+
+- `as_of` is where every window ends (inclusive);
+- `known_at` is the latest `received_at` that may contribute, and must be `>= as_of`.
+
+An event contributes only when all the following hold. `window_events` is the only way
+feature functions read events, so every feature obeys the same rules.
+
+1. **Event time.** An event sits at `event_time = min(timestamp, received_at)`. A source
+   cannot place an event after the moment ADIS received it, so a forged future timestamp
+   does not move an event out of its windows.
+2. **Nothing from the future.** `event_time <= as_of`.
+3. **Nothing unknown.** `received_at <= known_at`. An event that happened in the window
+   but arrived later was not known to an online detector at that point, so it must not
+   be known to training either.
+4. **The right host.** `host_id == at.host_id`. Events without a `host_id` never count.
+5. **In the window.** `as_of - window < event_time`. The start is exclusive, so adjacent
+   windows never share an event.
+6. **Once.** Each `event_id` counts once, because Kafka delivery is at-least-once.
+
+The functions never read the wall clock. Given the same events and observation point, they
+return the same values, whether online or in a replay a year later.
+
+### Scoring an event
+
+`ObservationPoint.for_event(event)` observes the event's host at `as_of = event_time(event)`
+and `known_at = event.received_at`. That is exactly what an online detector scoring the
+event could know: the event itself, and every earlier event of the host already received.
+
+The test `test_offline_replay_reproduces_online_vectors` proves the parity. It scores
+each event as it arrives, from the events received so far, then recomputes every vector
+from the complete stored history, later events included. Both give identical vectors.
+
+### What the rules cannot prevent
+
+These limits are tracked as open decisions in
+[ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt):
+
+- **Late delivery to the stream (OD-24, decided).** Parity holds when the stream has every
+  event with `received_at <= known_at` when it scores. Events can reach it slightly out
+  of order: API replicas publish independently, and one batch can share a `received_at`.
+  The feature generator therefore waits for a watermark (the allowed lateness) before
+  scoring, and counts events that arrive later still
+  ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#time-window-correctness)). The functions
+  define the correct value either way.
+- **Missing telemetry reads as inactivity (OD-25).** A host without a process collector
+  reports `process_spawn_count_5m = 0` exactly like an idle host. Today's agent collects
+  no process events, so the process features are always zero.
+- **Direction is flow-relative (OD-26).** `bytes_sent` counts bytes from the flow's
+  source, which may be the host or its peer, and `unique_source_ips_5m` includes the
+  host's own address for outbound flows. Host-relative features need an inventory of
+  each host's addresses.
+- **Calendar features are in UTC (OD-27).** Working hours differ per site; per-host time
+  zones are not modelled.
+- **Backdated events.** A source that claims an old timestamp places its events before the
+  window. That is equivalent to not reporting them, which a compromised source can always
+  do. The normalizer flags only future skew.
+
+## Versioning
+
+The catalog is a versioned contract, like the canonical event schema:
+`FEATURE_SET_VERSION = "1.0"`, and every `FeatureVector` carries its
+`feature_set_version`. A model trained on one feature set must only receive vectors of
+that set. Therefore:
+
+- The windows are part of the contract (the names carry them), not settings. Two
+  deployments must never produce different values under one name. This is why they are
+  constants rather than environment variables.
+- Changing a feature's meaning, window, type or default, or adding, removing or reordering
+  a feature, requires a new version.
+- `tests/unit/features/test_catalog.py` pins the 1.0 contract (name, type, window,
+  default, sources, maximum and order). Any change fails the build until someone decides
+  deliberately and bumps the version.
+- Stored and streamed vectors carry the version as `feature_schema_version`
+  (`EventFeatureVector`), and readers refuse versions they do not support
+  ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#schema-versioning)).
+
+## Usage
+
+```python
+from datetime import timedelta
+
+from packages.features import ObservationPoint, extract_feature_vector, failed_logins
+
+# Score an event with the host's recent events (any superset is fine: other hosts,
+# future and duplicate events are ignored).
+at = ObservationPoint.for_event(event)
+vector = extract_feature_vector(recent_events, at)
+vector.failed_logins_5m  # typed attribute
+vector.as_array()  # floats in catalog order, for numeric models
+
+# Periodic observation of a host, e.g. for training data.
+at = ObservationPoint(host_id="web-1", as_of=tick, known_at=tick)
+
+# One feature on its own, with any window.
+failed_logins(recent_events, at, timedelta(minutes=15))
+```
+
+`MAX_AGGREGATION_WINDOW` (5 minutes) is how much history per host a vector needs.
+`extract_feature_vector` selects that window once and passes it to each function.
+
+For a stream (or an ordered backfill over stored events), keep one `HostFeatureState`
+per host. It returns the same vectors incrementally:
+
+```python
+from packages.features import EventFeatureVector, EventRecord, HostFeatureState
+
+state = HostFeatureState("web-1", complete_since=history_start)
+state.backfill((EventRecord.of(e) for e in stored_history), since=history_start)
+for event in events_in_receipt_order:
+    state.add(EventRecord.of(event))
+    vector = state.vector(ObservationPoint.for_event(event))
+    record = EventFeatureVector.from_vector(event.event_id, vector)  # id, windows, version
+```
+
+## Tests
+
+`tests/unit/features` (399 tests) covers:
+
+- spec validation and the pinned 1.0 contract;
+- the exact semantics of each function, including window boundaries, subtypes,
+  protocol-scoped ports, skipped missing counters and case-sensitive names;
+- the vector's bounds, strictness (no booleans or floats for counts, no NaN) and JSON
+  round trip;
+- the leakage properties, on 25 random histories each: future and unknown events never
+  change a vector, other hosts never change it, and online scoring equals offline
+  replay;
+- the rolling state's parity with the reference on reordered streams with compaction and
+  backfill, its cost (each event enters each window once), and the `EventFeatureVector`
+  contract.
+
+Each leakage rule was also mutation-tested. Removing the host, `as_of` or `known_at`
+check, the timestamp clamp or the deduplication, or making the window start inclusive,
+fails the suite. So does breaking any of the rolling state's invariants (window
+admission and removal, the `known_at` filter of backward scans, the completeness check,
+late admission, clamped compaction, receipt ties).

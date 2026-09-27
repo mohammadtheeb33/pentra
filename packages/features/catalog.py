@@ -1,0 +1,207 @@
+"""Feature set 1.0: the behavioral features ADIS extracts per host.
+
+The catalog is a versioned contract, like the canonical event schema. A model trained on
+one feature set must only ever receive vectors of that set, so any change to a feature's
+meaning, window, type or default, and any added, removed or reordered feature, requires a
+new ``FEATURE_SET_VERSION``.
+
+Aggregation windows are part of that contract (the names carry them), not tunable
+settings: two deployments must never produce different values under one name.
+"""
+
+from collections.abc import Mapping
+from datetime import timedelta
+from types import MappingProxyType
+from typing import Final
+
+from packages.events.canonical import EventCategory
+from packages.features.spec import DefaultBehavior, FeatureSpec, FeatureType
+
+FEATURE_SET_VERSION: Final = "1.0"
+
+ONE_MINUTE: Final = timedelta(minutes=1)
+FIVE_MINUTES: Final = timedelta(minutes=5)
+
+_AUTHENTICATION: Final = (EventCategory.AUTHENTICATION,)
+_NETWORK: Final = (EventCategory.NETWORK,)
+_PROCESS: Final = (EventCategory.PROCESS,)
+_LOGIN_AND_NETWORK: Final = (EventCategory.AUTHENTICATION, EventCategory.NETWORK)
+_EVERY_CATEGORY: Final = tuple(EventCategory)
+
+_LOGIN: Final = "authentication events of type authentication.login (or a subtype)"
+_CONNECTIONS: Final = (
+    "connections (network events of type network.flow or network.connection_opened, or a subtype)"
+)
+
+
+def _windowed(
+    name: str,
+    feature_type: FeatureType,
+    window: timedelta,
+    *,
+    unit: str,
+    sources: tuple[EventCategory, ...],
+    description: str,
+) -> FeatureSpec:
+    return FeatureSpec(
+        name=name,
+        type=feature_type,
+        description=description,
+        aggregation_window=window,
+        default_behavior=DefaultBehavior.ZERO_WHEN_EMPTY,
+        default_value=feature_type.value_type(0),
+        unit=unit,
+        source_categories=sources,
+    )
+
+
+def _calendar(name: str, *, maximum: int, unit: str, description: str) -> FeatureSpec:
+    return FeatureSpec(
+        name=name,
+        type=FeatureType.CYCLIC,
+        description=description,
+        aggregation_window=None,
+        default_behavior=DefaultBehavior.ALWAYS_DEFINED,
+        default_value=None,
+        unit=unit,
+        source_categories=(),
+        maximum=maximum,
+    )
+
+
+FEATURE_CATALOG: Final[tuple[FeatureSpec, ...]] = (
+    _windowed(
+        "failed_logins_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="login attempts",
+        sources=_AUTHENTICATION,
+        description=f"Failed login attempts on the host in the last minute: {_LOGIN} "
+        "with success=false.",
+    ),
+    _windowed(
+        "failed_logins_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="login attempts",
+        sources=_AUTHENTICATION,
+        description=f"Failed login attempts on the host in the last 5 minutes: {_LOGIN} "
+        "with success=false.",
+    ),
+    _windowed(
+        "successful_logins_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="login attempts",
+        sources=_AUTHENTICATION,
+        description=f"Successful login attempts on the host in the last 5 minutes: {_LOGIN} "
+        "with success=true.",
+    ),
+    _windowed(
+        "unique_source_ips_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="IP addresses",
+        sources=_LOGIN_AND_NETWORK,
+        description="Distinct src_ip values among the host's login attempts and connections "
+        "in the last 5 minutes. Login attempts without src_ip are skipped.",
+    ),
+    _windowed(
+        "unique_destination_ports_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="ports",
+        sources=_NETWORK,
+        description="Distinct (protocol, dst_port) pairs among the host's connections in the "
+        "last 5 minutes. Connections without ports (ICMP and other portless protocols) are "
+        "skipped.",
+    ),
+    _windowed(
+        "connection_count_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="connections",
+        sources=_NETWORK,
+        description=f"The host's {_CONNECTIONS} in the last minute.",
+    ),
+    _windowed(
+        "connection_count_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="connections",
+        sources=_NETWORK,
+        description=f"The host's {_CONNECTIONS} in the last 5 minutes.",
+    ),
+    _windowed(
+        "bytes_sent_5m",
+        FeatureType.SUM,
+        FIVE_MINUTES,
+        unit="bytes",
+        sources=_NETWORK,
+        description="Sum of bytes_sent over the host's connections in the last 5 minutes. "
+        "bytes_sent counts bytes from each flow's source, which may be the host or its peer. "
+        "Connections without the counter are skipped.",
+    ),
+    _windowed(
+        "bytes_received_5m",
+        FeatureType.SUM,
+        FIVE_MINUTES,
+        unit="bytes",
+        sources=_NETWORK,
+        description="Sum of bytes_received over the host's connections in the last 5 minutes. "
+        "bytes_received counts bytes to each flow's source, which may be the host or its "
+        "peer. Connections without the counter are skipped.",
+    ),
+    _windowed(
+        "process_spawn_count_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="processes",
+        sources=_PROCESS,
+        description="Processes started on the host in the last 5 minutes: process events of "
+        "type process.started (or a subtype).",
+    ),
+    _windowed(
+        "unique_processes_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="process names",
+        sources=_PROCESS,
+        description="Distinct process_name values (exact, case-sensitive) among the host's "
+        "process events of any type in the last 5 minutes.",
+    ),
+    _windowed(
+        "event_rate",
+        FeatureType.RATE,
+        FIVE_MINUTES,
+        unit="events/min",
+        sources=_EVERY_CATEGORY,
+        description="The host's canonical events of every category per minute, averaged over "
+        "the last 5 minutes.",
+    ),
+    _calendar(
+        "hour_of_day",
+        maximum=23,
+        unit="hour (UTC)",
+        description="Hour of the observation time in UTC, 0 to 23.",
+    ),
+    _calendar(
+        "day_of_week",
+        maximum=6,
+        unit="day (Monday=0, UTC)",
+        description="Day of the week of the observation time in UTC, Monday=0 to Sunday=6.",
+    ),
+)
+"""Every feature of the set, in vector order."""
+
+FEATURE_NAMES: Final[tuple[str, ...]] = tuple(spec.name for spec in FEATURE_CATALOG)
+"""Feature names in vector order."""
+
+FEATURES_BY_NAME: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
+    {spec.name: spec for spec in FEATURE_CATALOG}
+)
+
+MAX_AGGREGATION_WINDOW: Final = max(
+    spec.aggregation_window for spec in FEATURE_CATALOG if spec.aggregation_window is not None
+)
+"""How much event history a vector needs: the longest window."""

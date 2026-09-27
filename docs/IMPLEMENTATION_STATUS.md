@@ -1,0 +1,783 @@
+# Implementation status
+
+Last updated: 2026-09-27
+
+## Phase overview
+
+Per CLAUDE.md, a phase starts only after the previous phase's acceptance criteria pass.
+
+The owner's Phase 1 verification (2026-09-25) defined Phase 1 as the complete ingestion
+pipeline: generator → FastAPI → Kafka → normalization → Kafka → Supabase. The plan was
+renumbered to match: the former Phase 1 (shared foundations) and Phase 2 (telemetry and
+streaming) are now Phase 1, and detection is Phase 2.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Repository foundation: structure, tooling, local infrastructure, git, CI | ✅ Complete (audited 2026-09-25, remediated 2026-09-26; CI defined, first run pending the first commit) |
+| 1 | Foundations and ingestion pipeline: configuration, structured logging and metrics, event envelope and canonical schema, database and migrations, Redis, Kafka transport, ingestion API, endpoint agent, agent registry, normalization and storage | ✅ Passing on PostgreSQL 17 and the Supabase Postgres image, verified end to end on 2026-09-26 ([report](PHASE1_VERIFICATION_REPORT.md), [audit](PHASE_0_1_AUDIT.md), [remediation](PHASE_0_1_REMEDIATION.md)). Also verified on the owner's hosted Supabase project (migrations at head, database suite in session and transaction pooler modes, normalizer suite). |
+| 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Steps 2.1–2.7 implemented and locally verified: canonical features → IF/AE/statistics → [Fusion](FUSION.md) → durable anomaly result → Kafka. [Verification](PHASE2_7_VERIFICATION_REPORT.md); operational accuracy and hosted deployment remain unverified. |
+| 3 | Immune memory: threat recognition, clustering, Redis lookup, persistence | ⬜ Not started |
+| 4 | Response: policy learning, response selection, dry-run executor, lab allowlist, audit | ⬜ Not started |
+| 5 | API and dashboard: REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
+| 6 | Evaluation and hardening: decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
+
+## Phase 0: repository foundation ✅
+
+| Acceptance criterion | Result |
+|---|---|
+| Directory structure from CLAUDE.md exists | ✅ |
+| Single Python workspace installs in editable mode | ✅ `pip install -e . --group dev` |
+| Lint passes (`ruff check`, `ruff format --check`) | ✅ |
+| Strict type check passes (`mypy`) | ✅ |
+| Test suite runs and passes | ✅ |
+| `docker-compose.yml` validates; no service starts without its own secret | ✅ `docker compose config` (with and without `.env`); runtime checks per service |
+| Version control and CI | ✅ git initialized (no commit yet), `.gitattributes`, `.github/workflows/ci.yml`; `ADIS_REQUIRE_SERVICES=1` makes missing services fail in CI |
+| README, CLAUDE.md, ARCHITECTURE, DEVELOPMENT, IMPLEMENTATION_STATUS present | ✅ |
+
+The compose infrastructure first ran during the Phase 1 verification (Kafka and the
+test PostgreSQL); Redis, the Supabase Postgres image and the `app` profile containers
+first ran during the remediation. GNU make is still not installed on the development
+machine, so `make` targets were run through their direct commands.
+
+## Phase 1: foundations and ingestion pipeline ✅
+
+### Acceptance
+
+| Criterion | Result |
+|---|---|
+| Unit tests for every deliverable | ✅ 1448 passed; 1 skipped (a POSIX-only permission check) |
+| Integration tests against real Kafka, PostgreSQL and Redis (database, Kafka, Redis, API, normalizer), with `ADIS_REQUIRE_SERVICES=1` | ✅ 56 passed; 3 skipped (Supabase role tests, not applicable to plain PostgreSQL) |
+| The same on the Supabase Postgres image (`supabase/postgres:17.6.1.177`) | ✅ 59 passed, 0 skipped; database suite through the transaction-pooler code path: 40 passed |
+| End-to-end verification: single, batch, invalid and duplicate events, a real agent (registration, API outage, crash), database outage, Kafka outage | ✅ PASS, 42 of 42 checks ([report](PHASE1_VERIFICATION_REPORT.md), [method](VERIFICATION.md)) |
+| Lint (`ruff check`, `ruff format --check`) and strict type checks (`mypy`) | ✅ |
+| Hosted Supabase project (Supavisor pooler, TLS) | ✅ Migrations applied (head `5b8e2c4f1a93`); database suite passing in session (5432) and transaction (6543) modes; normalizer suite passing; Supabase security advisor shows only the intended "RLS without policies" notices |
+
+### Deliverables
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Centralized configuration | `packages/config` | ✅ Done |
+| Structured JSON logging, correlation (request/trace ids), secret redaction | `packages/observability` | ✅ Done |
+| Event envelope | `packages/events` | ✅ Done |
+| Canonical security event schema v1.0 (telemetry) | `packages/events/canonical` | ✅ Done |
+| Database infrastructure: engine, sessions, transactions, health, repositories, migrations | `packages/database`, `alembic.ini` | ✅ Done |
+| First schema: `agents`, `security_events`, models, repositories | `packages/database/models`, `packages/database/repositories`, migration `23e849fe26bd` | ✅ Done |
+| Kafka transport: topics, producer, consumers (per record and batch), retries, dead letters | `packages/kafka`, `scripts/kafka_create_topics.py` | ✅ Done |
+| Ingestion API | `apps/api` | ✅ Done |
+| Endpoint agent | `apps/agent` | ✅ Done (log file collector, development simulators) |
+| Normalization pipeline (accepted topics → `security_events` + `adis.security.events`) | `apps/normalizer` | ✅ Done |
+| End-to-end verification harness and report | `tests/e2e/phase1`, `docs/VERIFICATION.md` | ✅ Done |
+| Agent registry (`system.agent_registered` → `agents`) | `apps/normalizer`, `AgentRepository.register_agents` | ✅ Done (remediation, OD-18) |
+| Redis access (namespaced keys, expiring values, atomic windows, health) and the shared API rate limiter | `packages/redis`, `apps/api/rate_limit.py` | ✅ Done (remediation) |
+| Prometheus metrics (API, normalizer) and the normalizer's health, readiness and metrics listener | `packages/observability/metrics.py`, `health_server.py` | ✅ Done (remediation, OD-22) |
+| Container images and supervision (compose profile `app`) | `infrastructure/docker/Dockerfile`, `docker-compose.yml` | ✅ Done (remediation) |
+
+Moved out of Phase 1, because they are not on the ingestion path and belong with their
+consumers:
+
+- Grafana dashboards and alerting → Phase 6 (hardening). The metrics themselves were
+  added in Phase 1 by the remediation.
+- Payload schemas for anomalies, threats and responses → Phases 2–4, with the components
+  that produce them.
+- JWT verification primitives → Phase 5 (dashboard authentication). Ingestion uses
+  per-client tokens (OD-16).
+
+### Phase 0–1 audit and remediation (2026-09-25 / 2026-09-26)
+
+The audit ([PHASE_0_1_AUDIT.md](PHASE_0_1_AUDIT.md)) rated both phases PARTIAL: 22
+findings (4 high, 9 medium, 9 low). The remediation
+([PHASE_0_1_REMEDIATION.md](PHASE_0_1_REMEDIATION.md)) fixed 19 of them fully.
+
+- Partly fixed: the hosted Supabase check (004); old timestamps and port 0 accepted by
+  decision (014); the spool encryption decision (022).
+- It also fixed five issues found along the way:
+  - Kafka advertised `localhost` behind a 127.0.0.1-only port, costing 2 s per
+    connection on Windows;
+  - a Redis outage delayed every rate-limited request;
+  - the Redis container ran as root;
+  - Grafana could fall back to its default password;
+  - a flaky test reader.
+- Every suite was then re-run against real services (see *Acceptance* above).
+
+### Phase 1 verification (2026-09-25)
+
+The verification ran every service as a real process, against a real Kafka 3.9.1 broker
+and PostgreSQL 17 in Docker. The outages were real container stops. Full results are in
+[PHASE1_VERIFICATION_REPORT.md](PHASE1_VERIFICATION_REPORT.md).
+
+| Scenario | Sent | Accepted | Normalized | Stored | Duplicates | Failed | Dead-lettered | Latency p50 | Latency p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Single events | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 62 ms | 62 ms |
+| Batches (3 × 100 mixed) | 300 | 300 | 300 | 300 | 0 | 0 | 0 | 250 ms | 281 ms |
+| Invalid events and poison records | 18 | 7 | 7 | 7 | 0 | 8 | 3 | 47 ms | 47 ms |
+| Duplicate submissions | 72 | 72 | 10 | 10 | 62 | 0 | 0 | 86 ms | 125 ms |
+| Temporary database failure (15.5 s down) | 100 | 100 | 100 | 100 | 0 | 0 | 0 | 15.9 s | 15.9 s |
+| Temporary Kafka failure (20.5 s down) | 100 | 100 | 100 | 100 | 0 | 0 | 0 | 31.1 s | 31.1 s |
+| **Steady state** (first four) | **393** | **382** | **320** | **320** | **62** | **8** | **3** | 250 ms | 281 ms |
+
+- **Latency.** It runs from the generator's first send to the normalized event on
+  `adis.security.events`. In the outage rows it includes the outage.
+  - After the database restart, the 100 queued events were stored within 0.4 s.
+  - After the broker restart, all 100 events were accepted and stored within 10.7 s.
+    The clients received `503` sixteen times meanwhile and retried.
+- **Correctness.** No accepted event was lost, every event has exactly one row, no valid
+  event was dead-lettered, and duplicates created no rows and no re-publications.
+
+**Problems found and fixed by the verification.** The first three surfaced only against
+real services:
+
+1. **Topic provisioning crashed with INFO logging enabled.** `ensure_topics` logged a
+   field named `created`, which is a reserved `LogRecord` attribute. Unit tests run with
+   INFO disabled, so they never built the record. Fixed (`topics_created`), and a new
+   guard test scans every `extra=` key in the codebase for reserved names.
+2. **`GET /ready` stayed `200` while Kafka was down.** The check used
+   `partitions_for`, which aiokafka answers from cached metadata. The unit-test fake
+   wrongly modelled it as a broker round trip. Fixed:
+   - a new `KafkaProducer.ping()` performs a real metadata request;
+   - the fake now matches aiokafka;
+   - a regression test proves every readiness call reaches a broker.
+3. **Migrations misbehaved when the role's default schema is `adis`.** A role named
+   `adis` gets that default from the standard `search_path`, and autogenerate then
+   proposes re-creating every table. `env.py` now refuses such a connection with
+   instructions, the test role is `adis_test`, and an integration test covers the guard.
+4. **Numeric-string timestamps were accepted as Unix time** (OD-21). `"2026"` became
+   1970-01-01T00:33:46Z. Such strings are now refused like epoch numbers, as
+   EVENT_SCHEMA.md always said.
+5. **Test fixes found on the first real run.**
+   - `Result.tuples()` is deprecated in SQLAlchemy 2.1.
+   - The replay test's completion condition held before the replay started.
+6. **There was no disposable database for tests.** Added `postgres-test` (compose
+   profile `test`) with `TEST_POSTGRES_PASSWORD` and `TEST_POSTGRES_HOST_PORT`, and the
+   `make test-infra-up`, `make test-e2e` and `make verify-phase1` targets.
+
+### Centralized configuration: done
+
+- Pydantic Settings sections: `AppSettings`, `SupabaseSettings`, `DatabaseSettings`,
+  `RedisSettings`, `KafkaSettings`, `AuthSettings`, `ModelStorageSettings`, composable per
+  service.
+- Supported variables: `APP_ENV`, `APP_NAME`, `LOG_LEVEL`, `SUPABASE_URL`,
+  `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`, `REDIS_URL`,
+  `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_CLIENT_ID`, `KAFKA_SECURITY_PROTOCOL`, `JWT_AUDIENCE`,
+  `JWT_ISSUER`, `DRY_RUN`, `MODEL_STORAGE_BUCKET`, `MODEL_LOCAL_CACHE`,
+  `PROMETHEUS_ENABLED`.
+- Secrets have no defaults; development defaults apply only in `development`/`test`;
+  `staging`/`production` fail fast listing every problem at once.
+- Secrets are masked in repr, dumps and errors; `redacted()` gives a loggable view.
+- Tests: `tests/unit/config` (sections, environments, secret safety, documentation sync).
+- Documentation: variable reference in `docs/DEVELOPMENT.md`; template in `.env.example`.
+
+### Database infrastructure: done
+
+- `packages/database`:
+  - `Base`: `adis` schema, naming convention, timezone-aware datetimes.
+  - `create_database_engine`: the connection pool, or `NullPool` behind the Supavisor
+    transaction pooler.
+  - `create_session_factory`.
+  - `Database`: `transaction()` unit of work, `provide_session` dependency,
+    `health_check()`, `dispose()`, async context manager.
+  - `Repository[Model]`.
+- New settings in `DatabaseSettings`: `DB_SSL_MODE` (must be explicit in staging and
+  production), `DB_TRANSACTION_POOLER`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`,
+  `DB_POOL_TIMEOUT_SECONDS`, `DB_POOL_RECYCLE_SECONDS`, `DB_CONNECT_TIMEOUT_SECONDS`,
+  `DB_COMMAND_TIMEOUT_SECONDS`, `DB_HEALTH_CHECK_TIMEOUT_SECONDS`.
+- Migrations: Alembic (`alembic.ini`, `packages/database/migrations/`), with the version
+  table in `adis`. Autogenerate is restricted to `adis`, and ruff runs on every generated
+  revision. There are no revisions yet, by design.
+- OD-1 resolved: Alembic owns `adis`; `supabase/migrations` is for Supabase-platform SQL.
+- Tests:
+  - `tests/unit/database`: engine options, lifecycle, health check against an unreachable
+    server, repositories, base.
+  - `tests/integration/database`: connectivity, application name, commit and rollback,
+    session dependency, repository round trip, `alembic upgrade head`. These run when
+    `TEST_DATABASE_URL` is set.
+- Documentation: local, staging and production Supabase workflows in
+  `docs/DEVELOPMENT.md` §Database.
+
+### Event envelope and Kafka transport: done
+
+- `packages/events`: `EventEnvelope` with `event_id`, `event_version`, `event_type`,
+  `timestamp` (UTC), `producer`, `trace_id` (W3C) and a JSON-object `payload`. Immutable,
+  strict, and validation errors never echo input.
+- `packages/kafka`:
+  - `Topic` catalogue (8 topics) and `topic_specs`.
+  - `ensure_topics`: idempotent creation that never alters existing topics.
+  - JSON serialization and metadata headers.
+  - `RetryPolicy` and `retry_async`: exponential backoff with equal jitter; cancellation
+    is never retried.
+  - `KafkaProducer`: `acks=all`, idempotent, retries, flush on stop.
+  - `KafkaConsumer`: manual commits, at-least-once delivery, retries,
+    `NonRetriableError`, graceful stop.
+  - `DeadLetterPublisher` and `DeadLetterRecord`: the value and key are kept byte for
+    byte, with `adis-dlq-*` headers. The original offset is committed only after the
+    dead-letter write succeeds.
+- New settings: `KAFKA_TOPIC_PARTITIONS`, `KAFKA_TOPIC_REPLICATION_FACTOR` (must be explicit
+  in staging and production), `KAFKA_TOPIC_RETENTION_HOURS`,
+  `KAFKA_DEADLETTER_RETENTION_HOURS`, `KAFKA_RETRY_MAX_ATTEMPTS`,
+  `KAFKA_RETRY_INITIAL_BACKOFF_MS`, `KAFKA_RETRY_MAX_BACKOFF_MS`.
+- Tooling: `scripts/kafka_create_topics.py`, `make kafka-up`, `make kafka-topics`.
+- Tests:
+  - `tests/unit/events` and `tests/unit/kafka`: in-memory fakes of the aiokafka clients,
+    plus construction of the real clients to validate options.
+  - `tests/integration/kafka`: topic provisioning, a publish-to-consume round trip with
+    the commit checked, a poison record dead-lettered, and a failing handler
+    dead-lettered after retries. These run when `TEST_KAFKA_BOOTSTRAP_SERVERS` is set.
+- Documentation: local Kafka startup, topics, message format, delivery semantics and
+  dead-letter handling in `docs/DEVELOPMENT.md` §Kafka.
+- No detectors or other business logic were implemented.
+
+### Structured observability: done
+
+- `packages/observability`:
+  - `JsonFormatter`: fixed schema `timestamp`, `level`, `service`, `environment`,
+    `message`, `request_id`, `trace_id`, `event_id`, `host_id`, `threat_id`, `action`,
+    `latency_ms`, then `logger`, extras and structured `exception`.
+  - `configure_logging` (idempotent, stdout).
+  - `log_context` and `contextvars` correlation.
+  - Redaction by field name and by value.
+  - `RequestContextMiddleware`, pure ASGI for FastAPI:
+    - `X-Request-ID` is accepted when safe, otherwise generated.
+    - `traceparent` is continued, otherwise a new trace starts.
+    - Both are returned as response headers, including on the generic 500.
+    - One access log per request, without headers or query string.
+  - `get_request_id` dependency.
+- Trace propagation:
+  - `EventEnvelope.trace_id` inherits the current trace.
+  - The Kafka consumer binds `trace_id`/`event_id` around handlers, and uses the
+    `adis-trace-id` header for undecodable records.
+  - The Kafka integration round trip now also asserts the trace crosses the broker.
+- Dependencies: `fastapi` (runtime), `httpx2` (dev, Starlette's test client).
+- Tests: `tests/unit/observability` (context, redaction, formatter, configuration,
+  FastAPI middleware), plus trace-propagation tests in `tests/unit/events` and
+  `tests/unit/kafka`.
+- Documentation: logging conventions in `docs/DEVELOPMENT.md` §Logging conventions.
+- `apps/api` itself is not created yet (API phase). The middleware is exercised by a
+  FastAPI app built in the tests.
+
+### Canonical security event schema: done
+
+- `packages/events/canonical`:
+  - Version 1.0 models (`v1.py`): `SystemEvent`, `AuthenticationEvent`,
+    `NetworkFlowEvent`, `ProcessEvent` and `SecurityEvent`, discriminated by
+    `category`, on a shared base (`event_id`, `schema_version`, UTC `timestamp` and
+    `received_at`, `event_type`, `source_type`, `source_name`, `host_id`, `agent_id`,
+    `severity_hint`, `trace_id`).
+  - Network, authentication and process fields, plus bounded JSON `metadata` with
+    credential keys redacted.
+  - `parse_canonical_event` (version- and category-aware) and
+    `serialize_canonical_event`.
+  - `to_envelope`/`from_envelope` with consistency checks.
+  - `canonical_event_json_schema`.
+- Validation:
+  - Strict IP parsing, with IPv4-mapped addresses normalized.
+  - Port range, and ports only allowed with port protocols.
+  - Protocol names and IANA numbers.
+  - Timestamps with an offset, normalized to UTC; naive and epoch values rejected.
+  - `event_type` must match its category.
+  - Attacker-influenced strings are made storable and truncated, never rejected.
+- Versioning:
+  - The committed contract is `packages/events/canonical/schemas/canonical-event-1.0.schema.json`,
+    regenerated with `scripts/generate_event_schemas.py` or `make schemas`.
+  - A snapshot test fails on any unplanned schema change.
+- `packages.kafka.telemetry_topic` routes each category to its telemetry topic.
+- Tests: `tests/unit/events/canonical` (models, metadata, codec, contract), with 100%
+  coverage of `packages/events`.
+- Documentation: `docs/EVENT_SCHEMA.md`.
+
+### First ADIS schema: done
+
+- Migration `23e849fe26bd` creates `adis.agents` and `adis.security_events`:
+  - CHECK constraints on agent vocabularies, `first_seen`/`last_seen` order and port
+    ranges;
+  - `UNIQUE (event_id)`;
+  - a foreign key `agent_id → agents.id ON DELETE SET NULL`;
+  - seven secondary indexes (composite and partial where useful, BRIN on
+    `received_at`);
+  - row-level security enabled.
+- Models `AgentRecord` and `SecurityEventRecord`, with `eager_defaults` so server
+  defaults never trigger async lazy loads; `to_canonical()` rebuilds events from
+  `payload`.
+- `SecurityEventRepository`:
+  - `store_event` and `store_events_batch` are idempotent via `ON CONFLICT DO NOTHING
+    RETURNING`, report inserted and duplicate events, and link only registered agents.
+  - `find_event`, `find_events_by_host` and `find_events_by_time_range` are bounded,
+    use aware datetimes and return deterministic order.
+- `AgentRepository`.
+- `uuid7()` for time-ordered primary keys.
+- Tests:
+  - Unit tests: models, row mapping, repository logic with a fake session, UUIDv7, and
+    **migration-versus-models DDL equality without a database**.
+  - Integration tests: `alembic check` drift, indexes, row-level security,
+    downgrade/upgrade, idempotency, every category round-tripping, IPv6 zone ids,
+    agent linkage, `ON DELETE SET NULL`, constraints, queries, 1,500-event batches.
+    They passed against PostgreSQL 17 on 2026-09-25.
+- Documentation: `docs/DATA_MODEL.md`.
+
+### Ingestion API: done
+
+- FastAPI factory `create_app(settings, publisher=, rate_limiter=)` and the entry point
+  `python -m apps.api` (uvicorn with JSON logging only).
+- Endpoints:
+  - `GET /health` and `GET /ready` (Kafka metadata check).
+  - `POST /api/v1/events` and `POST /api/v1/events/batch`, validated with the canonical
+    codec, returning `202` after Kafka acknowledgement.
+- Request handling:
+  - The server stamps `received_at`.
+  - Events without a `trace_id` join the request trace.
+  - Records carry `adis-ingest-client` and `adis-request-id` headers and are keyed by
+    `host_id`.
+- Limits and protection:
+  - `API_MAX_REQUEST_BYTES`, checked on `Content-Length` and while streaming.
+  - The canonical per-event cap.
+  - `API_MAX_BATCH_SIZE`.
+  - Partial batch acceptance with per-index rejections.
+  - Per-client bearer tokens (`API_INGEST_TOKENS`).
+  - A per-client, per-event token-bucket rate limit behind the `RateLimiter` protocol,
+    with `RateLimit-*` and `Retry-After` headers.
+- One error envelope with stable codes; unhandled errors become an opaque `500`
+  carrying the `request_id`.
+- OpenAPI is generated, with the canonical schemas injected as components and the bearer
+  security scheme.
+- New settings `API_HOST` (explicit in staging and production), `API_PORT`,
+  `API_MAX_REQUEST_BYTES`, `API_MAX_BATCH_SIZE`, `API_RATE_LIMIT_EVENTS`,
+  `API_RATE_LIMIT_WINDOW_SECONDS`, `API_PUBLISH_TIMEOUT_SECONDS` and `API_INGEST_TOKENS`
+  (secret).
+- Supporting changes:
+  - `KafkaProducer.publish(headers=)` and `KafkaProducer.partitions_for()`.
+  - `RequestContextMiddleware(error_body=)`.
+  - The `fastapi` and `uvicorn` dependencies.
+- Tests: `tests/unit/api` and `tests/integration/api`.
+- Documentation: `docs/API.md`.
+
+### Endpoint agent: done
+
+- **Runtime.** `python -m apps.agent {run,simulate,status,generate}`, with `make agent`,
+  `make agent-simulate` and `make agent-status`. See [AGENT.md](AGENT.md).
+- **Configuration.** New section `AgentSettings`:
+  - `AGENT_SERVER_URL` must be https and explicit in staging and production.
+  - `AGENT_TOKEN` (secret) and `AGENT_NAME`.
+  - `AGENT_DATA_DIR` must be explicit in staging and production.
+  - Flush interval, batch size, maximum queue size, retry backoff bounds and HTTP
+    timeout.
+  - Log file list, poll interval and read-from-start.
+  - Simulation rates, refused outside development and test.
+- **Identity.** A stable UUID lives in `<data dir>/agent_id`: created exclusively, never
+  replaced when corrupt. Registration uses an idempotent `system.agent_registered` event
+  that is acknowledged before telemetry is sent.
+- **Collector interface.**
+  - The `Collector` and `EventSink` protocols.
+  - A log file collector: rotation and truncation aware, checkpointed atomically with
+    its events, deterministic event ids, secrets redacted.
+  - Authentication and network-flow simulators: only private and documentation
+    addresses, labelled `simulated`.
+- **Local spool.**
+  - SQLite with WAL and `synchronous=FULL`.
+  - A hard capacity with backpressure instead of eviction.
+  - Deduplication on `event_id`.
+  - A quarantine for permanently rejected events, with persistent eviction counters.
+- **Batcher and HTTP client.**
+  - Batched sends on a flush interval, sent early when a batch is full.
+  - Per-response handling: acknowledge, quarantine, halve the batch on `400`/`413`,
+    honour `Retry-After`, and exponential backoff with jitter.
+  - Nothing leaves the spool unacknowledged.
+- **Supporting changes.** `httpx2` moved from dev to runtime dependencies. The
+  `AgentSettings` validators are named uniquely, and a regression test checks that
+  composed sections keep every validator.
+- **Tests.** `tests/unit/agent`, 105 tests. They include `test_contract.py`, which runs
+  the agent against the real ingestion API app in-process. `tests/unit/config` covers
+  the `AgentSettings` rules.
+
+### Normalization pipeline: done
+
+- **Service.** `python -m apps.normalizer` (`make normalizer`). It consumes
+  `adis.system.events`, `adis.auth.events` and `adis.network.events`, and publishes
+  normalized events to `adis.security.events`. See [NORMALIZER.md](NORMALIZER.md).
+- **Normalization rules.**
+  - Envelope-carried fields are filled in.
+  - Epoch timestamps (s/ms/µs/ns, within 2000–2099) and RFC 2822 dates become UTC;
+    values without a zone are rejected.
+  - IP addresses take their canonical form (brackets, whitespace, IPv4-mapped).
+  - Numeric ports become integers.
+  - Protocol names are lower-cased, numeric strings mapped and aliases resolved.
+  - Anything else is left to the strict canonical validation.
+- **Deduplication and persistence.** Each batch is one database transaction:
+  `ON CONFLICT (event_id) DO NOTHING` inserts, publication of the newly inserted events
+  only, and commit after the broker acknowledgements. Kafka offsets are committed after
+  that. Duplicates never produce rows or publications, and a failed publish rolls back.
+- **Enrichment.** `metadata.adis_ingestion` holds normalizer, time, producer, source
+  topic, partition and offset, ingest client, request id and the rewritten fields. The
+  key is reserved, and producer-supplied values are replaced.
+- **Failures.**
+  - Outages are retried until they recover (never dead-lettered).
+  - Other failures isolate the batch per event, with bounded attempts before
+    dead-lettering.
+  - Invalid records are dead-lettered with value-free reasons.
+  - A shutdown during an outage leaves the batch uncommitted.
+- **Supporting changes.**
+  - `packages.kafka.KafkaBatchConsumer` and `BatchAbortedError`.
+  - `RAW_TELEMETRY_TOPICS` and `NORMALIZED_EVENTS_TOPIC`.
+  - The shared `HEADER_INGEST_CLIENT` and `HEADER_REQUEST_ID` constants, re-exported by
+    `apps.api.publisher`.
+  - `validate_subscription`, shared by both consumers.
+  - The new `NormalizerSettings` section (7 variables).
+- **Routing change.** `security`-category events are now published by the ingestion API
+  to `adis.system.events` instead of `adis.security.events`, which became the normalized
+  stream. Topic descriptions were updated accordingly.
+- **Tests.**
+  - `tests/unit/normalizer` (110 tests): rules, duplicates, retries, isolation,
+    dead-lettering, publisher, failure classification, service lifecycle.
+  - `tests/unit/kafka/test_batch_consumer.py`.
+  - `tests/integration/normalizer`: end to end with a replay; it needs Kafka and
+    PostgreSQL.
+
+## Phase 2: detection ✅
+
+The owner started Phase 2 on 2026-09-26. Steps 2.1–2.7 now provide feature extraction,
+streaming feature generation, Isolation Forest training/inference, the shared model
+registry, independent statistical host baselines, a PyTorch Autoencoder and authoritative
+versioned anomaly fusion with durable PostgreSQL/Kafka delivery. Phase 3 has not started.
+
+### Deliverables
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Feature definitions, feature set 1.0, `FeatureVector`, leakage-safe extraction functions | `packages/features` | ✅ Done |
+| Streaming feature generation: rolling per-host state, `adis.security.events` → `adis.features` and `adis.feature_vectors` | `apps/feature_generator`, `packages/features/rolling.py`, migration `8d71974ea3aa` | ✅ Done |
+| Detector service (consume `adis.features`, score vectors) | `apps/detector` | ✅ Shared lifecycle; independent IF, statistical and AE workers/groups |
+| Isolation Forest: training, evaluation, preprocessing, inference and artifacts | `ml/training`, `ml/evaluation`, `ml/datasets`, `packages/detection` | ✅ Step 2.3 implemented; [verification](PHASE2_3_VERIFICATION_REPORT.md) |
+| Model Registry (Step 2.4), private Supabase Storage adapter | `packages/model_registry`, `adis.model_versions`, `adis.model_version_events` | ✅ Generic lifecycle, immutable private artifacts, explicit activation/rollback, active-family uniqueness; [verification](PHASE2_4_VERIFICATION_REPORT.md) |
+| Statistical Anomaly Detector (Step 2.5) | `packages/statistical`, `apps/detector/statistical.py` | ✅ Host/schema-specific historical mean/stddev, finite 0..1 scores, causal sampling, bounded explanations and explicit warm-up; [verification](PHASE2_5_VERIFICATION_REPORT.md) |
+| Autoencoder (Step 2.6) | `packages/autoencoder`, `ml/training/autoencoder.py`, `ml/evaluation/autoencoder.py` | ✅ Normal-cohort training, persisted preprocessing, best checkpoints, calibrated inference and shared registry; [verification](PHASE2_6_VERIFICATION_REPORT.md) |
+| Per-detector `adis.anomalies` payload | `packages/detection/result.py`, `packages/statistical/result.py`, `packages/autoencoder/result.py` | ✅ Separate IF, statistical and AE v1 envelopes; no fusion |
+| Anomaly Fusion Engine (Step 2.7) | `packages/fusion`, `apps/detector/fusion*`, `adis.anomaly_results` | ✅ Configurable validated weights, strict/degraded behavior, exact version/evidence persistence, outbox recovery and final Kafka events; [verification](PHASE2_7_VERIFICATION_REPORT.md) |
+
+Phase 2 acceptance follows the owner's Step 2.7 request: a security event reaches the
+canonical feature pipeline, all three detectors, fusion, durable `anomaly_results` and
+`adis.anomalies`, preserving scores, weights, model/policy versions and traceability.
+The implementation is verified on disposable real services; production detection
+quality and hosted deployment are separate validation work.
+
+### Feature extraction: done
+
+- **Package.** `packages/features` is new. It is shared by the detector and training
+  (training cannot import `apps`), an addition to the CLAUDE.md layout justified in
+  [ARCHITECTURE.md](ARCHITECTURE.md#behavioral-features-packagesfeatures).
+- **Definitions.** Each feature is a `FeatureSpec` with a name, type, description,
+  aggregation window, default behavior and default value, plus unit, source categories
+  and maximum. The spec validates its own consistency.
+- **Feature set 1.0.** It holds the 14 requested features, in a fixed order, with
+  `FEATURE_SET_VERSION = "1.0"`. A test pins the contract.
+- **`FeatureVector`.**
+  - It holds every feature as a typed, required field whose bounds come from the spec.
+    Strict types reject booleans and floats for counts, and NaN.
+  - It carries `feature_set_version`, `host_id`, `as_of` and `known_at`.
+  - `feature_values()` and `as_array()` return the values in catalog order.
+- **Functions.** There is one pure function per feature (`failed_logins`,
+  `unique_source_ips`, `event_rate`, `hour_of_day`, …). `extract_feature_vector` and
+  `compute_feature` bind each spec to its function and window.
+- **Leakage rules.** They are enforced in one place, `window_events`:
+  - an event's time is `min(timestamp, received_at)`;
+  - the window is `(as_of - w, as_of]`;
+  - only events with `received_at <= known_at` of the observed host count;
+  - each `event_id` counts once;
+  - nothing reads the wall clock.
+  - `ObservationPoint.for_event` is the observation for scoring one event.
+- **Tests.** `tests/unit/features` has 237 tests, with 100% line and branch coverage.
+  - Property tests on 25 random histories each: future or unknown events and other hosts
+    never change a vector, and offline replay equals online scoring.
+  - Mutation checks: removing any leakage rule fails the suite.
+- **Documentation.** [FEATURES.md](FEATURES.md), and ARCHITECTURE §5, §10 and §11
+  (OD-24 to OD-27).
+
+### Streaming feature generation: done
+
+- **Service.** `python -m apps.feature_generator` (`make feature-generator`, compose
+  profile `app`). It consumes `adis.security.events`, writes `adis.feature_vectors` and
+  publishes `adis.features`. See [FEATURE_GENERATOR.md](FEATURE_GENERATOR.md).
+- **Rolling statistics.** `packages.features.HostFeatureState` keeps sliding 1- and
+  5-minute aggregates per host: counts, sums and value multiplicities.
+  - Each event enters and leaves each window once; out-of-order observations are
+    recomputed exactly from the retained events.
+  - Results are identical to `extract_feature_vector`.
+  - Redis is not used: the state is in process and rebuilt from `security_events`
+    (OD-28).
+- **Time-window correctness.** A watermark with allowed lateness
+  (`FEATURE_GENERATOR_ALLOWED_LATENESS_SECONDS`), plus a flush when a partition goes
+  quiet.
+  - Offsets are committed only up to the first unscored event; events later than the
+    lateness are counted (OD-24, resolved).
+  - Warm-up and backfill come from `security_events`, bounded by the newest receipt seen.
+  - The partition state is reset when offsets skip (a rebalance).
+- **Determinism.** Vector ids are name-based UUIDs of `(version, event_id)`, storage is
+  idempotent, and recomputations are compared with the stored vector (conflicts counted,
+  first write kept).
+- **Schema versioning.** The `EventFeatureVector` contract has `feature_schema_version`,
+  the envelope has `event_type = features.vector_computed` and `event_version` = major
+  version, and readers refuse unsupported versions.
+- **Missing values.** Nothing is imputed. Empty windows give spec defaults, missing
+  attributes are skipped, events without a host get no vector, and missing history is
+  loaded before scoring.
+- **Database.** Migration `8d71974ea3aa` creates `adis.feature_vectors` with the
+  requested columns (`id`, `event_id`, `host_id`, `window_start`, `window_end`,
+  `feature_schema_version`, `features jsonb`, `created_at`). It adds
+  `UNIQUE (event_id, feature_schema_version)`, CHECKs on window order and on `features`
+  being an object, a `(host_id, window_end)` index, BRIN on `created_at`, and RLS.
+  - `FeatureVectorRepository` and `SecurityEventRepository.find_host_history` are new.
+- **Supporting changes.**
+  - `Topic.FEATURES` (`adis.features`, `FEATURE_VECTORS_TOPIC`).
+  - `KafkaBatchConsumer`: handlers may return commit positions (`CommitPositions`), and
+    `idle_calls` calls the handler on empty polls. Existing handlers are unchanged.
+  - The `FeatureGeneratorSettings` section (12 `FEATURE_GENERATOR_*` variables).
+  - `functions.py` exposes its event predicates and `rate_per_minute`, so the rolling
+    state classifies events with the same code.
+  - Makefile target, compose service, Prometheus target.
+- **Tests.**
+  - Unit: `tests/unit/features/test_rolling.py`, `test_record.py`,
+    `tests/unit/feature_generator` (43), and new cases in
+    `tests/unit/kafka/test_batch_consumer.py`.
+  - Integration: `tests/integration/database/test_feature_vectors.py` and
+    `tests/integration/feature_generator` (real Kafka and PostgreSQL, replay
+    determinism).
+  - Every suite passed on PostgreSQL 17, and on the Supabase Postgres image with no
+    skips.
+  - The pipeline's and the rolling state's key invariants were mutation-tested.
+- **Documentation.** [FEATURE_GENERATOR.md](FEATURE_GENERATOR.md), plus updates to
+  FEATURES, ARCHITECTURE (§3, §4, §5, §10, OD-3, OD-24, OD-28), DATA_MODEL and
+  DEVELOPMENT.
+
+### Isolation Forest (Step 2.3): done
+
+- **Contract audit.** Reuses canonical feature schema 1.0, all 14 catalog features,
+  Step 2.2 ids/persistence and `adis.features`. The wrapper now refuses numeric strings,
+  booleans and unexpected feature keys before coercion, and verifies envelope time.
+  This incompatibility with the documented strict contract was recorded before editing.
+- **Offline training.** Bounded repository pagination in a consistent read-only snapshot;
+  source-event metadata recovers `known_at`. Explicit chronological train/validation/test
+  cutoffs and at least a five-minute embargo prevent cross-partition history overlap.
+  Labels never enter training. Seeded hyperparameters, training fingerprint, split counts
+  and dependency versions are recorded. No dataset or production model is fabricated.
+- **Shared inference.** `packages/detection` owns the common preprocessing (16 encoded
+  columns including cyclic calendar values), finite float32 validation and deterministic
+  `clip(-score_samples, 0, 1)` normalization. The score is not a probability of attack.
+- **Evaluation.** Separate validation/test score distributions and threshold behavior;
+  external labels optionally enable precision, recall, F1, false positive rate and ROC-AUC.
+  Real labels are absent, so no production accuracy claim is made.
+- **Artifacts.** Immutable private local `.adis` bundles with JSON metadata, checksum and
+  skops model; exact versions, feature order, dependency compatibility and estimator
+  structure validated on load. Minimal `ArtifactStore` is the Step 2.4 integration point.
+  No registry tables, Supabase Storage adapter or migration added.
+- **Worker.** `python -m apps.detector` / `make detector` loads a configured model once,
+  scores feature envelopes and publishes per-model results on `adis.anomalies`. Invalid
+  inputs use existing DLQ handling, transport outages retry, model failures leave offsets
+  uncommitted. Trace/host routing and deterministic result ids support at-least-once replay.
+  Structured logs, Prometheus metrics and health/readiness endpoints reuse existing tools.
+- **Verification.** See [PHASE2_3_VERIFICATION_REPORT.md](PHASE2_3_VERIFICATION_REPORT.md)
+  for exact unit, real Kafka/PostgreSQL/Supabase-image, lint and type-check results.
+  [ISOLATION_FOREST.md](ISOLATION_FOREST.md) documents commands and all contracts.
+
+### Model Registry (Step 2.4): done
+
+- One generic service/repository and shared lifecycle for all model families. Isolation
+  Forest and the Step 2.6 Autoencoder use family validators; DQN remains unimplemented.
+- Alembic `c29a471f0d62` adds private registry/journal tables, immutable-version triggers,
+  RLS, identity uniqueness and a partial unique active-family index. Supabase platform
+  migration `20260927010000` provisions private `adis-models` and restrictive client policies.
+- Training reserves a run, uploads a validated version and stops at candidate. Explicit
+  activation serializes the family, retires the previous active row, and promotes the
+  target in one transaction. Retired validated versions support explicit rollback.
+- Default worker loading resolves the active named version, verifies the independent
+  SHA-256 and existing schema/dependency/estimator contract, then caches the model.
+  Restart workers after promotion/rollback. Scores carry the registry version UUID.
+- Backend CLI supports inspection, activation, retirement, failure and local artifact
+  import. Explicit `--local-only` / `--local-artifact` preserve Step 2.3 offline workflows.
+- Real PostgreSQL/Supabase lifecycle/race/rollback tests, real Kafka registry scoring,
+  real private Storage access and end-to-end regressions are detailed in the
+  [verification report](PHASE2_4_VERIFICATION_REPORT.md).
+- Hosted deployment is pending: no hosted service-role key was available. Verification
+  used disposable local Supabase PostgreSQL and the official Storage service. Hosted
+  migrations/bucket setup and operator-reviewed activation remain deployment work.
+
+### Statistical Anomaly Detector (Step 2.5): done
+
+- Canonical FeatureVector input; 12 catalog numeric windowed features, excluding cyclic
+  hour/day. Pure reusable selection/scoring and a separate async history source.
+- Recent baseline is same-host/schema history over 24 hours, at most 288 spaced samples.
+  Both event-time and strictly earlier knowledge-time cutoffs exclude future information;
+  the current five-minute window never overlaps baseline windows.
+- Population mean/stddev with positive absolute/relative scale floors; deterministic
+  threshold-to-saturation mapping yields 0..1. Maximum feature deviation gives the
+  statistical score. Missing/non-finite values are rejected; zero variance stays finite.
+- Under 20 historical samples returns `insufficient_history=true`, score 0 and reason;
+  this is warm-up abstention, not a normality claim. Explanations are limited to 12
+  feature summaries and 3 highest contributors by default.
+- Existing persisted feature history in Supabase remains authoritative. Source-event
+  projections recover `known_at`; a read-only repeatable-read snapshot waits for current
+  feature commit. No Redis dependency, migrations, trained artifact or second registry.
+- `python -m apps.detector --statistical` uses its own Kafka group and port 9105,
+  publishing independent `statistical_anomaly_score` results to `adis.anomalies`.
+  IF output/model-registry behavior remains unchanged. Scores are not fused.
+- Database unavailability retries without score/offset commit; corrupted provenance
+  stops uncommitted. Policy and selected-history fingerprints distinguish changed
+  backfills while fixed-input retries retain result IDs. Structured logs and bounded
+  Prometheus metrics cover score, history size, insufficiency, latency and retries.
+- [Guide](STATISTICAL_DETECTOR.md) documents the score, complementary role, recovery,
+  retention/replay limits, drift/contamination sensitivity and SQL scaling debt.
+  [Verification](PHASE2_5_VERIFICATION_REPORT.md) records unit, real database/Kafka,
+  Storage, regression, lint and type-check results.
+
+### Autoencoder Anomaly Detector (Step 2.6): done
+
+- Existing canonical FeatureVector, schema/order and shared cyclic encoding; 16 encoded
+  columns. Log1p on the 12 count/rate/byte features, then training-only mean/stddev scaling
+  with a positive floor. Persisted transform is reused unchanged by inference.
+- Configurable PyTorch dense mirrored network, default 16→32→16→4→16→32→16, ReLU hidden
+  layers and linear output. CPU default; explicit CUDA selection/error handling, local
+  seeds, DataLoader batching, train/eval modes and no-grad inference.
+- Mandatory normal-data policy: externally labeled normals or reviewed host/time cohort
+  with a reason. No repository production labels exist and none are invented. Existing
+  chronological/receipt cutoffs and embargo protect train/validation/test separation.
+- Adam/MSE training, weighted loss tracking, configurable patience/minimum improvement,
+  atomic best-state checkpoints and restoration. Test rows never fit preprocessing,
+  choose epochs or calibrate scores. Short real training runs are used in unit tests.
+- Normal-validation reconstruction-error quantile defines a persisted positive threshold.
+  `error/(error+threshold)` gives `autoencoder_anomaly_score` 0..1; 0.5 means threshold,
+  not 50% attack probability. Reports include raw-error distributions, losses and labeled
+  precision/recall/F1/FPR/AUC only where external labels support them.
+- Same registry/lifecycle/private Supabase Storage as IF, using `model_type=autoencoder`.
+  Training ends at candidate. Restricted tensor-only state_dict loading validates keys,
+  shapes, finiteness, architecture, feature/scaler/calibration metadata, runtime versions
+  and independent checksums. No new database migration or registry.
+- `python -m apps.detector --autoencoder` caches one approved active artifact and emits
+  independent AE events on `adis.anomalies`. Default group `adis-autoencoder-detector`,
+  port 9106. No model reload or training per event. Failures stop uncommitted; invalid
+  input uses the existing DLQ. Logs and metrics include raw error, score and latency.
+- Real three-worker Kafka test preserves independent IF/statistical/AE scores. Real
+  PostgreSQL/Supabase registry tests and private Storage CLI round trip cover candidate,
+  activation, rollback, integrity and failure paths. [Guide](AUTOENCODER.md) and
+  [verification report](PHASE2_6_VERIFICATION_REPORT.md) record implementation and checks.
+- Step 2.7 now composes these existing public contracts. Independent APIs remain preserved.
+
+### Anomaly Fusion Engine (Step 2.7): done
+
+- Pure versioned policy/weighted mean, central 0.4 IF / 0.4 AE / 0.2 statistical defaults,
+  finite nonnegative weight validation and strict result score/lineage/version checks.
+- Strict mode defaults to requiring all three scores. Opt-in degraded mode records null
+  missing scores, explicit reasons/names and renormalized effective weights. Statistical
+  warm-up abstains; no positive available weight fails. No invented probability/confidence.
+- Bounded contributor/agreement/degraded reason codes. Full component snapshots and
+  exact registry/statistical identities support later explanation and fusion replay.
+- Alembic `d8f7a6b5c4e3` adds `adis.anomaly_results`: private RLS, source foreign keys,
+  score constraints, immutable evidence and unique feature/policy identity. No separate
+  model registry or Supabase Storage changes.
+- `--fusion` reuses the existing service lifecycle and public detector methods with its
+  own group/port. Commit result → publish saved envelope → commit receipt → acknowledge
+  input. Bounded pending scans also run on idle polls, across policy revisions. First
+  committed evidence wins; Kafka retries carry identical envelopes and deterministic IDs.
+- Unit and real-service checks cover score policies, degradation, failures, concurrent
+  duplicates, source commitment, immutable rows, crash/retry boundaries and the complete
+  security-event-to-final-output Phase 2 flow. Existing Phase 2 regressions are retained.
+- [Guide](FUSION.md) and [verification](PHASE2_7_VERIFICATION_REPORT.md) document exact
+  checks, schema, replay/retention semantics and remaining operational work. Phase 3,
+  threat learning, immune memory and responses remain unimplemented.
+
+## Known gaps and debt
+
+- **CI has not run yet.** `.github/workflows/ci.yml` exists, but the repository has no
+  commit and no remote (the owner makes the first commit).
+- Open architectural decisions: see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt).
+  Resolved: OD-1, OD-2, OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23,
+  OD-24 and OD-28. Partly resolved: OD-5 (no mTLS) and OD-16 (tokens are static).
+- Grafana alerting rules do not exist yet (Phase 6); the dashboard does.
+- Dead-letter replay tooling does not exist yet (OD-13).
+- The Redis rate limiter uses fixed windows, which allow a burst of up to twice the
+  budget across a window boundary (OD-17).
+- Agent heartbeats without telemetry, and an agent-offline status, are not implemented
+  (OD-18).
+- Services connect as the Supabase `postgres` role; a least-privilege `adis_app` role is
+  still to come (OD-11).
+- `supabase/config.toml` does not exist yet. Run `supabase init` once the Supabase CLI is
+  installed.
+- The lab allowlist setting for response actions is not defined (OD-6). Until it is,
+  `DRY_RUN` must stay `true`.
+- Feature extraction limits affecting model evaluation:
+  - the allowed lateness is static: reordering beyond it, for example after an
+    upstream backlog, makes vectors miss events. These are counted (`late`), never
+    rewritten (OD-24).
+  - missing telemetry reads as zero activity (OD-25). The agent emits no process events
+    yet, so the process features are always 0.
+  - flow-relative rather than host-relative direction (OD-26);
+  - calendar features in UTC (OD-27).
+- `feature_vectors` has no retention job yet, like `security_events` (OD-15).
+  Vectors are small but number one per event.
+- No Grafana panels for the feature generator yet (Phase 6); its metrics are
+  scraped.
+- Isolation Forest has no representative labeled dataset, operationally validated
+  threshold or drift evaluation yet. The in-memory training bound is explicit.
+- Feature vectors rely on source-event retention for `known_at`; offline reads reject
+  orphaned vectors. Large global training scans may need a `(window_end, id)` index.
+- Detector deployment currently uses a separate process; compose scraping/Grafana panels
+  remain future work. Step 2.7 durably stores final scores and component evidence in
+  `anomaly_results`; independent component workers still publish transport-only results.
+- Fusion's initial weights and reason threshold need representative labeled calibration.
+  Strict mode refuses sparse-host warm-up; opt-in degraded mode is explicit. First-write
+  results are immutable: deliberate rescoring requires a new policy revision and replay.
+  Pending recovery requires a running worker; Kafka consumers must deduplicate final IDs.
+  Retention must remove/archive published anomalies before their referenced input rows.
+- Artifact signing and a locked training/runtime environment remain future work. The
+  registry checksum detects Storage-only corruption, not compromise of both authorities.
+  Local artifacts require a private operator-controlled directory and matching dependencies.
+- Registry activation takes effect when workers load/restart; there is no fleet hot reload.
+  Storage/DB partial failures may leave recoverable orphan objects; no automatic garbage
+  collection deletes uncertain uploads. See MODEL_REGISTRY.md for recovery.
+- Statistical thresholds need representative operational calibration. Mean/stddev can
+  absorb drift or contaminated history; there is no seasonality or cohort fallback.
+  Sparse hosts explicitly abstain. Per-vector SQL ranking needs production profiling;
+  a bounded returned sample does not bound scan cost. Eligible historical backfills or
+  retention can change replays, distinguished by the baseline fingerprint/result ID.
+  No immutable baseline snapshots or durable score store are added in Step 2.5.
+- Autoencoder quality depends on cohort review and representative normal/attack data.
+  Normal validation is reused for stopping/calibration; deployment FPR is not guaranteed
+  by its percentile. Reconstruction can miss attacks and flag harmless shifts. CUDA,
+  large workloads, resumable optimization and automated retraining remain unverified
+  or future work. CPU tests use synthetic data, never claimed research benchmarks.
+- Settings reserved for later phases include `SUPABASE_ANON_KEY`, `AuthSettings` and
+  `DRY_RUN`. Registry services now use the Supabase URL, backend key and bucket.
+
+## Local environment (current development machine)
+
+| Tool | Status |
+|---|---|
+| Python 3.12.0, pip 26 | ✅ |
+| Docker Desktop 4.66.1 (engine 29.3.1) + Compose v5.1 | ✅ Needed a repair on 2026-09-25. Start-up failed on a stale `%LOCALAPPDATA%\Docker\run\dockerInference` socket that could not be deleted, so the `run` directory was renamed to `run.stale-20260925123140` (safe to delete). Images pulled: `apache/kafka:3.9.1`, `postgres:17-alpine`, and (2026-09-26) `redis:7.4-alpine`, `supabase/postgres:17.6.1.177`, `python:3.12-slim`; built: `adis-python:local`. |
+| Node.js 20.11.1, npm 10.2 | ✅ (frontend not yet scaffolded) |
+| Git 2.53 | ✅ Repository initialized on 2026-09-26 (`core.autocrlf=false`), no commit yet |
+| GNU make | ❌ missing: use the direct commands in DEVELOPMENT.md |
+| Supabase CLI | ❌ missing: optional, needed only for local Supabase |
+| uv | ❌ missing: not required |
+
+## Change log
+
+Entries before the Phase 1 verification use the phase numbers of the time: their
+"Phase 2" is part of today's Phase 1.
+
+| Date | Change |
+|---|---|
+| 2026-09-27 | Phase 2 Step 2.7: configurable, versioned IF/AE/statistical fusion; explicit strict/degraded policies, bounded reasons, exact component evidence, private `anomaly_results` migration and transactional outbox recovery. Complete Phase 2 integration and prior regressions verified; Phase 3 not started. See [verification](PHASE2_7_VERIFICATION_REPORT.md). |
+| 2026-09-26 | Phase 2 Step 2.3: Isolation Forest training from persisted canonical features, chronological purged splits, shared preprocessing and bounded score normalization, evaluation, immutable skops artifacts behind `ArtifactStore`, exact-version cached detector worker, per-model `adis.anomalies` output, metrics/logs/health, strict feature-envelope validation and tests. No migrations or Step 2.4. See [verification](PHASE2_3_VERIFICATION_REPORT.md). |
+| 2026-09-27 | Phase 2 Step 2.4: one authoritative model registry, private Supabase artifacts, whole-bundle checksums, immutable versions and lifecycle journal, transactional activation/retirement/rollback, default registry training and runtime loading, explicit offline compatibility and real service tests. Step 2.5 not started. See [verification](PHASE2_4_VERIFICATION_REPORT.md). |
+| 2026-09-27 | Phase 2 Step 2.5: explainable statistical detector over canonical features and causal host-specific PostgreSQL baselines; bounded finite scores, safe warm-up, independent Kafka worker/results, history outage retries and observability. Existing IF/registry preserved. Step 2.6 and fusion not started. See [verification](PHASE2_5_VERIFICATION_REPORT.md). |
+| 2026-09-27 | Phase 2 Step 2.6: PyTorch Autoencoder over canonical features; explicit normal cohorts, training-only persisted scaler, best-checkpoint optimization, validation-quantile calibration, shared private registry lifecycle and independent cached Kafka inference. No new migrations; Step 2.7/Fusion not started. See [verification](PHASE2_6_VERIFICATION_REPORT.md). |
+| 2026-09-25 | Phase 0: monorepo structure, pyproject workspace, tooling, compose infrastructure, docs. |
+| 2026-09-25 | Phase 1: centralized configuration package (`packages/config`) with tests and docs. |
+| 2026-09-25 | Phase 1: database infrastructure (`packages/database`), Alembic migrations, database settings, integration tests, Supabase environment docs. |
+| 2026-09-25 | Phase 1: event envelope (`packages/events`) and Kafka transport (`packages/kafka`): topics, producer, consumer, retries, dead-letter handling, topic provisioning, docs. |
+| 2026-09-25 | Phase 1: structured observability (`packages/observability`): JSON logging schema, correlation context, secret redaction, FastAPI request-id/trace middleware, trace propagation through event envelopes and Kafka, logging conventions. |
+| 2026-09-25 | Phase 1: canonical security event schema v1.0 (`packages/events/canonical`), JSON Schema contract, telemetry topic routing, docs/EVENT_SCHEMA.md. |
+| 2026-09-25 | Phase 1: first ADIS schema (`agents`, `security_events`), migration `23e849fe26bd`, models, repositories, docs/DATA_MODEL.md. |
+| 2026-09-25 | Phase 2: ingestion API (`apps/api`): canonical validation, Kafka enqueue, auth tokens, rate limiting, limits, error envelope, OpenAPI, docs/API.md. |
+| 2026-09-25 | Phase 2: endpoint agent (`apps/agent`): stable identity, registration, log file collector, auth/flow simulators, durable spool with backpressure and quarantine, batcher with retry, CLI, `AgentSettings`, docs/AGENT.md. |
+| 2026-09-25 | Phase 2: normalization pipeline (`apps/normalizer`): normalization rules, per-batch transactional store-and-publish with `event_id` deduplication, dead-lettering, outage retries, `KafkaBatchConsumer`, `NormalizerSettings`, `security` category rerouted to `adis.system.events`, docs/NORMALIZER.md. |
+| 2026-09-25 | Phase 1 verification: end-to-end harness (`tests/e2e/phase1`), docs/VERIFICATION.md and docs/PHASE1_VERIFICATION_REPORT.md (PASS). First real integration run (37 passed). Fixes: reserved log field in topic provisioning, readiness now pings a broker (`KafkaProducer.ping`), migration guard for an `adis` default schema, numeric-string timestamps refused (OD-21). `postgres-test` compose profile. Phase plan renumbered: former Phases 1–2 are Phase 1, and detection is Phase 2. |
+| 2026-09-26 | Phase 0–1 audit remediation ([report](PHASE_0_1_REMEDIATION.md)). Code: `packages/redis` and the shared Redis rate limiter (process fallback, 5 s retry interval); Prometheus metrics for the API and normalizer; the normalizer's `/health`, `/ready` and `/metrics` listener; the agent registry in the normalizer; conflicting-duplicate dead-lettering; agent-bound ingest tokens; future-timestamp flagging; per-event lifecycle logs; start-up retries (API, normalizer, consumers); batched offset commits and outage-aware retries in the shared Kafka consumer; spool corruption recovery; a Windows ACL for the agent data directory; Kafka SASL and production TLS for Kafka and the database; keyset pagination (`EventCursor`); `API_MAX_CONCURRENT_REQUESTS`. Infrastructure: per-service secret checks in compose; the Redis password in a private config file, with Redis running as `redis`; Kafka advertising 127.0.0.1; `supabase-db-test` and `app` profiles (non-root Dockerfile, `restart: unless-stopped`); Prometheus targets; git, `.gitattributes` and a CI workflow. Tests: `ADIS_REQUIRE_SERVICES`; Kafka test isolation from the current end offsets; Redis, agent-registry, pagination, Supabase-role, conflict and health integration tests; a real agent in the end-to-end verification. Also removed `CLAUDE.txt` and marked the placeholder packages. |
+| 2026-09-26 | Remediation, second part. Verified on the owner's hosted Supabase project: migrations, database suite in both pooler modes, normalizer suite. Migration `5b8e2c4f1a93` enables RLS on `adis.alembic_version`. Agent spool encrypted with AES-256-GCM (key wrapped by DPAPI on Windows; `AGENT_SPOOL_ENCRYPTION`, `AGENT_SPOOL_KEY`). Health listener answers 503 when a check outlasts its timeout. DB URLs with an unencoded `@` are refused with a hint. Prometheus scraping and the provisioned Grafana dashboard verified at runtime. Arabic Phase 0–1 guide published as an Artifact. |
+| 2026-09-26 | Phase 2 started: feature extraction architecture (`packages/features`). `FeatureSpec`, feature set 1.0 (14 features), `FeatureVector`, one pure function per feature, `ObservationPoint` with leakage rules (event time clamped to receipt, `known_at` cutoff, exclusive window start, deduplication, no wall clock), `extract_feature_vector`. 237 unit tests, including leakage and online/offline parity properties. docs/FEATURES.md; ARCHITECTURE OD-24 to OD-27. No machine learning yet. |
+| 2026-09-26 | Phase 2: streaming feature generation (`apps/feature_generator`): rolling per-host state (`HostFeatureState`, incremental and identical to the reference), watermark with allowed lateness and offset commits up to the first unscored event, warm-up and backfill from `security_events`, deterministic vector ids and idempotent storage with conflict detection, `EventFeatureVector` contract, `adis.features` topic, migration `8d71974ea3aa` (`feature_vectors`), `FeatureGeneratorSettings`, `KafkaBatchConsumer` commit positions and idle calls. Unit, integration (PostgreSQL 17 and Supabase Postgres) and mutation checks. docs/FEATURE_GENERATOR.md; OD-24 and OD-28 resolved. |

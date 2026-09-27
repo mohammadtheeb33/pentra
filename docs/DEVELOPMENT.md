@@ -1,0 +1,1007 @@
+# Development guide
+
+Engineering rules live in [CLAUDE.md](../CLAUDE.md); system design lives in
+[ARCHITECTURE.md](ARCHITECTURE.md). This guide covers the day-to-day workflow.
+
+## Prerequisites
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Python | 3.12.x | All backend and ML code (`requires-python = ">=3.12,<3.13"`) |
+| pip | ≥ 25.1 | Installing PEP 735 dependency groups (`--group dev`) |
+| Docker + Compose v2 | Compose ≥ 2.20 | Local infrastructure (`docker compose up --wait`) |
+| Git | any recent | Version control |
+| GNU make | optional | `Makefile` shortcuts; every target has a direct equivalent below |
+| Node.js | 20 LTS or newer | Frontend (not yet scaffolded) |
+| Supabase CLI | optional | Running Supabase locally instead of a hosted project |
+
+## First-time setup
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install --upgrade "pip>=25.1"      # Windows: .venv\Scripts\python.exe
+.venv/bin/python -m pip install --editable . --group dev
+cp .env.example .env
+```
+
+Then fill in the blank secrets in `.env` (see [Configuration](#configuration)).
+
+The workspace is a single editable distribution (`adis`) exposing three import roots:
+`apps`, `packages` and `ml`. Import with absolute paths, e.g.
+`from packages.config import load_settings`.
+
+On Windows you can skip activating the virtual environment (which may be blocked by the
+PowerShell execution policy) and call `.venv\Scripts\python.exe` directly.
+
+## Everyday commands
+
+| `make` target | Direct command | Purpose |
+|---|---|---|
+| `make install` | `python -m pip install --editable . --group dev` | Install workspace and dev tools |
+| `make lint` | `python -m ruff check .` and `python -m ruff format --check .` | Lint and format check |
+| `make format` | `python -m ruff check --fix .` and `python -m ruff format .` | Auto-fix and format |
+| `make typecheck` | `python -m mypy` | Strict type check |
+| `make test` | `python -m pytest` | All tests |
+| `make test-unit` | `python -m pytest tests/unit` | Unit tests only |
+| `make test-integration` | `python -m pytest tests/integration` | Integration tests (`TEST_DATABASE_URL`, `TEST_KAFKA_BOOTSTRAP_SERVERS`, `TEST_REDIS_URL`; see [Testing](#testing)) |
+| `make test-infra-up` | `docker compose --profile test up -d --wait kafka postgres-test redis` | Disposable broker, test database and Redis for integration and end-to-end tests |
+| `make test-infra-down` | `docker compose --profile test --profile supabase-test rm --stop --force postgres-test supabase-db-test` | Remove the test databases (volumes kept) |
+| `make supabase-test-up` | `docker compose --profile supabase-test up -d --wait supabase-db-test` | Disposable Supabase Postgres for the Supabase fidelity run |
+| `make app-up` | `docker compose --profile app up -d --build --wait api normalizer feature-generator` | Build and run the API, normalizer and feature generator containers |
+| `make app-down` | `docker compose --profile app stop api normalizer feature-generator` | Stop them |
+| `make test-e2e` | `python -m pytest tests/e2e` | End-to-end tests (opt-in with `TEST_E2E=1`; stops and restarts the test containers) |
+| `make verify-phase1` | `python -m tests.e2e.phase1 --report docs/PHASE1_VERIFICATION_REPORT.md` | Phase 1 end-to-end verification ([VERIFICATION.md](VERIFICATION.md)) |
+| `make coverage` | `python -m pytest --cov --cov-report=term-missing` | Tests with coverage |
+| `make db-upgrade` | `python -m alembic upgrade head` | Apply all migrations |
+| `make db-downgrade` | `python -m alembic downgrade -1` | Revert the latest migration |
+| `make db-revision m="…"` | `python -m alembic revision --autogenerate -m "…"` | Generate a migration from model changes |
+| `make db-current` | `python -m alembic current` | Show the applied revision |
+| `make kafka-up` | `docker compose up -d --wait kafka` | Start only the local Kafka broker |
+| `make kafka-topics` | `python scripts/kafka_create_topics.py` | Create missing ADIS topics (idempotent) |
+| `make api` | `python -m apps.api` | Run the ingestion API ([API.md](API.md#running-locally)) |
+| `make agent` | `python -m apps.agent run` | Run the endpoint agent ([AGENT.md](AGENT.md)) |
+| `make agent-simulate` | `python -m apps.agent simulate` | Run the agent with synthetic telemetry (development only) |
+| `make agent-status` | `python -m apps.agent status` | Agent identity, queue, quarantine and registration as JSON |
+| `make normalizer` | `python -m apps.normalizer` | Run the normalization pipeline ([NORMALIZER.md](NORMALIZER.md)) |
+| `make feature-generator` | `python -m apps.feature_generator` | Run streaming feature generation ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) |
+| – | `python -m apps.agent generate {auth,flows} --count N [--batch]` | Print synthetic canonical events (development only) |
+| `make schemas` | `python scripts/generate_event_schemas.py` | Regenerate the committed canonical event JSON Schema ([EVENT_SCHEMA.md](EVENT_SCHEMA.md#versioning)) |
+| `make compose-config` | `docker compose config --quiet` | Validate compose file against `.env` |
+| `make infra-up` | `docker compose up -d --wait` | Start local infrastructure |
+| `make infra-down` | `docker compose down` | Stop infrastructure (keeps volumes) |
+| `make infra-logs` | `docker compose logs -f --tail=100` | Follow infrastructure logs |
+| `make check` | all of lint, typecheck, test, compose-config | Full validation |
+
+In the direct commands, `python` means the virtual environment's interpreter.
+
+## Local infrastructure
+
+`docker-compose.yml` runs the local infrastructure and, with the `app` profile, the ADIS
+services. Every port binds to `127.0.0.1`, and there are no default passwords. Each
+service checks its own secret when it starts (Redis, Grafana and the test databases
+refuse to start without theirs), so starting Kafka alone needs no secret at all.
+
+| Service | Profile | Image | Host port | Notes |
+|---|---|---|---|---|
+| Kafka (KRaft, single node) | default | `apache/kafka:3.9.1` | `KAFKA_HOST_PORT` (9092) | Topic auto-creation disabled; advertises `KAFKA_ADVERTISED_HOST` (127.0.0.1); containers use `kafka:29092` |
+| Redis | default | `redis:7.4-alpine` | `REDIS_HOST_PORT` (6379) | `REDIS_PASSWORD` required; it goes into a private config file, never onto a command line; runs as `redis`; persistence disabled (transient state only) |
+| Prometheus | default | `prom/prometheus:v3.5.0` | `PROMETHEUS_HOST_PORT` (9090) | Scrapes the `app` profile's `api:8000` and `normalizer:9102` (`infrastructure/prometheus/prometheus.yml`) |
+| Grafana | default | `grafana/grafana:12.1.1` | `GRAFANA_HOST_PORT` (3001) | Refuses to start without `GRAFANA_ADMIN_PASSWORD`; sign-up and anonymous access disabled; provisions the Prometheus data source and the *ADIS ingestion pipeline* dashboard (`infrastructure/grafana/provisioning/dashboards/json/adis-pipeline.json`: API and normalizer throughput, errors, latency p95, consumer lag, retries) |
+| `postgres-test` | `test` | `postgres:17-alpine` | `TEST_POSTGRES_HOST_PORT` (55432) | Disposable plain PostgreSQL for integration and end-to-end tests |
+| `supabase-db-test` | `supabase-test` | `supabase/postgres:17.6.1.177` | `TEST_SUPABASE_DB_HOST_PORT` (55433) | Disposable Supabase Postgres (its roles, grants and extensions) for the fidelity tests |
+| `api`, `normalizer` | `app` | built from `infrastructure/docker/Dockerfile` (`python:3.12-slim`) | `API_HOST_PORT` (8000) for the API | Non-root, read-only file system, no capabilities, `restart: unless-stopped`, health checks; settings from `.env`, with container addresses (`kafka:29092`, `redis:6379`) |
+
+Supabase itself is not part of the compose stack; see
+[Database](#database-supabase-postgresql).
+
+### Run the pipeline locally
+
+The whole Phase 1 path (agent → API → Kafka → normalizer → PostgreSQL) on one machine:
+
+1. `.env` from `.env.example`, with `TEST_POSTGRES_PASSWORD` set, `SUPABASE_DB_URL`
+   pointing at the database (for the compose test database:
+   `postgresql://adis_test:<TEST_POSTGRES_PASSWORD>@127.0.0.1:55432/adis_test`), and a
+   token in `API_INGEST_TOKENS` (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+2. `make test-infra-up`, then `make kafka-topics` and `make db-upgrade`.
+3. In four terminals: `make api`, `make normalizer`, `make feature-generator`, and
+   `make agent-simulate` with `AGENT_TOKEN` set to the token (or `make agent` with
+   `AGENT_LOG_FILES`).
+4. Watch `curl http://127.0.0.1:8000/ready`, `curl http://127.0.0.1:9102/ready`,
+   `curl http://127.0.0.1:9103/ready`, the JSON logs (`api_event_accepted`,
+   `normalizer_event_stored`, `feature_generator_vector_stored`), and
+   `SELECT count(*) FROM adis.security_events;` and
+   `SELECT count(*) FROM adis.feature_vectors;`.
+
+Or run the API, normalizer and feature generator in containers: `make app-up` (in
+`.env`, a database on the host is `host.docker.internal`, not `127.0.0.1`).
+
+## Kafka
+
+### Starting Kafka locally
+
+1. Create `.env` from `.env.example`. Kafka needs no secret; the other services each
+   check their own when they start.
+2. Start the broker. `--wait` returns once the healthcheck passes, typically 20–40 s on
+   first start:
+
+   ```bash
+   make kafka-up
+   ```
+
+   Without make, run `docker compose up -d --wait kafka`. `make infra-up` starts the whole
+   stack instead.
+3. Create the ADIS topics. The broker has auto-creation disabled, so this step is
+   required. It is idempotent and never alters existing topics:
+
+   ```bash
+   make kafka-topics
+   ```
+
+   Without make, run `python scripts/kafka_create_topics.py`.
+4. Services on the host connect with `KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092`, as in
+   `.env.example` (the broker advertises `KAFKA_ADVERTISED_HOST`, `127.0.0.1` by
+   default). Containers on the compose network use `kafka:29092`.
+
+Useful commands (run inside the broker container; nothing extra to install):
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --describe
+```
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:29092 --topic adis.deadletter --from-beginning --property print.key=true --property print.headers=true
+```
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:29092 --describe --all-groups
+```
+
+To reset every topic and consumer offset, run `docker compose down -v`. This **deletes
+all local Kafka data**, and Prometheus and Grafana data too. Then repeat steps 2–3.
+
+### Topics
+
+| Topic | Carries | Typical producer → consumer |
+|---|---|---|
+| `adis.system.events` | Accepted host, process and security-tool telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `adis.auth.events` | Accepted authentication and authorization telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `adis.network.events` | Accepted network telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `adis.security.events` | Normalized, deduplicated, stored canonical events of every category ([NORMALIZER.md](NORMALIZER.md)) | normalizer → feature generator |
+| `adis.features` | One feature vector per event and feature schema version ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) | feature generator → detector |
+| `adis.anomalies` | Anomaly detections with threat scores | detector → immune engine, API |
+| `adis.threats` | Threat assessments and recognitions | immune engine → response engine, API |
+| `adis.responses` | Selected responses, dry-run or executed | response engine → API |
+| `adis.deadletter` | Records that could not be processed | any consumer → triage |
+
+The catalogue is `packages.kafka.Topic`. Producers and consumers cannot use any other
+topic name.
+
+### Message format
+
+Every record value is a UTF-8 JSON `EventEnvelope` (`packages.events`):
+
+| Field | Type | Notes |
+|---|---|---|
+| `event_id` | UUID | Generated if omitted. Consumers deduplicate on it. |
+| `event_version` | integer ≥ 1 | Schema version of `payload` for this `event_type`. |
+| `event_type` | dotted lower-case, e.g. `auth.login_failed` | |
+| `timestamp` | ISO 8601, UTC | When the event occurred. Other offsets are converted to UTC; naive values are rejected. |
+| `producer` | service name | Normally the producing service's `APP_NAME`. |
+| `trace_id` | 32 lowercase hex characters (W3C) | Generated if omitted. Derived events copy the causing event's `trace_id`. |
+| `payload` | JSON object | Event-specific. Consumers validate it against the schema for `event_type` and `event_version`. |
+
+Headers repeat the metadata (`adis-event-id`, `adis-event-type`, `adis-event-version`,
+`adis-producer`, `adis-trace-id`, `content-type`) for triage without parsing. The value is
+the source of truth.
+
+### Producing and consuming
+
+```python
+from packages.config import AppSettings, KafkaSettings, load_settings
+from packages.events import EventEnvelope
+from packages.kafka import (
+    DeadLetterPublisher,
+    KafkaConsumer,
+    KafkaProducer,
+    MessageContext,
+    NonRetriableError,
+    Topic,
+)
+
+
+class DetectorSettings(AppSettings, KafkaSettings):
+    """Configuration for the detector service."""
+
+
+settings = load_settings(DetectorSettings)
+
+async with KafkaProducer.from_settings(settings, client_id=settings.app_name) as producer:
+    await producer.publish(
+        Topic.ANOMALIES,
+        EventEnvelope(
+            event_type="detector.anomaly_detected",
+            event_version=1,
+            producer=settings.app_name,
+            trace_id=source_event.trace_id,  # keep the causal chain
+            payload={"score": 0.93},
+        ),
+        key=host_id,  # same key, same partition, same order
+    )
+
+    async def handle(event: EventEnvelope, context: MessageContext) -> None:
+        if event.event_version != 1:
+            raise NonRetriableError("unsupported event_version")  # dead-lettered at once
+        ...  # other exceptions are retried with backoff, then dead-lettered
+
+    consumer = KafkaConsumer.from_settings(
+        settings,
+        topics=[Topic.SECURITY_EVENTS],
+        group_id="adis-detector",
+        dead_letter=DeadLetterPublisher(producer),
+    )
+    await consumer.run(handle)  # until consumer.request_stop() / await consumer.stop()
+```
+
+- **At-least-once delivery.** A record can be delivered more than once, after a retry,
+  a rebalance or a restart, so handlers must be idempotent (deduplicate on `event_id`).
+  Ordering is guaranteed per partition, which means per key.
+- **Commits** happen only after the handler succeeds or the dead-letter write succeeds.
+- **Graceful shutdown.** Call `consumer.request_stop()` from a signal handler, or
+  `await consumer.stop()`. The record in progress finishes, uncommitted records go to the
+  next consumer, and then the group is left. Stop producers last: `stop()` flushes
+  pending records.
+
+### Dead-letter handling
+
+A record goes to `adis.deadletter` when:
+
+- its value is not a valid envelope (a poison message; no retries);
+- the handler raises `NonRetriableError`;
+- the handler keeps failing after `KAFKA_RETRY_MAX_ATTEMPTS` attempts.
+
+The dead-letter record keeps the original **value and key byte for byte** and the
+original headers, and adds:
+
+| Header | Meaning |
+|---|---|
+| `adis-dlq-original-topic` / `-partition` / `-offset` / `-timestamp-ms` | Where the record came from |
+| `adis-dlq-consumer-group` | Which consumer failed |
+| `adis-dlq-error-type` / `adis-dlq-error-message` | Exception class and message (truncated to 1024 characters) |
+| `adis-dlq-attempts` | Attempts made |
+| `adis-dlq-failed-at` | When it was dead-lettered (UTC) |
+
+- Use `DeadLetterRecord.from_message(...)` to parse one programmatically.
+- To replay a record after a fix, re-publish its value and key unchanged to
+  `adis-dlq-original-topic`. Replay tooling is not built yet.
+- If the dead-letter topic itself is unreachable, the consumer stops with an error and
+  commits nothing, so the record is retried after a restart and never lost.
+- Handlers must not put secrets in exception messages, because they are persisted in
+  these headers.
+- `KafkaConsumer` refuses to subscribe to `adis.deadletter`. Triage tools read it with
+  a plain client, as in the command above.
+
+### Kafka integration tests
+
+Run them against the local broker, which must be disposable because the tests write
+records and dead letters:
+
+```bash
+make kafka-up
+```
+
+```bash
+TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092 python -m pytest tests/integration/kafka
+```
+
+| Variable | Read by | Description |
+|---|---|---|
+| `TEST_KAFKA_BOOTSTRAP_SERVERS` | Kafka integration tests only (from the environment, not `.env`) | Bootstrap servers of a disposable broker. The tests create the topics themselves. |
+
+## Database (Supabase PostgreSQL)
+
+### Ground rules
+
+- **Source of truth.** Supabase PostgreSQL holds all durable ADIS state. Backend services
+  reach it through `packages/database` (SQLAlchemy 2 async + asyncpg) over a PostgreSQL
+  connection. Business logic never imports the Supabase Python SDK. The SDK may later be
+  used behind adapters for Auth or Storage only.
+- **Private schema.** Every ADIS table lives in the `adis` schema, which Supabase's Data API
+  (PostgREST) does not expose. Do **not** add `adis` to *Dashboard → API settings → Exposed
+  schemas*. Anything exposed there is reachable with the anon key, and needs row-level
+  security and reviewed policies first.
+- **Two kinds of migrations.**
+  - Alembic (`alembic.ini`, `packages/database/migrations/`) owns the `adis` schema.
+  - `supabase/migrations/` is reserved for Supabase-platform SQL managed with the Supabase
+    CLI: RLS policies, storage buckets, auth hooks.
+  - Apply Supabase migrations first, then Alembic.
+
+### Using the database from code
+
+```python
+from packages.config import AppSettings, DatabaseSettings, load_settings
+from packages.database import Database
+
+
+class ServiceSettings(AppSettings, DatabaseSettings):
+    """Configuration for a service that uses the database."""
+
+
+settings = load_settings(ServiceSettings)
+database = Database.from_settings(settings, application_name=settings.app_name)
+
+async with database.transaction() as session:  # commits on success, rolls back on error
+    ...  # repositories share this session
+
+health = await database.health_check()  # DatabaseHealth; never raises
+await database.dispose()  # at shutdown (or use `async with database:`)
+```
+
+With FastAPI (once `apps/api` exists), inject one transactional session per request:
+
+```python
+database = Database.from_settings(settings, application_name=settings.app_name)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    await database.dispose()
+
+
+app = FastAPI(lifespan=lifespan)
+SessionDep = Annotated[AsyncSession, Depends(database.provide_session)]
+```
+
+- Create one `Database` per process. The engine connects lazily, so creating it at
+  application construction is safe.
+- The unit of work (`transaction()` or `provide_session`) owns commit and rollback.
+  Repositories (subclasses of `packages.database.Repository`) never commit.
+- `database.session()` is for reads. Its implicit transaction is rolled back on close.
+- New ORM models subclass `packages.database.Base` and live in
+  `packages/database/models/` (exported from its `__init__`), which `env.py` imports so
+  autogenerate sees every table. The tables are described in
+  [DATA_MODEL.md](DATA_MODEL.md).
+
+### Migrations
+
+- `make db-upgrade` applies migrations. `env.py` reads `SUPABASE_DB_URL` and `DB_*` exactly
+  like the services, including the `APP_ENV` fail-fast rules.
+- `make db-revision m="add hosts table"` autogenerates a revision from model changes, then
+  runs ruff on it. Always review the generated file. Autogenerate only ever looks at the
+  `adis` schema.
+- `python -m alembic upgrade head --sql` renders the SQL without connecting, for review.
+- Run migrations over a direct connection or the session pooler, never the transaction
+  pooler. For long migrations, raise `DB_COMMAND_TIMEOUT_SECONDS` for that run.
+
+### Local Supabase
+
+1. Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+   (Windows: Scoop, or `npx supabase`). It needs Docker Desktop running.
+2. First time only: run `supabase init` at the repository root and commit the generated
+   `supabase/config.toml`. `supabase/migrations/` already exists.
+3. `supabase start`. Then `supabase status` prints the API URL (`http://127.0.0.1:54321`),
+   the database URL (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`), and the
+   anon and service_role keys. Newer CLI versions call these the publishable and secret keys.
+4. Set these in `.env`:
+
+   ```dotenv
+   APP_ENV=development
+   SUPABASE_URL=http://127.0.0.1:54321
+   SUPABASE_ANON_KEY=<anon key from supabase status>
+   SUPABASE_SERVICE_ROLE_KEY=<service_role key from supabase status>
+   SUPABASE_DB_URL=postgresql+asyncpg://postgres:postgres@127.0.0.1:54322/postgres
+   DB_SSL_MODE=disable
+   ```
+
+   The `postgres`/`postgres` credentials are the CLI's local defaults and exist only on
+   your machine.
+5. `make db-upgrade`.
+6. `supabase db reset` wipes the local database and re-applies `supabase/migrations/`. Run
+   `make db-upgrade` again afterwards. Studio is at `http://127.0.0.1:54323`.
+
+### Integration tests
+
+Integration tests run only when `TEST_DATABASE_URL` is set, and are skipped otherwise. It
+must point at a **disposable** database: the tests create and drop tables and run
+migrations. Never point it at staging or production.
+
+- **Against the compose test database** (recommended). Set `TEST_POSTGRES_PASSWORD` in
+  `.env`, run `make test-infra-up` (Kafka plus `postgres-test`, profile `test`), then:
+
+  ```bash
+  export TEST_DATABASE_URL=postgresql://adis_test:<TEST_POSTGRES_PASSWORD>@127.0.0.1:55432/adis_test
+  export TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9092
+  make test-integration
+  ```
+
+- **Against local Supabase:**
+  `TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@127.0.0.1:54322/postgres`.
+
+The migration role's default schema must not be `adis`, or autogenerate would propose
+re-creating every table. A role *named* `adis` gets that default from the standard
+`search_path` (`"$user", public`). This is why the test role is `adis_test`, and
+migrations refuse such a connection with instructions.
+
+- **Against Supabase Postgres** (`make supabase-test-up`, profile `supabase-test`): the
+  same suites against the image Supabase projects run, with its `anon`/`authenticated`
+  roles. `tests/integration/database/test_supabase_roles.py` then checks that those roles
+  cannot reach `adis.*`; on plain PostgreSQL it is skipped, unless
+  `TEST_DATABASE_IS_SUPABASE=1` requires the roles:
+
+  ```bash
+  export TEST_DATABASE_URL=postgresql://postgres:<TEST_SUPABASE_DB_PASSWORD>@127.0.0.1:55433/postgres
+  export TEST_DATABASE_IS_SUPABASE=1
+  python -m pytest tests/integration/database
+  DB_TRANSACTION_POOLER=true python -m pytest tests/integration/database
+  ```
+
+  The second run exercises the transaction-pooler settings (`NullPool`, no prepared
+  statement cache) against it. A hosted project (Supavisor, `sslmode=require`) is still
+  to be verified before production.
+
+| Variable | Read by | Description |
+|---|---|---|
+| `TEST_DATABASE_URL` | integration tests only (from the environment, not `.env`) | DSN of a disposable PostgreSQL database. |
+| `TEST_DATABASE_IS_SUPABASE` | Supabase fidelity tests | `1` makes missing Supabase roles a failure instead of a skip. |
+
+### Staging and production Supabase
+
+- **One project per environment.** Staging and production are separate Supabase projects.
+  Never share a database across environments, and never point a development machine at
+  production.
+- **Choosing the connection string** (*Dashboard → Connect*):
+
+  | Mode | Endpoint | Use for | Settings |
+  |---|---|---|---|
+  | Direct | `db.<project-ref>.supabase.co:5432` | Long-running services, migrations (IPv6 unless the IPv4 add-on is enabled) | `DB_TRANSACTION_POOLER=false` |
+  | Session pooler (Supavisor) | `<pooler-host>:5432`, user `postgres.<project-ref>` | Long-running services and migrations from IPv4-only networks | `DB_TRANSACTION_POOLER=false` |
+  | Transaction pooler (Supavisor) | `<pooler-host>:6543`, user `postgres.<project-ref>` | Many short-lived or serverless workers. Never migrations | `DB_TRANSACTION_POOLER=true` |
+
+- **Connection string pitfalls** (seen on the first hosted setup):
+  - The pooler host is `aws-0-<region>` or `aws-1-<region>` depending on the project;
+    copy it from *Dashboard → Connect*. The wrong one answers "tenant/user not found".
+  - Reserved characters in the password must be percent-encoded (`@` → `%40`). A raw
+    `@` is refused at start-up with that hint; otherwise part of the password would
+    become the host name and fail as a DNS error.
+  - The direct host is IPv6-only without the IPv4 add-on; on an IPv4-only network it
+    does not even resolve. Use the session pooler.
+  - Behind Supavisor, `application_name` reads `Supavisor`: the name each ADIS service
+    sets is not visible in `pg_stat_activity`. Use the service logs to tell them apart.
+- **Latency to a distant region.** Each round trip costs the network latency, and a
+  pooled query takes several (the first connection, with TLS and SCRAM through the
+  pooler, many more). From a network about 300 ms away, the first connection took about
+  6 s: raise `DB_CONNECT_TIMEOUT_SECONDS` (20) and `DB_HEALTH_CHECK_TIMEOUT_SECONDS`
+  (15), or choose a region close to the services.
+- **Pool sizing.** Each process holds up to `DB_POOL_SIZE + DB_MAX_OVERFLOW` connections.
+  Keep that times the number of replicas below the project's connection limit (set by its
+  compute size), with headroom for migrations, Studio and Supabase's own services.
+- **TLS.** Use `DB_SSL_MODE=require` at minimum. `verify-full` also verifies the server
+  certificate:
+  - Download the CA certificate from *Dashboard → Database settings → SSL configuration*.
+  - Point `PGSSLROOTCERT` at it. asyncpg falls back to `~/.postgresql/root.crt`, or
+    `%APPDATA%\postgresql\root.crt` on Windows.
+  - Also enable *Enforce SSL* on the project.
+- **Secrets.** The deployment platform's secret store supplies them as environment
+  variables. They never go in committed files, or in `.env` on shared machines.
+  `APP_ENV=staging` or `production` makes every development default invalid, so each
+  endpoint and `DB_SSL_MODE` must be set explicitly.
+- **Deploy order:**
+  1. If `supabase/migrations/` changed, apply it: `supabase link --project-ref <ref>`, then
+     `supabase db push`.
+  2. Run `python -m alembic upgrade head` from a trusted CI runner with that environment's
+     variables, over a direct or session connection.
+  3. Roll out the services.
+
+## Configuration
+
+### How it works
+
+All configuration is read through `packages/config`, built on Pydantic Settings.
+
+- **Sections.** Variables are grouped into sections (`AppSettings`, `SupabaseSettings`,
+  `DatabaseSettings`, `RedisSettings`, `KafkaSettings`, `AuthSettings`,
+  `ModelStorageSettings`). Each service composes only the sections it needs, so a service
+  never holds a secret it has no use for:
+
+  ```python
+  from packages.config import AppSettings, KafkaSettings, RedisSettings, load_settings
+
+
+  class DetectorSettings(AppSettings, KafkaSettings, RedisSettings):
+      """Configuration for the detector service."""
+
+
+  settings = load_settings(DetectorSettings)  # once, at start-up
+  ```
+
+  Pass the resulting object to components through dependency injection. Do not store it in
+  module-level state.
+- **Sources and precedence.** Real environment variables, then a `.env` file in the working
+  directory, then defaults. Names are unprefixed and case-insensitive. Empty values count as
+  unset.
+- **Environments.** `APP_ENV=development` and `APP_ENV=test` may fall back to the
+  *development defaults* listed below. In `staging` and `production`, every variable that
+  has a development default must be set explicitly, or start-up fails.
+- **Secrets** have no default in any environment. A missing or blank secret always fails
+  start-up.
+- **Fail fast, all at once.** `load_settings` raises `ConfigurationError`, which lists
+  every missing or invalid variable in one message.
+- **Immutable.** Settings objects cannot be modified after loading.
+
+### Never log secrets
+
+- Secret fields are `SecretStr`. `repr`, `str` and `model_dump(mode="json")` show
+  `**********`. Call `.get_secret_value()` only where the value is handed to a client.
+- To log the effective configuration, use `settings.redacted()`. It is keyed by variable
+  name and masks every secret.
+- `ConfigurationError` names variables but never their values, and it does not chain the
+  underlying pydantic error, so it is safe to log.
+- Always load through `load_settings`. Never log `ValidationError.errors()` from a settings
+  class yourself, because that output includes raw input values.
+
+### Variable reference: ADIS services
+
+*Staging / production* says what happens when the variable is unset while `APP_ENV` is
+`staging` or `production`.
+
+#### Application: `AppSettings` (every service)
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `APP_ENV` | `development`, `test`, `staging`, `production` (case-insensitive) | no | `development` | Must be set; if unset the process runs as development | Deployment environment; decides whether development defaults are allowed. |
+| `APP_NAME` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | no | `adis` | Optional (`adis`) | Service name used in logs and metrics. Set it per service, e.g. `adis-detector`. |
+| `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` (case-insensitive) | no | `INFO` | Optional (`INFO`) | Minimum log level. |
+| `DRY_RUN` | boolean (`true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`) | no | `true` | Optional (`true`) | Global safety switch. When true, response actions are recorded but never executed. Defaults to `true` in every environment. |
+| `PROMETHEUS_ENABLED` | boolean | no | `true` | Optional (`true`) | Whether the API and the normalizer serve Prometheus metrics at `/metrics`. |
+| `LOG_EVENT_LIFECYCLE` | boolean | no | `true` | Optional (`true`) | Log one line per event with its `event_id` and `trace_id`: the API's `api_event_accepted`, and the normalizer's `normalizer_event_stored`/`normalizer_event_duplicate`. Turn it off only if the volume is a problem; tracing then relies on Kafka headers and `metadata.adis_ingestion`. |
+
+#### Supabase platform API: `SupabaseSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `SUPABASE_URL` | http(s) URL | no | `http://127.0.0.1:54321` (Supabase CLI) | **Required** | Supabase project API URL, e.g. `https://<project-ref>.supabase.co`. |
+| `SUPABASE_ANON_KEY` | non-blank string | **yes** | none | **Required** | Anon (publishable) key; access is limited by row-level security. |
+| `SUPABASE_SERVICE_ROLE_KEY` | non-blank string | **yes** | none | **Required** | Service role key; bypasses row-level security. Backend services only; never expose it to the frontend. |
+
+#### Supabase PostgreSQL: `DatabaseSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `SUPABASE_DB_URL` | single-host DSN, scheme `postgresql://`, `postgres://` or `postgresql+asyncpg://` (the asyncpg driver is always used) | **yes** | none | **Required** | Connection to the source-of-truth database. Local CLI: `postgresql+asyncpg://postgres:<password>@127.0.0.1:54322/postgres`. See [choosing the connection string](#staging-and-production-supabase). |
+| `DB_SSL_MODE` | `disable`, `prefer`, `require`, `verify-ca`, `verify-full` (case-insensitive) | no | `prefer` | **Required**; production: `require`, `verify-ca` or `verify-full` | TLS mode with libpq semantics. Production refuses `disable` and `prefer`. Hosted Supabase: `require` or stricter. |
+| `DB_TRANSACTION_POOLER` | boolean | no | `false` | Optional (`false`) | Set `true` only when `SUPABASE_DB_URL` targets the Supavisor transaction pooler (port 6543). SQLAlchemy then skips client-side pooling and prepared statements are made pooler-safe. The pool variables below are ignored. |
+| `DB_POOL_SIZE` | integer 1–100 | no | `5` | Optional (`5`) | Connections kept open per process. |
+| `DB_MAX_OVERFLOW` | integer 0–100 | no | `10` | Optional (`10`) | Extra connections allowed under burst load, closed when returned. |
+| `DB_POOL_TIMEOUT_SECONDS` | number > 0, ≤ 300 | no | `30` | Optional (`30`) | Maximum wait for a free pooled connection before failing. |
+| `DB_POOL_RECYCLE_SECONDS` | integer 60–86400 | no | `1800` | Optional (`1800`) | Connections older than this are replaced, which avoids server-side idle disconnects. |
+| `DB_CONNECT_TIMEOUT_SECONDS` | number > 0, ≤ 300 | no | `10` | Optional (`10`) | Timeout for establishing a new connection. |
+| `DB_COMMAND_TIMEOUT_SECONDS` | number > 0, ≤ 86400 | no | `60` | Optional (`60`) | Client-side timeout per statement. Raise it for long migration runs. |
+| `DB_HEALTH_CHECK_TIMEOUT_SECONDS` | number > 0, ≤ 60 | no | `5` | Optional (`5`) | Upper bound for `Database.health_check()`. |
+
+#### Redis: `RedisSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `REDIS_URL` | `redis://` or `rediss://` DSN | **yes** | none | **Required** | Cache, fast immune-memory lookup, transient state and rate counters. For the compose stack: `redis://:<REDIS_PASSWORD>@localhost:6379/0`. |
+| `REDIS_KEY_PREFIX` | `[a-z][a-z0-9_-]{0,31}` | no | `adis` | Optional (`adis`) | First segment of every key (`<prefix>:<namespace>:...`), so several deployments can share one Redis. |
+| `REDIS_CONNECT_TIMEOUT_SECONDS` | number > 0, ≤ 60 | no | `2` | Optional (`2`) | Timeout for opening a connection. |
+| `REDIS_SOCKET_TIMEOUT_SECONDS` | number > 0, ≤ 60 | no | `2` | Optional (`2`) | Timeout for one command; a slow Redis fails fast instead of blocking requests. |
+| `REDIS_HEALTH_CHECK_TIMEOUT_SECONDS` | number > 0, ≤ 60 | no | `2` | Optional (`2`) | Upper bound for the `PING` health check. |
+
+#### Kafka: `KafkaSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `KAFKA_BOOTSTRAP_SERVERS` | comma-separated `host:port` (IPv6 as `[addr]:port`) | no | `localhost:9092` | **Required** | Brokers to bootstrap from. Whitespace around entries is removed. |
+| `KAFKA_CLIENT_ID` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | no | `adis` | Optional (`adis`) | Client id reported to brokers. Set it per service. |
+| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT`, `SASL_SSL` (case-insensitive) | no | `PLAINTEXT` | **Required**; production: `SSL` or `SASL_SSL` | Broker connection protocol. `SSL` and `SASL_SSL` verify the broker against the system trust store. `SASL_*` need `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME` and `KAFKA_SASL_PASSWORD`. Production refuses unencrypted protocols. |
+| `KAFKA_TOPIC_PARTITIONS` | integer 1–1000 | no | `3` | Optional (`3`) | Partitions per topic when `make kafka-topics` creates it. Existing topics are never changed. |
+| `KAFKA_TOPIC_REPLICATION_FACTOR` | integer 1–10 | no | `1` | **Required** | Replicas per partition at creation time. Use 3 on production clusters; `min.insync.replicas` becomes 2 from a factor of 3 upward. |
+| `KAFKA_TOPIC_RETENTION_HOURS` | integer 1–87600 | no | `168` | Optional (`168`) | Retention of every topic except the dead-letter topic. |
+| `KAFKA_DEADLETTER_RETENTION_HOURS` | integer 1–87600 | no | `720` | Optional (`720`) | Retention of `adis.deadletter`, longer so failures can be triaged. |
+| `KAFKA_RETRY_MAX_ATTEMPTS` | integer 1–20 | no | `5` | Optional (`5`) | Total attempts, including the first, for publishing and for message handlers before dead-lettering. |
+| `KAFKA_RETRY_INITIAL_BACKOFF_MS` | integer 1–60000 | no | `100` | Optional (`100`) | Backoff ceiling before the first retry. It doubles per retry, with jitter. |
+| `KAFKA_RETRY_MAX_BACKOFF_MS` | integer 1–300000, ≥ `KAFKA_RETRY_INITIAL_BACKOFF_MS` | no | `10000` | Optional (`10000`) | Upper bound of any single backoff. |
+| `KAFKA_SASL_MECHANISM` | `PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512` | no | none | Required with `SASL_*` | SASL mechanism; required, with the username and password, when `KAFKA_SECURITY_PROTOCOL` is `SASL_SSL` or `SASL_PLAINTEXT`. |
+| `KAFKA_SASL_USERNAME` | string | no | none | Required with `SASL_*` | SASL user name. |
+| `KAFKA_SASL_PASSWORD` | string | **yes** | none | Required with `SASL_*` | SASL password. |
+
+#### JWT validation: `AuthSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `JWT_AUDIENCE` | non-empty string | no | `authenticated` | **Required** | Expected `aud` claim of Supabase-issued access tokens. |
+| `JWT_ISSUER` | http(s) URL, compared verbatim | no | `http://127.0.0.1:54321/auth/v1` | **Required** | Expected `iss` claim. For Supabase this is `<SUPABASE_URL>/auth/v1`. |
+
+#### Model storage: `ModelStorageSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `MODEL_STORAGE_BUCKET` | 3–63 characters of `[a-z0-9._-]`, starting and ending alphanumeric | no | `adis-models` | **Required** | Supabase Storage bucket that holds trained model artifacts. |
+| `MODEL_LOCAL_CACHE` | filesystem path | no | `ml/models` (relative to the working directory) | **Required** | Local directory where model artifacts are cached. Never committed. |
+| `MODEL_STORAGE_TIMEOUT_SECONDS` | >0 and ≤300 seconds | no | `60` | `60` | Total bound for each private Storage request; supplied by `SupabaseStorageSettings`. |
+
+#### Ingestion API: `ApiSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `API_HOST` | IP address or hostname | no | `127.0.0.1` | **Required** | Listen address. Use `0.0.0.0` inside a container. |
+| `API_PORT` | integer 1–65535 | no | `8000` | Optional (`8000`) | Listen port. |
+| `API_MAX_REQUEST_BYTES` | integer 1024–33554432 | no | `1048576` | Optional (`1048576`) | Largest accepted request body. Checked against `Content-Length` and while streaming, so oversized bodies are never buffered. A single event is also capped at 131,072 bytes by the canonical schema. |
+| `API_MAX_BATCH_SIZE` | integer 1–10000 | no | `500` | Optional (`500`) | Most events per `POST /api/v1/events/batch`. |
+| `API_RATE_LIMIT_EVENTS` | integer ≥ `API_MAX_BATCH_SIZE` | no | `6000` | Optional (`6000`) | Events each client may submit per window (token bucket; a batch costs one unit per event). |
+| `API_RATE_LIMIT_WINDOW_SECONDS` | integer 1–3600 | no | `60` | Optional (`60`) | Window in which the rate-limit budget fully refills. |
+| `API_PUBLISH_TIMEOUT_SECONDS` | number > 0, ≤ 60 | no | `5` | Optional (`5`) | Upper bound for Kafka acknowledgements per request. When exceeded the API answers `503`, and the readiness check uses the same bound. |
+| `API_MAX_CONCURRENT_REQUESTS` | integer 1–100000 | no | `256` | Optional (`256`) | Requests handled at once (uvicorn `limit_concurrency`); extra requests get `503` at once instead of queuing in memory. |
+| `API_RATE_LIMIT_BACKEND` | `memory`, `redis` | no | `memory` | Optional (`memory`) | `memory`: a budget per process. `redis`: one budget shared by every replica (needs `REDIS_URL`); if Redis fails, the API falls back to the per-process budget and reports `redis: unavailable` in `/ready`. |
+| `API_INGEST_TOKENS` | `client:token[,client:token…]`; client `[A-Za-z0-9._-]`, token 32–256 of `[A-Za-z0-9._~+/=-]` | **yes** | none | **Required** | Per-client bearer tokens. The client id labels rate limits, logs and the `adis-ingest-client` Kafka header. Generate tokens with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. |
+
+#### Endpoint agent: `AgentSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `AGENT_SERVER_URL` | http(s) URL | no | `http://127.0.0.1:8000` | **Required, https only** | Base URL of the ingestion API. |
+| `AGENT_TOKEN` | non-blank string | **yes** | none | **Required** | Bearer token; must match an entry of `API_INGEST_TOKENS`. |
+| `AGENT_NAME` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | no | the host name | Optional (host name) | Human-readable agent name used in registration and `source_name`. |
+| `AGENT_DATA_DIR` | directory path | no | `.adis-agent` | **Required** | Holds the stable identity (`agent_id`) and the local spool (`spool.sqlite3`). Must persist across restarts. |
+| `AGENT_FLUSH_INTERVAL_SECONDS` | number > 0, ≤ 3600 | no | `5` | Optional (`5`) | Longest wait before buffered events are sent; a full batch is sent immediately. |
+| `AGENT_BATCH_SIZE` | integer 1–10000 | no | `100` | Optional (`100`) | Events per request. Keep it ≤ the server's `API_MAX_BATCH_SIZE`; the agent halves it after a `413`. |
+| `AGENT_MAX_QUEUE_EVENTS` | integer 1–10000000 | no | `100000` | Optional (`100000`) | Most events buffered locally. When full, collectors pause; nothing is dropped. |
+| `AGENT_RETRY_INITIAL_BACKOFF_SECONDS` | number > 0, ≤ 3600 | no | `1` | Optional (`1`) | First retry delay. It doubles per failure, with jitter. |
+| `AGENT_RETRY_MAX_BACKOFF_SECONDS` | number ≥ initial, ≤ 86400 | no | `300` | Optional (`300`) | Retry delay ceiling. Retries continue indefinitely. |
+| `AGENT_HTTP_TIMEOUT_SECONDS` | number > 0, ≤ 300 | no | `10` | Optional (`10`) | Timeout per HTTP request. |
+| `AGENT_LOG_FILES` | comma-separated paths | no | empty | Optional | Log files to tail; empty disables the log collector. |
+| `AGENT_LOG_POLL_INTERVAL_SECONDS` | number > 0, ≤ 3600 | no | `1` | Optional (`1`) | How often log files are checked for new lines. |
+| `AGENT_LOG_READ_FROM_START` | boolean | no | `false` | Optional (`false`) | For files without a checkpoint, start at the beginning instead of the end. |
+| `AGENT_SIMULATE_AUTH_PER_MINUTE` | integer 0–60000 | no | `0` | Must be `0` | Synthetic authentication events per minute (development and test only). |
+| `AGENT_SIMULATE_FLOWS_PER_MINUTE` | integer 0–60000 | no | `0` | Must be `0` | Synthetic network flows per minute (development and test only). |
+| `AGENT_SPOOL_ENCRYPTION` | boolean | no | `true` | Optional (`true`) | Encrypt queued and quarantined events at rest with AES-256-GCM ([AGENT.md](AGENT.md#encryption-at-rest)). |
+| `AGENT_SPOOL_KEY` | 32 bytes, base64url | **yes** | none (optional) | Optional | Supplies the spool key from a secret store instead of the key file in `AGENT_DATA_DIR`. Changing it makes the queued events unreadable (the spool is set aside). |
+
+#### Normalization pipeline: `NormalizerSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `NORMALIZER_CONSUMER_GROUP` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | no | `adis-normalizer` | Optional (`adis-normalizer`) | Kafka consumer group. Replicas share it to split the input partitions. Changing it restarts consumption from the earliest retained offset; stored rows deduplicate the replay. |
+| `NORMALIZER_BATCH_MAX_RECORDS` | integer 1–10000 | no | `500` | Optional (`500`) | Most records processed together: one database transaction and one publish round per batch. |
+| `NORMALIZER_POLL_TIMEOUT_MS` | integer 10–60000 | no | `1000` | Optional (`1000`) | Longest wait for new records per poll. |
+| `NORMALIZER_PUBLISH_TIMEOUT_SECONDS` | number > 0, ≤ 300 | no | `30` | Optional (`30`) | Upper bound for the Kafka acknowledgements of one batch. The database transaction stays open meanwhile; when exceeded, the batch is rolled back and retried. |
+| `NORMALIZER_RETRY_INITIAL_BACKOFF_SECONDS` | number > 0, ≤ 3600 | no | `0.5` | Optional (`0.5`) | First delay after a failure. It doubles per failure, with jitter. |
+| `NORMALIZER_RETRY_MAX_BACKOFF_SECONDS` | number ≥ initial, ≤ 3600 | no | `30` | Optional (`30`) | Backoff ceiling. Database and Kafka outages are retried at this pace until they recover; events are never dead-lettered because of an outage. |
+| `NORMALIZER_MAX_ATTEMPTS` | integer 1–20 | no | `3` | Optional (`3`) | Attempts per event for failures other than outages (for example a row the database refuses) before the record is dead-lettered. |
+| `NORMALIZER_HEALTH_HOST` | IP address or hostname | no | `127.0.0.1` | **Required** | Listen address of the normalizer's `/health`, `/ready` and `/metrics`. |
+| `NORMALIZER_HEALTH_PORT` | integer 0–65535 | no | `9102` | Optional (`9102`) | Port of that listener; `0` disables it. |
+| `NORMALIZER_MAX_FUTURE_SKEW_SECONDS` | integer 0–31536000 | no | `300` | Optional (`300`) | Events whose `timestamp` is further ahead of `received_at` are kept but flagged (`metadata.adis_ingestion.timestamp_skew_seconds`) and counted. |
+
+#### Streaming feature generation: `FeatureGeneratorSettings`
+
+| Variable | Allowed values | Secret | Development default | Staging / production | Description |
+|---|---|---|---|---|---|
+| `FEATURE_GENERATOR_CONSUMER_GROUP` | `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | no | `adis-feature-generator` | Optional (`adis-feature-generator`) | Kafka consumer group. Replicas share it to split the input partitions (each host's events stay on one partition). Changing it replays the retained input; deterministic vector ids deduplicate the replay. |
+| `FEATURE_GENERATOR_BATCH_MAX_RECORDS` | integer 1–10000 | no | `500` | Optional (`500`) | Most records polled together; the vectors that become due are stored in one transaction and published in one round. |
+| `FEATURE_GENERATOR_POLL_TIMEOUT_MS` | integer 10–60000 | no | `1000` | Optional (`1000`) | Longest wait for new records per poll; also the pace of idle checks. |
+| `FEATURE_GENERATOR_ALLOWED_LATENESS_SECONDS` | number 0–3600 | no | `5` | Optional (`5`) | Tolerated reordering of the input. An event is scored once its partition holds an event received this much later, or once the partition has been idle this long. Larger values tolerate more reordering at the cost of latency ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#time-window-correctness)). |
+| `FEATURE_GENERATOR_HISTORY_SLACK_SECONDS` | integer 0–86400 | no | `300` | Optional (`300`) | History kept per host beyond the longest window, so events slightly older than the host's latest need no database read. |
+| `FEATURE_GENERATOR_IDLE_HOST_SECONDS` | integer 60–86400 | no | `900` | Optional (`900`) | A host's rolling state is dropped after this long without events, and rebuilt from the database when it returns. |
+| `FEATURE_GENERATOR_PUBLISH_TIMEOUT_SECONDS` | number > 0, ≤ 300 | no | `30` | Optional (`30`) | Upper bound for the Kafka acknowledgements of one batch of vectors. The database transaction stays open meanwhile; when exceeded, it is rolled back and retried. |
+| `FEATURE_GENERATOR_RETRY_INITIAL_BACKOFF_SECONDS` | number > 0, ≤ 3600 | no | `0.5` | Optional (`0.5`) | First delay after a failure. It doubles per failure, with jitter. |
+| `FEATURE_GENERATOR_RETRY_MAX_BACKOFF_SECONDS` | number ≥ initial, ≤ 3600 | no | `30` | Optional (`30`) | Backoff ceiling. Database and Kafka outages are retried at this pace until they recover. |
+| `FEATURE_GENERATOR_MAX_ATTEMPTS` | integer 1–20 | no | `3` | Optional (`3`) | Attempts per vector for failures other than outages before its event is dead-lettered. |
+| `FEATURE_GENERATOR_HEALTH_HOST` | IP address or hostname | no | `127.0.0.1` | **Required** | Listen address of the feature generator's `/health`, `/ready` and `/metrics`. |
+| `FEATURE_GENERATOR_HEALTH_PORT` | integer 0–65535 | no | `9103` | Optional (`9103`) | Port of that listener; `0` disables it. |
+
+### Variable reference: local infrastructure only
+
+These are read by `docker-compose.yml`, never by ADIS services.
+
+| Variable | Secret | Default | Description |
+|---|---|---|---|
+| `KAFKA_HOST_PORT` | no | `9092` | Host port for the Kafka `HOST` listener; also the advertised port. |
+| `KAFKA_ADVERTISED_HOST` | no | `127.0.0.1` | Address advertised by the `HOST` listener. The port is published on 127.0.0.1 only; advertising `localhost` would make clients try `::1` first (about 2 s per connection on Windows). |
+| `TEST_POSTGRES_HOST_PORT` | no | `55432` | Host port of the disposable `postgres-test` database (profile `test`). |
+| `TEST_POSTGRES_PASSWORD` | **yes** | none (required by `postgres-test`) | Password of the `adis_test` user of `postgres-test`; part of `TEST_DATABASE_URL`. |
+| `TEST_SUPABASE_DB_HOST_PORT` | no | `55433` | Host port of the disposable Supabase Postgres `supabase-db-test` (profile `supabase-test`). |
+| `TEST_SUPABASE_DB_PASSWORD` | **yes** | none (required by `supabase-db-test`) | Password of the `postgres` user of `supabase-db-test`; part of `TEST_DATABASE_URL` for the Supabase fidelity run. |
+| `REDIS_HOST_PORT` | no | `6379` | Host port for Redis. |
+| `REDIS_PASSWORD` | **yes** | none (required by `redis`) | Redis `requirepass`, written to a private config file inside the container (never on a command line). URL-safe characters only; must match the password in `REDIS_URL`. |
+| `API_HOST_PORT` | no | `8000` | Host port of the `api` container (profile `app`). |
+| `PROMETHEUS_HOST_PORT` | no | `9090` | Host port for Prometheus. |
+| `PROMETHEUS_RETENTION` | no | `7d` | Prometheus TSDB retention period. |
+| `GRAFANA_HOST_PORT` | no | `3001` | Host port for Grafana (3000 is reserved for the frontend). |
+| `GRAFANA_ADMIN_USER` | no | `admin` | Grafana administrator user name. |
+| `GRAFANA_ADMIN_PASSWORD` | **yes** | none (required by `grafana`) | Grafana administrator password; Grafana refuses to start without it. |
+
+### Adding a variable
+
+1. Add a typed field to the right section in `packages/config/sections.py`, or add a new
+   section and list it in `SETTINGS_SECTIONS`. The field name is the lower-case variable
+   name.
+2. Secrets are `SecretStr` (optionally with a format validator) and **never** get a default.
+3. Non-sensitive, environment-specific values may get a default only if it is marked
+   `DEV_DEFAULT`, so staging and production must set them explicitly.
+4. Add the variable to `.env.example` (secrets left blank) and document it in this guide.
+   `tests/unit/config/test_documentation.py` fails if either step is missed.
+
+## Logging conventions
+
+All logging goes through the standard `logging` module and is rendered by
+`packages/observability` as one JSON object per line on stdout.
+
+### Setup
+
+```python
+from packages.observability import RequestContextMiddleware, configure_logging
+
+settings = load_settings(ServiceSettings)  # includes AppSettings
+configure_logging(settings)  # first thing at start-up
+
+# HTTP services (FastAPI):
+app.add_middleware(RequestContextMiddleware, quiet_paths={"/health"})
+```
+
+- `APP_NAME` becomes `service`, `APP_ENV` becomes `environment`, and `LOG_LEVEL` sets
+  the threshold. Python warnings are logged too.
+- When `apps/api` is served, start uvicorn with `log_config=None` and
+  `access_log=False`. The middleware writes the access log, and all output stays JSON.
+
+### Log line schema
+
+Every line has these fields, `null` when unknown, then `logger`, then any `extra=` fields:
+
+| Field | Source |
+|---|---|
+| `timestamp` | Record time, ISO 8601 UTC with milliseconds (`2026-09-25T06:41:12.345Z`). |
+| `level` | `DEBUG` to `CRITICAL`. |
+| `service`, `environment` | `APP_NAME`, `APP_ENV`. Cannot be overridden by `extra=`. |
+| `message` | The rendered message, scrubbed of secrets. |
+| `request_id` | HTTP request correlation (see below). |
+| `trace_id` | Causal chain across HTTP and Kafka (see below). |
+| `event_id` | The event being handled (bound by the Kafka consumer). |
+| `host_id` | The monitored host concerned (bound by detectors and agents). |
+| `threat_id` | The threat concerned (bound by the immune and response engines). |
+| `action` | Stable machine-readable name of what happened (`extra=`). |
+| `latency_ms` | Duration in milliseconds (`extra=`). |
+| `exception` | `{type, message, stacktrace}` when logged with `exc_info`, scrubbed. |
+
+```json
+{"timestamp": "2026-09-25T06:41:12.345Z", "level": "WARNING", "service": "adis-detector", "environment": "production", "message": "event handler failed; retrying", "request_id": null, "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "event_id": "0f8b0a8e-5d0c-4d7b-9d0e-2b8f3f0c9a11", "host_id": null, "threat_id": null, "action": "kafka_handler_retry", "latency_ms": null, "logger": "packages.kafka.consumer", "topic": "adis.security.events", "attempt": 1, "error_type": "ConnectionError", "retry_in_ms": 96}
+```
+
+### Writing log statements
+
+- Use a module logger: `logger = logging.getLogger(__name__)`.
+- **Messages are short, static and lower-case**, such as `"database health check failed"`.
+  Put data in `extra=`, never in the message, so lines stay searchable and
+  secrets cannot slip into free text.
+- **`action`** is snake_case `<component>_<what>`, for example `kafka_publish_retry` or
+  `http_request`. Dashboards and alerts depend on it, so treat renames as breaking.
+- **Other fields** are snake_case and carry their unit in the name (`latency_ms`,
+  `retry_in_ms`). Never end a non-secret field name in `key`: such names are redacted.
+- **Levels:**
+  - `DEBUG`: diagnostics.
+  - `INFO`: lifecycle and notable business events.
+  - `WARNING`: a transient failure that was handled, such as a retry.
+  - `ERROR`: an operation failed and needs attention, such as a dead letter or an HTTP
+    5xx.
+  - `CRITICAL`: the process cannot continue.
+- **Exceptions:** call `logger.exception("...")` inside `except`. Do not copy the
+  exception text into the message.
+- **Payloads:** log identifiers, not whole event payloads or request bodies. They may
+  hold personal data or credentials.
+
+### Correlation
+
+- **Binding ids:** `log_context(...)` binds ids for a block, and every log line (and every
+  `EventEnvelope` created) inside the block inherits them. It also works across `await`:
+
+  ```python
+  with log_context(host_id=host.id, threat_id=threat.id):
+      logger.info("threat recognized", extra={"action": "immune_threat_recognized"})
+  ```
+
+- **`request_id`:**
+  - `RequestContextMiddleware` adopts the client's `X-Request-ID` when it is 1–128
+    characters of `[A-Za-z0-9._:-]`. Otherwise it generates one, which also blocks log
+    injection through that header.
+  - It is returned as `X-Request-ID`, also on generic 500 responses.
+  - Endpoints can read it with `Depends(get_request_id)`.
+- **`trace_id`:** one id follows a causal chain end to end:
+  1. HTTP: continued from a valid W3C `traceparent` header, otherwise new. Returned as
+     `X-Trace-ID`.
+  2. Every `EventEnvelope` created during the request or event handling inherits the
+     current trace, unless `trace_id` is passed explicitly.
+  3. Kafka: the trace travels in the envelope and in the `adis-trace-id` header.
+  4. The consumer binds `trace_id` and `event_id` from the envelope for the handler, so
+     its logs and any events it publishes continue the trace. Undecodable records are
+     still correlated through the `adis-trace-id` header.
+
+  Only the trace id is propagated. There are no spans or OpenTelemetry export yet (see
+  ARCHITECTURE.md OD-14).
+
+### Never log secrets
+
+Never pass passwords, tokens, authorization headers, cookies, private keys, API keys,
+connection strings with credentials, or other raw secrets to a logger. As a safety net,
+every line is redacted before it is written:
+
+- **By field name, at any depth:** names containing `password`, `passwd`, `passphrase`,
+  `secret`, `token`, `authorization`, `cookie`, `credential`, `sessionid`, `dsn` or
+  `connectionstring`, names ending in `key`, and the names `pwd`, `auth`, `jwt`, `otp` and
+  `pin` all become `[REDACTED]`.
+- **By value, in messages, string fields and exception text:**
+  - bearer and basic credentials after `Authorization`;
+  - JWTs;
+  - PEM private keys;
+  - the password in `scheme://user:password@host` URLs;
+  - `name=value` or `name: value` pairs with a sensitive name;
+  - Supabase `sb_secret_…` keys.
+- **Typed secrets:** `SecretStr`/`SecretBytes` are never rendered; raw `bytes` appear
+  only as their length.
+- **HTTP:** request headers, query strings and bodies are never logged by the middleware.
+  Generic 500 responses never include exception details.
+
+Redaction is best-effort pattern matching: keep secrets out of log calls in the first
+place. `tests/unit/observability` pins these guarantees.
+
+## Testing
+
+| Suite | Location | External services | Run with |
+|---|---|---|---|
+| Unit | `tests/unit` | none | `python -m pytest tests/unit` |
+| Integration | `tests/integration` | Disposable PostgreSQL via `TEST_DATABASE_URL` ([details](#integration-tests)), a disposable Kafka broker via `TEST_KAFKA_BOOTSTRAP_SERVERS` ([details](#kafka-integration-tests)) and Redis via `TEST_REDIS_URL` (e.g. `redis://:<REDIS_PASSWORD>@127.0.0.1:6379/15`; keys use a unique prefix and are deleted). The normalizer tests need Kafka and PostgreSQL | `python -m pytest tests/integration` |
+| End-to-end | `tests/e2e` | Kafka and PostgreSQL containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the report ([VERIFICATION.md](VERIFICATION.md)) |
+
+- **Missing services skip locally, fail in CI.** A test whose service variable is unset
+  is skipped. With `ADIS_REQUIRE_SERVICES=1` (set in CI) it fails instead, so the
+  critical tests can never pass by being skipped.
+- **CI** (`.github/workflows/ci.yml`): lint, types and unit tests; then the integration
+  and end-to-end suites against the compose test services with
+  `ADIS_REQUIRE_SERVICES=1`; then the database suite on Supabase Postgres, directly and
+  through the transaction-pooler code path.
+
+- Pytest runs with `--strict-markers`, `--strict-config`, `--import-mode=importlib` and
+  warnings treated as errors.
+- Async tests need no decorator (`asyncio_mode = "auto"`).
+- Configuration tests clear every supported variable and run in a temporary directory, so
+  your shell environment and `.env` cannot affect them.
+
+## Isolation Forest training and detector (Steps 2.3–2.4)
+
+See [ISOLATION_FOREST.md](ISOLATION_FOREST.md) for the input contract, chronological
+split plan, hyperparameters, training CLI, artifact format and evaluation limitations.
+`python -m ml.training --help` describes training into the registry as a candidate.
+`python -m apps.detector` loads the explicitly active version from private Storage.
+See [MODEL_REGISTRY.md](MODEL_REGISTRY.md) for migrations, approval and rollback.
+
+The default detector composes `AppSettings`, `KafkaSettings`, `ModelStorageSettings`,
+`DetectorSettings`, `DatabaseSettings` and `SupabaseStorageSettings`. Registry training
+and administration require the database, Supabase URL and backend service-role/secret
+key, but no anon key or Kafka. Never pass backend credentials to a frontend.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DETECTOR_MODEL_VERSION` | unset | Optional pin that must match the registry's active version; required for explicit local-artifact mode. |
+| `DETECTOR_MODEL_NAME` | `isolation_forest` | Exact named identity required within the active Isolation Forest family. |
+| `DETECTOR_CONSUMER_GROUP` | `adis-detector` | Consumer group for `adis.features`. Use a new group to replay retained features with a new model. |
+| `DETECTOR_BATCH_MAX_RECORDS` | `100` | Poll batch bound, 1–1000. |
+| `DETECTOR_POLL_TIMEOUT_MS` | `1000` | Poll timeout, 10–60000 ms. |
+| `DETECTOR_PUBLISH_TIMEOUT_SECONDS` | `30` | Bound per publish attempt, >0 and ≤300 seconds. Outages retry using `KAFKA_RETRY_*`. |
+| `DETECTOR_HEALTH_HOST` | `127.0.0.1` | Listener address; must be explicit in staging/production. |
+| `DETECTOR_HEALTH_PORT` | `9104` | `/health`, `/ready`, `/metrics`; 0 disables the listener. |
+
+`MODEL_STORAGE_BUCKET` selects the private registry artifact bucket (`adis-models`).
+For Step 2.3 offline workflows use training's `--local-only` or detector's
+`--local-artifact`; these use `MODEL_LOCAL_CACHE`. Default startup has no local fallback.
+Restart the detector after promotion/rollback; it caches the verified startup model.
+
+Storage tests use the real disposable service: `python scripts/storage_test.py`.
+Set the compose `TEST_SUPABASE_DB_PASSWORD` first. Plain PostgreSQL integration uses
+`python -m pytest tests/integration -m "not storage" -q`; CI runs Storage fidelity in
+the Supabase job. The harness sets `TEST_SUPABASE_STORAGE_URL`,
+`TEST_STORAGE_SERVICE_ROLE_KEY`, `TEST_STORAGE_ANON_KEY` and
+`TEST_STORAGE_AUTHENTICATED_KEY` only for test subprocesses. It never uses hosted keys.
+
+## Statistical detector (Step 2.5)
+
+Run `python -m apps.detector --statistical` (`make statistical-detector`) alongside the
+registry-backed Isolation Forest process. It requires Kafka and the migrated database,
+not Storage keys or a trained model. `StatisticalServiceSettings` composes existing
+application/Kafka/database/worker settings and `StatisticalSettings`. Shared
+`DETECTOR_BATCH_MAX_RECORDS`, poll timeout, publish timeout and health host still apply.
+Statistical group and health port override their IF counterparts only for this worker.
+See [STATISTICAL_DETECTOR.md](STATISTICAL_DETECTOR.md) for baseline and failure semantics.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `STATISTICAL_HISTORY_SECONDS` | `86400` | Event-time lookback, 600–604800 seconds; must fit minimum history at catalog maximum-window spacing. |
+| `STATISTICAL_MIN_HISTORY` | `20` | Required historical samples, 2–2048; fewer produces explicit insufficient-history score 0. |
+| `STATISTICAL_MAX_SAMPLES` | `288` | Final sample cap, 2–2048 and at least the minimum history. |
+| `STATISTICAL_Z_THRESHOLD` | `3` | No score at/below this absolute deviation, 0–100. |
+| `STATISTICAL_Z_SATURATION` | `10` | Deviation mapped to score 1; positive, ≤1000 and strictly above threshold. |
+| `STATISTICAL_MIN_SCALE` | `1` | Positive absolute scale floor for counts/rates, ≤1e12, in each feature's native units. |
+| `STATISTICAL_MIN_BYTE_SCALE` | `1024` | Positive absolute scale floor for byte totals, ≤1e12 bytes. |
+| `STATISTICAL_RELATIVE_SCALE` | `0.05` | Additional scale floor as a fraction of the mean, 0–1. |
+| `STATISTICAL_TOP_FEATURES` | `3` | Number of highest contributing feature names, 1–12. |
+| `STATISTICAL_CONSUMER_GROUP` | `adis-statistical-detector` | Must differ from `DETECTOR_CONSUMER_GROUP` so both workers receive all features. |
+| `STATISTICAL_HEALTH_PORT` | `9105` | `/health`, `/ready`, `/metrics`; 0 disables listener. |
+
+All numeric policies reject non-finite values. Startup also rejects a history window
+too short for the minimum number of spaced samples. No statistical Redis dependency
+or migration is needed. Database outage retries without emitting a score or committing
+offsets; warm-up is a distinct normal result with `insufficient_history=true`.
+
+## Autoencoder detector (Step 2.6)
+
+Install the CPU PyTorch build before installing the project for CPU-only development:
+`python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu`.
+CI and the shared service Docker image explicitly use this CPU build. For CUDA, install
+the matching supported PyTorch build/device separately and configure it explicitly.
+
+Train with `python -m ml.training.autoencoder_cli --help`. This requires a split-plan,
+normal-data policy and new report/version; labels are optional only for explicitly
+reviewed-normal host cohorts. Hyperparameters are centralized in `AEParameters` JSON;
+the scaler and threshold are learned exclusively from the designated normal partitions.
+There is no default assumption that arbitrary database telemetry is normal.
+See [AUTOENCODER.md](AUTOENCODER.md) for all parameter defaults, artifact/lifecycle
+semantics and commands. The existing registry administration CLI accepts
+`--model-type autoencoder`; training only creates an inactive candidate.
+
+Run `python -m apps.detector --autoencoder` (`make autoencoder-detector`) alongside the
+other detectors. `AutoencoderServiceSettings` composes the existing application, Kafka,
+worker, database and private Storage settings with the AE settings. It also reads the
+statistical group identity to prevent competing consumers; it does not load statistical
+baseline policies. `--autoencoder`, `--statistical` and `--local-artifact` are exclusive.
+Shared `DETECTOR_*` batch/poll/publish-timeout/health-host controls still apply.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AUTOENCODER_MODEL_NAME` | `autoencoder` | Exact named identity in the active AE registry family. |
+| `AUTOENCODER_MODEL_VERSION` | unset | Optional pin; must match the active version. |
+| `AUTOENCODER_CONSUMER_GROUP` | `adis-autoencoder-detector` | Must differ from both IF and statistical groups. |
+| `AUTOENCODER_HEALTH_PORT` | `9106` | Health/readiness/metrics listener; 0 disables it. |
+| `AUTOENCODER_DEVICE` | `cpu` | Explicit `cpu`, `cuda` or `cuda:N`; unavailable devices fail without fallback. |
+| `AUTOENCODER_INFERENCE_BATCH_SIZE` | `256` | Maximum tensor batch for model inference calls, 1–4096; current Kafka handler still scores one record at a time. |
+
+## Anomaly Fusion Engine (Step 2.7)
+
+Run `python -m apps.detector --fusion` / `make fusion-detector` after applying Alembic
+migrations and explicitly activating the IF and AE models. This worker consumes
+`adis.features`, calls the three existing runtimes, persists `adis.anomaly_results`,
+and publishes final `detector.anomaly_fused` v1 events on `adis.anomalies`.
+Independent worker modes retain their previous contracts.
+
+`FusionServiceSettings` composes existing application/Kafka/detector, database,
+Supabase Storage, model storage, AE/statistical settings and `FusionSettings`.
+The configured IF/AE names and optional pins select the registry models at startup.
+The shared `DETECTOR_*` batch, poll, publish timeout and bind-host settings apply;
+fusion overrides only its own group and health port. Readiness requires PostgreSQL.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FUSION_IF_WEIGHT` | `0.4` | Nonnegative finite IF weight, at most 1. |
+| `FUSION_AE_WEIGHT` | `0.4` | Nonnegative finite AE weight, at most 1. |
+| `FUSION_STAT_WEIGHT` | `0.2` | Nonnegative finite statistical weight, at most 1. All three must sum to 1 within absolute tolerance 1e-9. |
+| `FUSION_MODE` | `strict` | `strict` requires all three scores; `degraded` permits explicit missing scores and renormalizes available positive weights. |
+| `FUSION_POLICY_REVISION` | `v1` | Operator revision included in the content-addressed fusion version; change it for deliberate rescoring under unchanged weights. |
+| `FUSION_HIGH_SCORE` | `0.7` | Shared score threshold for bounded explanatory reason codes; not an attack probability or response trigger. |
+| `FUSION_CONSUMER_GROUP` | `adis-fusion` | Must differ from IF, AE and statistical groups. |
+| `FUSION_HEALTH_PORT` | `9107` | Health/readiness/metrics listener; 0 disables it. |
+
+Strict mode deliberately refuses statistical warm-up; later observations cannot supply
+causal history to an older vector. Use the explicit degraded policy for cohorts without
+sufficient baseline history. Missing score fields are null, never fabricated zeros.
+See [FUSION.md](FUSION.md) for durable publication, failure handling, migration/retention
+implications, reasons, identity and recovery semantics.
+
+AE startup uses the existing database, Supabase URL, private artifact bucket and backend
+key. It loads one version, then inference makes no database/Storage requests. Restart
+the worker after a registry deployment change. Scores remain independent; no Step 2.7.
+
+## Code standards
+
+- Ruff (lint and format, line length 100) and mypy `--strict` with the pydantic plugin must
+  pass. Public interfaces need Google-style docstrings.
+- `packages/*` must never import from `apps/*`. Services talk to each other through Kafka or
+  the API, never by importing one another.
+- Runtime dependencies are added to `pyproject.toml` in the phase that first imports them.
+  Development tools go in the `dev` dependency group.
