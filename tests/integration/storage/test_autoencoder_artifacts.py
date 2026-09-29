@@ -84,7 +84,10 @@ async def test_ae_cli_candidate_private_artifact_activation_and_runtime(
     assert document["registry"]["is_active"] is False
     assert document["registry"]["artifact_bucket"] == "adis-models"
     assert document["metadata"]["preprocessing"]["fitted_count"] == 90
-    assert document["metadata"]["calibration"]["sample_count"] == 40
+    # ADIS-P2-011: 40 normal validation rows; the later half calibrates the threshold.
+    assert document["metadata"]["training"]["normal_validation_count"] == 40
+    assert document["metadata"]["training"]["calibration_count"] == 20
+    assert document["metadata"]["calibration"]["sample_count"] == 20
     assert document["test"]["labeled"] is None
     assert (tmp_path / "models" / "autoencoder" / "autoencoder" / version / "best.pt").is_file()
     await command(

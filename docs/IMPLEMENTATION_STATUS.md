@@ -15,9 +15,9 @@ streaming) are now Phase 1, and detection is Phase 2.
 |---|---|---|
 | 0 | Repository foundation: structure, tooling, local infrastructure, git, CI | ✅ Complete (audited 2026-09-25, remediated 2026-09-26; CI defined, first run pending the first commit) |
 | 1 | Foundations and ingestion pipeline: configuration, structured logging and metrics, event envelope and canonical schema, database and migrations, Redis, Kafka transport, ingestion API, endpoint agent, agent registry, normalization and storage | ✅ Passing on PostgreSQL 17 and the Supabase Postgres image, verified end to end on 2026-09-26 ([report](PHASE1_VERIFICATION_REPORT.md), [audit](PHASE_0_1_AUDIT.md), [remediation](PHASE_0_1_REMEDIATION.md)). Also verified on the owner's hosted Supabase project (migrations at head, database suite in session and transaction pooler modes, normalizer suite). |
-| 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Steps 2.1–2.7 implemented and locally verified: canonical features → IF/AE/statistics → [Fusion](FUSION.md) → durable anomaly result → Kafka. [Verification](PHASE2_7_VERIFICATION_REPORT.md); operational accuracy and hosted deployment remain unverified. |
-| 3 | Immune memory: threat recognition, clustering, Redis lookup, persistence | ⬜ Not started |
-| 4 | Response: policy learning, response selection, dry-run executor, lab allowlist, audit | ⬜ Not started |
+| 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data), hosted Supabase for Phase 2 and production throughput remain unverified. |
+| 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) and hosted Supabase for Phase 3 remain unverified. The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
+| 4 | Response execution: recommendation hand-off (OD-33), response engine, dry-run executor, lab allowlist (OD-6), action audit | ⬜ Not started |
 | 5 | API and dashboard: REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
 | 6 | Evaluation and hardening: decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
 
@@ -434,7 +434,8 @@ real services:
 The owner started Phase 2 on 2026-09-26. Steps 2.1–2.7 now provide feature extraction,
 streaming feature generation, Isolation Forest training/inference, the shared model
 registry, independent statistical host baselines, a PyTorch Autoencoder and authoritative
-versioned anomaly fusion with durable PostgreSQL/Kafka delivery. Phase 3 has not started.
+versioned anomaly fusion with durable PostgreSQL/Kafka delivery. Phase 3 consumes its
+final output (`adis.anomalies`).
 
 ### Deliverables
 
@@ -447,14 +448,35 @@ versioned anomaly fusion with durable PostgreSQL/Kafka delivery. Phase 3 has not
 | Model Registry (Step 2.4), private Supabase Storage adapter | `packages/model_registry`, `adis.model_versions`, `adis.model_version_events` | ✅ Generic lifecycle, immutable private artifacts, explicit activation/rollback, active-family uniqueness; [verification](PHASE2_4_VERIFICATION_REPORT.md) |
 | Statistical Anomaly Detector (Step 2.5) | `packages/statistical`, `apps/detector/statistical.py` | ✅ Host/schema-specific historical mean/stddev, finite 0..1 scores, causal sampling, bounded explanations and explicit warm-up; [verification](PHASE2_5_VERIFICATION_REPORT.md) |
 | Autoencoder (Step 2.6) | `packages/autoencoder`, `ml/training/autoencoder.py`, `ml/evaluation/autoencoder.py` | ✅ Normal-cohort training, persisted preprocessing, best checkpoints, calibrated inference and shared registry; [verification](PHASE2_6_VERIFICATION_REPORT.md) |
-| Per-detector `adis.anomalies` payload | `packages/detection/result.py`, `packages/statistical/result.py`, `packages/autoencoder/result.py` | ✅ Separate IF, statistical and AE v1 envelopes; no fusion |
-| Anomaly Fusion Engine (Step 2.7) | `packages/fusion`, `apps/detector/fusion*`, `adis.anomaly_results` | ✅ Configurable validated weights, strict/degraded behavior, exact version/evidence persistence, outbox recovery and final Kafka events; [verification](PHASE2_7_VERIFICATION_REPORT.md) |
+| Per-detector component payloads | `packages/detection/result.py`, `packages/statistical/result.py`, `packages/autoencoder/result.py` | ✅ Separate IF, statistical and AE v1 envelopes on the diagnostic `adis.detector.scores` (moved from `adis.anomalies`, ADIS-P2-012) |
+| Anomaly Fusion Engine (Step 2.7) | `packages/fusion`, `apps/detector/fusion*`, `adis.anomaly_results` | ✅ Configurable validated weights, strict (`weighted-mean-v2`: warm-up tolerated)/degraded behavior, explicit failure classification with bounded retries and quarantine, exact version/evidence persistence, outbox recovery and final Kafka events on `adis.anomalies`; [Step 2.7 report](PHASE2_7_VERIFICATION_REPORT.md) (verdict superseded), [completion report](PRE_PHASE3_COMPLETION_REPORT.md) |
+| Supervised runtime and monitoring for Phase 2 workers | `docker-compose.yml` (`feature-generator`, `fusion`), `infrastructure/prometheus`, `infrastructure/grafana` | ✅ Restart policies, health checks, scrape targets and dashboard rows, verified at runtime (ADIS-P2-008) |
 
 Phase 2 acceptance follows the owner's Step 2.7 request: a security event reaches the
 canonical feature pipeline, all three detectors, fusion, durable `anomaly_results` and
 `adis.anomalies`, preserving scores, weights, model/policy versions and traceability.
-The implementation is verified on disposable real services; production detection
-quality and hosted deployment are separate validation work.
+The Step 2.7 verdict proved premature: the [Phase 2 audit](PHASE_2_AUDIT.md) found one
+critical and two high defects (new hosts stalled under the default configuration,
+history outages degraded results, backlogs under-counted features). The
+[pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md) records their fixes
+and the verification of the whole system; production detection quality and hosted
+deployment are separate validation work.
+
+### Pre-Phase-3 completion (2026-09-27)
+
+| Criterion | Result |
+|---|---|
+| Audit findings ADIS-P2-001 (CRITICAL), -002 and -003 (HIGH) | ✅ Fixed; real-service regression tests, each failing when its fix is reverted |
+| Other findings | ✅ P2-004, -006, -008, -009, -010, -011, -012 fixed; P2-013 prepared (needs labels); P2-005 (needs labelled data) and P2-007 (throughput) documented non-blocking debt |
+| Unit tests | ✅ 2512 passed, 2 skipped (POSIX-only permission checks on Windows) |
+| Integration, PostgreSQL 17 | ✅ 123 passed, 3 skipped (Supabase-role tests; they pass on the Supabase image) |
+| Integration, Supabase Postgres image | ✅ 126 passed; database suite through the transaction-pooler path 95 passed |
+| Storage harness (private artifacts) | ✅ 8 passed |
+| End to end: Phase 1 verification and Phase 2 outages (PostgreSQL during the history read, Kafka before publication, Redis restart) | ✅ 4 passed |
+| Clean-database migrations up/down/up, drift | ✅ identical schema signature, `alembic check` clean |
+| Lint, format, strict types, `pip check`, compose config | ✅ |
+| Leakage re-audit, model sanity, performance sanity, traceability and reproduction from a stored row | ✅ No leakage found; see the report (no accuracy claim) |
+| Hosted Supabase for Phase 2, detection accuracy, production throughput | ⚠️ Unverified (external) |
 
 ### Feature extraction: done
 
@@ -577,7 +599,7 @@ quality and hosted deployment are separate validation work.
 ### Model Registry (Step 2.4): done
 
 - One generic service/repository and shared lifecycle for all model families. Isolation
-  Forest and the Step 2.6 Autoencoder use family validators; DQN remains unimplemented.
+  Forest and the Step 2.6 Autoencoder use family validators (the Phase 3 DQN, step 3.5, later added its own).
 - Alembic `c29a471f0d62` adds private registry/journal tables, immutable-version triggers,
   RLS, identity uniqueness and a partial unique active-family index. Supabase platform
   migration `20260927010000` provisions private `adis-models` and restrictive client policies.
@@ -676,8 +698,108 @@ quality and hosted deployment are separate validation work.
   duplicates, source commitment, immutable rows, crash/retry boundaries and the complete
   security-event-to-final-output Phase 2 flow. Existing Phase 2 regressions are retained.
 - [Guide](FUSION.md) and [verification](PHASE2_7_VERIFICATION_REPORT.md) document exact
-  checks, schema, replay/retention semantics and remaining operational work. Phase 3,
-  threat learning, immune memory and responses remain unimplemented.
+  checks, schema, replay/retention semantics and remaining operational work. (At the
+  time, Phase 3 and responses were unimplemented.)
+
+## Phase 3: immune learning core ✅
+
+Scope, as defined by the owner's Phase 3 audit: steps 3.1–3.6 (rule policy, threat
+model, threat clustering, RL environment, DQN, policy evaluation), plus a running stage
+that turns final Phase 2 anomalies into threat context and persisted recommendations
+without executing anything.
+
+Started on 2026-09-27, after the [pre-Phase-3 gate](PRE_PHASE3_COMPLETION_REPORT.md).
+The rule policy (3.1) and the RL work (3.4–3.6) were first filed here as "Phase 4
+(early)"; the audit's scope supersedes that (ADIS-P3-012).
+
+The [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27) found **FAIL, not ready for Phase 4**:
+one critical, four high, five medium and four low findings. All fourteen were addressed
+the same day; see the [remediation report](PHASE_3_REMEDIATION_REPORT.md). The audit
+document is kept unchanged as evidence of the state before the fixes.
+
+### 3.1 Rule policy
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Deterministic baseline policy: `no_action`, `monitor`, `alert`, `rate_limit`, `block`, `isolate`, `deploy_honeypot` from anomaly score, confidence, known threat, asset criticality and recent alerts | `packages/response` | ✅ Recommendations only (`execution="recommendation_only"`, disruptive decisions flagged); bounded reason codes; content-addressed policy version |
+| Configurable thresholds | `ResponsePolicySettings` (`RESPONSE_POLICY_*`) | ✅ Validated at start-up (ordered score thresholds, non-decreasing confidence gates); deception off by default |
+| Operator gate checks for any decision (`gate_violations`) | `packages/response/gates.py` | ✅ The rule policy never violates its own gates (property test: 20,000 random states under each of two policies) |
+| Production input sources, recorded with every decision | `packages/immune/context.py`, `apps/immune_engine` | ✅ See [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §3; confidence is evidence coverage, criticality is configuration |
+| Tests | `tests/unit/response`, `tests/unit/immune` | ✅ 242 and 68 tests; a mutation check of 18 boundary/rule changes caught all |
+
+### 3.2 Threat model
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Threat abstraction: `threats` and `threat_events` tables with lifecycle, range and format constraints, an identity/aggregate guard trigger, event foreign keys and RLS | migration `f6f3db091eeb`, `packages/database/models/threats.py` | ✅ Done |
+| Threat repository: create from a first event (host and times derived, receipt-clamped), all-or-nothing and deadlock-free event linking, listing and event pages with keyset cursors, reverse lookup, status and assessment updates | `packages/database/repositories/threats.py` | ✅ Done |
+| Threat API schemas and contracts | `packages/threats` | ✅ Done; no endpoints yet (need Phase 5 user authN/authZ) |
+| Anomaly lineage and idempotent, concurrency-safe threat processing: `threat_anomalies` (one threat per anomaly result), per-host advisory lock, deterministic join-or-open rule | migration `9c4e2b7a1d35`, `packages/database/repositories/immune.py`, `apps/immune_engine/processor.py` | ✅ 1, 2 and 10 deliveries and 6 concurrent workers give one threat (tested) |
+| Tests | `tests/unit/threats`, `tests/integration/database/test_threats.py`, `tests/integration/immune_engine` | ✅ 85 unit, 32 integration, plus the immune processor tests |
+
+### 3.3 Threat clustering
+
+| Deliverable | Location | Status |
+|---|---|---|
+| DBSCAN clustering: `cluster-features-v1` (log-scaled derived behavior only), deterministic content-addressed runs, cluster metadata and explanations, label-free quality and bootstrap stability, immutable `cluster_runs`/`clusters`/`cluster_members`, `threats.cluster_id` foreign key and dominant-cluster references, one-shot CLI | `packages/clustering`, `packages/database/repositories/clusters.py`, `apps/immune_engine`, migration `1f2c3adc231c` | ✅ Never triggers responses (enforced by tests); defaults calibrated on synthetic campaigns only |
+| Per-anomaly noise records (`cluster_noise`) | migration `9c4e2b7a1d35`, `ClusterRepository.noise`/`noise_runs` | ✅ |
+| Tests | `tests/unit/clustering`, `tests/integration/database/test_clusters.py`, `tests/integration/immune_engine/test_clustering_service.py` | ✅ 71 unit, 10 database, 6 service/CLI tests; 10 mutations all caught |
+
+### 3.4 RL environment
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Offline RL environment: Gym-like `reset`/`step`, `Discrete(7)` actions in a fixed order, 16-float state | `ml/rl` | ✅ Offline only: accepts simulated or historical sources only, scores labels, imports nothing that can act, imported by no service (enforced by tests) |
+| Episode ends are truncations with a reason, never terminations (ADIS-P3-004) | `ml/rl/environment.py` | ✅ |
+| Configurable reward: named, fingerprinted components | `ml/rl/rewards.py` | ✅ Guarantees enforced by validation; unchanged by the remediation (`reward-v1:861f44da…`) |
+| Episode sources: seeded reactive simulator (configurable signals and severity weights, false immune-memory matches on benign bursts) and non-reactive labelled JSONL replay | `ml/rl/scenarios.py` | ✅ Simulator dynamics are illustrative assumptions; no historical exporter or labelled dataset yet (OD-31) |
+| Reference agents and evaluation | `ml/rl/evaluation.py` | ✅ Seeded; simulator sanity check only, no accuracy claims |
+| Tests | `tests/unit/rl` | ✅ 312 tests; 17 mutations all caught |
+
+### 3.5 DQN
+
+| Deliverable | Location | Status |
+|---|---|---|
+| DQN policy package: observation/action contract, runtime observation encoder (parity-tested with `ml.rl`), seeded Q network, deterministic checksummed tensor artifact carrying its encoding, recommendation-only inference | `packages/dqn` | ✅ `execution` fixed to `recommendation_only`; imports nothing that can act; loaded only by the immune engine's reviewed shadow wiring (tested) |
+| DQN training: target network, experience replay, epsilon-greedy, Double-DQN Huber/Adam updates, best-validation selection, held-out comparison, seed streams, exact resumable checkpoints, per-episode metrics | `ml/training/dqn` | ✅ Offline only; bit-reproducible on CPU |
+| Toy learning test with a known optimum (ADIS-P3-007) | `tests/unit/dqn/test_observation_toy.py` | ✅ Two seeds learn the optimal policy exactly at γ = 0.95 |
+| Registry integration: `dqn` family validator, `train_registered` (reserve, train, seal; never a candidate or active by itself), CLI | `packages/model_registry/dqn.py`, `ml/training/dqn/registered.py` | ✅ Verified with PostgreSQL 17, the Supabase image and private Supabase Storage |
+| Tests | `tests/unit/dqn`, `tests/integration/database/test_dqn_registry.py`, `tests/integration/storage/test_dqn_artifacts.py` | ✅ 166 unit, 9 registry and 2 Storage/CLI tests; 22 mutations all caught |
+
+### 3.6 Policy evaluation
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Rule versus DQN on identical scenarios; correct decisions, false positives, unnecessary escalations, unsafe actions, missed threats and attack steps, cost, reward; paired bootstrap bound | `ml/evaluation/policies` | ✅ Deterministic, fingerprinted; scenario seeds disjoint from training |
+| Acceptance gates and reports; `gate_version` is the only path to candidacy; never activates | `ml/evaluation/policies` | ✅ The reference DQN, regenerated after the fixes, is rejected by the defaults (unsafe actions and missed attack steps) |
+| Tests | `tests/unit/policy_evaluation`, `tests/integration/database/test_policy_gating.py`, `tests/integration/storage/test_dqn_artifacts.py` | ✅ 103 unit, 7 registry, 2 Storage/CLI tests; 18 mutations all caught |
+
+### Phase 3 runtime (immune engine)
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Intake contract: only `detector.anomaly_fused` v1 with a consistent identity; component scores and malformed records dead-lettered | `packages/immune/intake.py` | ✅ |
+| Worker: verification against `anomaly_results` (quarantine otherwise), threat processing, authoritative rule decision, optional shadow DQN decision with gate violations, one transaction per anomaly | `apps/immune_engine` (`python -m apps.immune_engine run`) | ✅ Nothing is executed |
+| Decision persistence: append-only `policy_decisions` (recommendation-only, rule authoritative, DQN shadow, all by CHECK), inputs, sources, state and trace | migration `9c4e2b7a1d35`, `packages/database/repositories/immune.py` | ✅ |
+| Delivery: at-least-once offsets, idempotent replays, bounded retries for database and broker outages, restart recovery | `apps/immune_engine/pipeline.py` | ✅ Tested with real Kafka and PostgreSQL, and E2E outages |
+| Configuration (`IMMUNE_*`), health/readiness/metrics on 9108, compose `immune-engine`, Prometheus job, Grafana row | `ImmuneSettings`, `apps/immune_engine/service.py`, `docker-compose.yml`, `infrastructure/` | ✅ |
+| Tests | `tests/unit/immune`, `tests/integration/immune_engine/test_processor.py`, `test_worker.py`, `tests/e2e/test_phase3_pipeline.py` | ✅ 68 unit, 28 processor and 8 worker tests (PostgreSQL 17 and the Supabase image), 3 E2E |
+
+### Deferred beyond Phase 3
+
+| Item | Where it belongs |
+|---|---|
+| Automatic threat recognition (matching new anomalies to known threats or clusters) and the Redis immune-memory lookup | Immune memory, after Phase 4's executor (documented in [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §8) |
+| Cluster lineage across runs (OD-30), threat status workflow (OD-29) | Investigation workflow |
+| Threat and decision endpoints | Phase 5 |
+
+## Phase 4: response execution ⬜
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Recommendation hand-off from `policy_decisions` (OD-33) | `apps/immune_engine`, `apps/response_engine` | ⬜ Not started |
+| Response engine service, dry-run executor, lab allowlist (OD-6), action audit persistence | `apps/response_engine` | ⬜ Not started |
+| Executing learned recommendations (OD-32: reward trade-off, authority of a DQN) | `apps/response_engine` | ⬜ Not started; only DQN decisions without gate violations could ever qualify |
 
 ## Known gaps and debt
 
@@ -685,7 +807,9 @@ quality and hosted deployment are separate validation work.
   commit and no remote (the owner makes the first commit).
 - Open architectural decisions: see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt).
   Resolved: OD-1, OD-2, OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23,
-  OD-24 and OD-28. Partly resolved: OD-5 (no mTLS) and OD-16 (tokens are static).
+  OD-24, OD-28 and OD-30. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
+  OD-32 (the reward trade-off and DQN authority remain). New: OD-33 (recommendation
+  hand-off to Phase 4).
 - Grafana alerting rules do not exist yet (Phase 6); the dashboard does.
 - Dead-letter replay tooling does not exist yet (OD-13).
 - The Redis rate limiter uses fixed windows, which allow a burst of up to twice the
@@ -739,6 +863,26 @@ quality and hosted deployment are separate validation work.
   by its percentile. Reconstruction can miss attacks and flag harmless shifts. CUDA,
   large workloads, resumable optimization and automated retraining remain unverified
   or future work. CPU tests use synthetic data, never claimed research benchmarks.
+- The RL environment's simulator dynamics and reward defaults are illustrative
+  assumptions, calibrated only for internal consistency. There is no historical-episode
+  exporter, labelled dataset or off-policy evaluation yet (OD-31).
+- The DQN is trained on simulated episodes only. On the reference run (regenerated after
+  the Phase 3 remediation) it earned more reward than the baseline mainly through fewer
+  false positives, while acknowledging fewer attack steps (detection rate 0.87 against
+  0.96) and taking more unsafe actions (10 against 2). The policy evaluation rejects it
+  under the default acceptance gates (unsafe action rate and missed attack step rate).
+  It may run only in shadow, with every gate violation recorded; the reward's trade-off
+  remains open (OD-32). No MLflow tracking; CUDA determinism unverified.
+- The immune engine's policy inputs are explicit but partly provisional:
+  - `confidence` is fusion evidence coverage, not a calibrated probability;
+  - asset criticality comes from configuration (no inventory);
+  - `known_threat` is set by analysts only (no automatic recognition);
+  - the DQN's response success rate is the training prior, because nothing executes.
+  Recommendations are persisted, not published (OD-33). Threat status changes are
+  unjournaled (OD-29).
+- Policy-evaluation rate gates compare point estimates with fixed tolerances (only the
+  reward gate is statistical); partial overlap of historical training and evaluation
+  data cannot be detected from the recorded fingerprint.
 - Settings reserved for later phases include `SUPABASE_ANON_KEY`, `AuthSettings` and
   `DRY_RUN`. Registry services now use the Supabase URL, backend key and bucket.
 
@@ -761,6 +905,14 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-09-27 | Phase 3 audit and remediation. The [audit](PHASE_3_AUDIT.md) (kept as pre-fix evidence) found FAIL: 1 critical, 4 high, 5 medium, 4 low. Fixes ([report](PHASE_3_REMEDIATION_REPORT.md)): immune engine worker `python -m apps.immune_engine run` (strict `detector.anomaly_fused` v1 intake, verification against `anomaly_results`, per-host join-or-open threats with `threat_anomalies` lineage, authoritative rule and shadow DQN decisions in append-only `policy_decisions` with input sources and gate violations, at-least-once offsets, bounded retries, quarantine, health/metrics on 9108, compose, Prometheus, Grafana); migration `9c4e2b7a1d35` (also `cluster_noise`); `ImmuneSettings` (`IMMUNE_*`); `packages/immune`; `packages/response/gates.py`; `packages/dqn/observation.py` and the encoding in DQN artifacts. **Behavior changes:** RL episode ends are truncations (`terminated` always false, reason in `info["truncation"]`); the simulator draws false immune-memory matches on benign bursts and takes its signals and severity weights from `SimulationConfig`. New toy DQN learning test. Reference DQN and evaluation regenerated (still rejected by the default gates). Docs: IMMUNE_ENGINE.md; THREATS, CLUSTERING, REINFORCEMENT_LEARNING, DQN, POLICY_EVALUATION, ARCHITECTURE (OD-32 updated, OD-33), DATA_MODEL, DEVELOPMENT and this file restructured by the Phase 3 scope. Verification: 3,730 unit, 223 PostgreSQL 17, 226 Supabase image, 10 Storage and 7 E2E tests pass (5 environment skips); 18/18 remediation mutations caught. |
+| 2026-09-27 | Phase 4 (owner's request): rule-versus-DQN policy evaluation `ml/evaluation/policies`. Both policies play identical scenarios; the six requested measures plus unsafe actions and missed attack steps; a paired bootstrap bound on reward. Configurable, fingerprinted acceptance gates with strict defaults. JSON and Markdown reports (create-only). `gate_version` and the CLI `python -m ml.evaluation.policies`. **Behavior change:** DQN `train_registered` now stops at a sealed artifact in `training`; only passing the gates makes a candidate, and failing marks the version failed. Nothing activates a model. 103 unit, 7 gating and 2 Storage/CLI tests; 18 mutations caught; earlier DQN tests updated for the new lifecycle. Docs: POLICY_EVALUATION.md. |
+| 2026-09-27 | Phase 4 (owner's request): recommendation-only DQN. `packages/dqn` adds the contract, a seeded Q network, a checksummed deterministic artifact, and `DQNPolicy`/`DQNRecommendation`. `ml/training/dqn` adds a replay buffer, epsilon-greedy exploration, a target network, Double-DQN Huber/Adam updates, best-validation selection, a held-out comparison, seed streams, exact resumable checkpoints and the requested per-episode metrics. A `dqn` registry validator was added; `train_registered` and the CLI publish inactive candidates only. 152 unit, 8 registry and 1 Storage tests; 20 mutations caught. Docs: DQN.md, OD-32. Nothing executes or serves DQN recommendations. |
+| 2026-09-27 | Phase 4 (owner's request): offline RL environment `ml/rl`. It has a Gym-like `ResponseEnvironment` with its own `Discrete`/`Box` spaces and a 16-float state. The `RewardConfig` is configurable and fingerprinted, with a per-component breakdown and validated anti-farming and high-impact guarantees. Episodes come from a seeded reactive simulator or non-reactive labelled JSONL replay with counterfactual mitigation, and only those two source kinds are accepted. Random, fixed and baseline-policy agents come with seeded evaluation. 307 unit tests, including an import allowlist and a check that no service imports `ml`; 15 mutations all caught. Docs: REINFORCEMENT_LEARNING.md, OD-31. No DQN and no production connection. |
+| 2026-09-27 | Phase 3: DBSCAN threat clustering. `packages/clustering` (`cluster-features-v1`, deterministic runs, content-addressed run and cluster ids, explanations, silhouette/Davies-Bouldin/Calinski-Harabasz, bootstrap stability), `ClusteringSettings` (`CLUSTER_*`), migration `1f2c3adc231c` (immutable `cluster_runs`, `clusters`, `cluster_members`; `threats.cluster_id` foreign key, OD-30 resolved), `ClusterRepository`, `ClusterService` and `python -m apps.immune_engine cluster`; unit, integration, CLI and mutation checks; docs/CLUSTERING.md. |
+| 2026-09-27 | Phase 3 started: threat abstraction. Migration `f6f3db091eeb` (`threats`, `threat_events`, constraints, guard trigger, RLS), `ThreatRecord`/`ThreatEventRecord`, `ThreatRepository` (derived host/times/count, locked all-or-nothing linking, keyset pages, updates), `packages/threats` contracts and API schemas, unit and integration tests; docs/THREATS.md, OD-29 and OD-30. |
+| 2026-09-27 | Early Phase 4 at the owner's request: deterministic baseline response policy (`packages/response`) returning explainable recommendations only; `ResponsePolicySettings` with configurable, validated thresholds; boundary, invariant, property and safety tests; docs/RESPONSE_POLICY.md. No service, executor or DQN; Phase 3 not started. |
+| 2026-09-27 | Pre-Phase-3 completion ([report](PRE_PHASE3_COMPLETION_REPORT.md)) after the [Phase 2 audit](PHASE_2_AUDIT.md). Fusion `weighted-mean-v2`: statistical warm-up is an expected abstention in strict mode (`STATISTICAL_WARMUP`); history outages are transient, retried with a bounded budget before saving; never-committed and integrity-failing inputs quarantined in fusion and standalone workers (`FUSION_MAX_TRANSIENT_ATTEMPTS`, `FUSION_SOURCE_COMMIT_TIMEOUT_SECONDS`, `DETECTOR_SOURCE_COMMIT_TIMEOUT_SECONDS`). Feature generator releases quiet partitions only when caught up with Kafka (`KafkaBatchConsumer.is_caught_up`). Component events moved to `adis.detector.scores`; `adis.anomalies` is final-only. Statistical results carry their policy values. Training requires calendar coverage by default; AE calibration uses a later subset of normal validation; optional session purging in splits. Registry compares recorded contracts semantically. Compose `fusion` service, Prometheus target, Grafana rows. New unit, integration and e2e tests; Step 2.7 report given an erratum. Phase 3 not started. |
 | 2026-09-27 | Phase 2 Step 2.7: configurable, versioned IF/AE/statistical fusion; explicit strict/degraded policies, bounded reasons, exact component evidence, private `anomaly_results` migration and transactional outbox recovery. Complete Phase 2 integration and prior regressions verified; Phase 3 not started. See [verification](PHASE2_7_VERIFICATION_REPORT.md). |
 | 2026-09-26 | Phase 2 Step 2.3: Isolation Forest training from persisted canonical features, chronological purged splits, shared preprocessing and bounded score normalization, evaluation, immutable skops artifacts behind `ArtifactStore`, exact-version cached detector worker, per-model `adis.anomalies` output, metrics/logs/health, strict feature-envelope validation and tests. No migrations or Step 2.4. See [verification](PHASE2_3_VERIFICATION_REPORT.md). |
 | 2026-09-27 | Phase 2 Step 2.4: one authoritative model registry, private Supabase artifacts, whole-bundle checksums, immutable versions and lifecycle journal, transactional activation/retirement/rollback, default registry training and runtime loading, explicit offline compatibility and real service tests. Step 2.5 not started. See [verification](PHASE2_4_VERIFICATION_REPORT.md). |

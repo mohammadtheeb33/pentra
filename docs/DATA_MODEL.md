@@ -14,6 +14,9 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `8d71974ea3aa` | `feature_vectors`, its indexes, row-level security |
 | `c29a471f0d62` | `model_versions`, `model_version_events`, lifecycle constraints, immutable metadata/history triggers and RLS |
 | `d8f7a6b5c4e3` | `anomaly_results`, immutable fusion evidence, source foreign keys, unique result identity, pending-delivery index and RLS |
+| `f6f3db091eeb` | `threats`, `threat_events`, lifecycle/range/format constraints, identity and aggregate guard trigger, event foreign keys and RLS |
+| `1f2c3adc231c` | `cluster_runs`, `clusters`, `cluster_members` (immutable clustering snapshots, one cluster per run per anomaly), `threats.cluster_id` foreign key and index, RLS |
+| `9c4e2b7a1d35` | `threat_anomalies` (threat lineage), `policy_decisions` (recommendation-only decisions), `cluster_noise` (noise per clustering run), the `adis.guard_append_only()` update trigger on all three, RLS |
 
 ## Model registry tables
 
@@ -250,6 +253,63 @@ retention and recovery queries. The table has RLS enabled with no client policie
 See [FUSION.md](FUSION.md#postgresql-schema) for all columns, constraints, indexes and
 the commit → publish → receipt → input-acknowledgement sequence.
 
+## Threats (Phase 3)
+
+Alembic revision `f6f3db091eeb` adds `adis.threats` and the membership table
+`adis.threat_events` (`threat_id`, `event_id`; primary key on both, so an event is linked
+to a threat once but may belong to several threats). A threat's host, `first_seen`,
+`last_seen` and `event_count` are derived from its linked events by `ThreatRepository`,
+never supplied. A trigger keeps identity columns immutable, lets the aggregates only
+grow and maintains `updated_at`. Event foreign keys use `RESTRICT`; deleting a threat
+cascades to its links. Retention must remove threats before their events. Indexes serve
+listing by recency, status and host, and lookups by first or linked event. See
+[THREATS.md](THREATS.md) for columns, derivation, statuses, repository and API schemas.
+
+## Threat clusters (Phase 3)
+
+Alembic revision `1f2c3adc231c` stores DBSCAN clustering runs as immutable snapshots:
+`cluster_runs` (parameters, window, input fingerprint, counts, quality), `clusters`
+(metadata, centroid, explanation, stability) and `cluster_members` (anomaly result,
+core flag, distance). A trigger refuses updates to all three. A composite foreign key and
+a unique `(run_id, anomaly_result_id)` keep an anomaly in at most one cluster per run.
+Members reference `anomaly_results` with `RESTRICT`, so retention deletes whole runs
+first; deleting a run cascades and sets referencing `threats.cluster_id` to null. The
+previously unconstrained `threats.cluster_id` now references `clusters.id` (dangling
+values are cleared by the migration). Revision `9c4e2b7a1d35` adds `cluster_noise`
+(`run_id`, `anomaly_result_id`): every anomaly a run left as noise. It cascades with its
+run and restricts deleting the anomaly result. See [CLUSTERING.md](CLUSTERING.md).
+
+## Immune runtime (Phase 3)
+
+Alembic revision `9c4e2b7a1d35` adds the tables the immune engine writes
+([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)). Both are append-only: a trigger refuses updates.
+
+`adis.threat_anomalies` links a final anomaly result to the threat it opened or joined.
+
+- Its primary key is `anomaly_result_id`, so an anomaly relates to at most one threat.
+  The foreign key to `anomaly_results` is `RESTRICT`.
+- `threat_id` references `threats` with `CASCADE`, and is indexed.
+- `relation` is `opened` or `joined` (CHECK).
+- Lineage runs threat → anomaly result → feature vector → security event.
+
+`adis.policy_decisions` holds one row per anomaly, policy type and policy version:
+
+- The unique key `(anomaly_result_id, policy_type, policy_version)` makes replays
+  no-ops.
+- The CHECKs:
+  - `policy_type` is `rule` or `dqn`;
+  - the role is `authoritative` exactly for `rule` (otherwise `shadow`);
+  - `model_version_id` is set exactly for `dqn`;
+  - `decision` is one of the seven actions;
+  - `disruptive` is true exactly for `block`, `isolate` and `deploy_honeypot`;
+  - `execution = 'recommendation_only'`;
+  - the jsonb columns have their types.
+- Foreign keys to `anomaly_results`, `threats` (nullable) and `model_versions` are all
+  `RESTRICT`: nothing a decision references can be deleted while the decision exists.
+- Indexes serve a host's decisions by policy and observation time (the recent-alert
+  count and the DQN's own history) and a threat's decisions (partial, `threat_id IS NOT
+  NULL`).
+
 ## Access control
 
 - Every table has **row-level security enabled with no policies**.
@@ -258,7 +318,8 @@ the commit → publish → receipt → input-acknowledgement sequence.
   `adis` schema were ever exposed through the Data API.
 - Verified on the Supabase Postgres image (`tests/integration/database/test_supabase_roles.py`):
   `anon` and `authenticated` have no privilege on the `adis` schema or its tables
-  (`agents`, `security_events`, `feature_vectors`), and
+  (every ADIS table, including `threats`, `threat_events`, `threat_anomalies`,
+  `policy_decisions` and `cluster_noise`), and
   reading `adis.security_events` as either role fails with "permission denied".
   `adis.alembic_version` also has RLS (revision `5b8e2c4f1a93`), so every table in the
   schema denies other roles by default, as Supabase's security advisor expects.

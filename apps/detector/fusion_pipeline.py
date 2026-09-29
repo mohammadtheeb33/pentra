@@ -1,4 +1,24 @@
-"""Persist → publish → record delivery → allow Kafka offset commit, with replay recovery."""
+"""Persist → publish → record delivery → allow Kafka offset commit, with replay recovery.
+
+Every input is classified explicitly:
+
+- **Invalid input** (undecodable envelope, invalid feature vector): dead-lettered at once.
+- **Expected abstention** (statistical warm-up): handled inside fusion; a result exists.
+- **Transient dependency failure** (database or broker unavailable, statistical history
+  unreachable): retried with exponential backoff, jitter and a timeout per attempt, at
+  most ``max_transient_attempts`` times per operation, *before* any result is saved.
+  When the budget is exhausted the worker stops with the input uncommitted (replayable)
+  and exits for its supervisor to restart.
+- **Source not yet committed** (a feature published before its transaction committed):
+  retried until ``source_commit_timeout_seconds`` elapse, then quarantined.
+- **Input-scoped integrity failure** (the input disagrees with stored truth, or its
+  host's history provenance is invalid): quarantined with a value-free reason.
+- **System-scoped failure** (a required detector failing in strict mode, storage
+  rejecting a valid result, delivery-receipt errors): the worker stops uncommitted.
+
+Quarantine reuses the dead-letter topic: the original record bytes with the reason in
+``adis-dlq-*`` headers, so the partition keeps flowing and the input stays replayable.
+"""
 
 import asyncio
 import contextlib
@@ -6,15 +26,21 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
-from typing import TypeVar
+from typing import Literal, TypeVar
 
 from apps.detector.fusion import FusionRuntime
 from apps.detector.fusion_metrics import FusionMetrics
 from packages.database.errors import is_transient_database_error
 from packages.features import EventFeatureVector, FeatureVectorError
-from packages.fusion.errors import FeatureNotCommittedError
+from packages.fusion.errors import (
+    FeatureNotCommittedError,
+    FusionPersistenceError,
+    SourceNotCommittedError,
+    TransientRetryExhaustedError,
+)
 from packages.fusion.storage import FusionStore, StoredAnomaly
 from packages.kafka import (
+    FINAL_ANOMALIES_TOPIC,
     BatchAbortedError,
     ConsumerRecordLike,
     DeadLetterPublisher,
@@ -22,14 +48,22 @@ from packages.kafka import (
     KafkaProducer,
     MessageContext,
     RetryPolicy,
-    Topic,
     deserialize_envelope,
     is_transient_transport_error,
 )
 from packages.observability import log_context
+from packages.statistical.errors import BaselineIntegrityError, BaselineUnavailableError
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
+Dependency = Literal["database", "kafka"]
+QuarantineReason = Literal[
+    "source_not_committed", "input_integrity_failure", "history_integrity_failure"
+]
+
+DEFAULT_MAX_TRANSIENT_ATTEMPTS = 30
+DEFAULT_SOURCE_COMMIT_TIMEOUT_SECONDS = 300.0
+_MAX_BACKOFF_EXPONENT = 32
 
 
 class FusionPipeline:
@@ -47,16 +81,27 @@ class FusionPipeline:
         retry_policy: RetryPolicy,
         publish_timeout_seconds: float,
         metrics: FusionMetrics,
+        max_transient_attempts: int = DEFAULT_MAX_TRANSIENT_ATTEMPTS,
+        source_commit_timeout_seconds: float = DEFAULT_SOURCE_COMMIT_TIMEOUT_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if max_transient_attempts < 1 or source_commit_timeout_seconds <= 0:
+            raise ValueError("retry budgets must be positive")
         self._detector, self._store, self._producer = detector, store, producer
         self._producer_name, self._group, self._stopping = producer_name, consumer_group, stopping
         self._retry, self._timeout, self._metrics = retry_policy, publish_timeout_seconds, metrics
+        self._max_attempts = max_transient_attempts
+        self._source_timeout = source_commit_timeout_seconds
+        self._clock = clock
         self._dead_letter = DeadLetterPublisher(producer)
 
     async def __call__(self, records: Sequence[ConsumerRecordLike]) -> None:
-        """Return only when each vector has durable acknowledged output or invalid-input DLQ."""
-        for pending in await self._retry_operation(self._store.pending, database=True):
-            await self._deliver(pending)
+        """Return only when each vector has durable acknowledged output, or is quarantined."""
+        pending = await self._retry_operation(
+            self._store.pending, dependency="database", operation="pending"
+        )
+        for recovered in pending:
+            await self._deliver(recovered)
         for record in records:
             started = time.perf_counter()
             try:
@@ -73,27 +118,16 @@ class FusionPipeline:
                         attempts=1,
                         consumer_group=self._group,
                     ),
-                    database=False,
+                    dependency="kafka",
+                    operation="dead_letter",
                 )
                 continue
             with log_context(
                 trace_id=envelope.trace_id, event_id=vector.event_id, host_id=vector.host_id
             ):
-                saved = await self._retry_operation(
-                    partial(self._store.find, vector, self._detector.model_version), database=True
-                )
+                saved = await self._scored(record, vector, envelope.trace_id)
                 if saved is None:
-                    result = await self._detector.detect_async(vector)
-                    saved = await self._retry_operation(
-                        partial(
-                            self._store.save,
-                            vector,
-                            result,
-                            producer=self._producer_name,
-                            trace_id=envelope.trace_id,
-                        ),
-                        database=True,
-                    )
+                    continue  # quarantined
                 if saved.published:
                     self._metrics.anomalies.labels("duplicate").inc()
                     continue
@@ -111,15 +145,89 @@ class FusionPipeline:
                     },
                 )
 
+    async def _scored(
+        self, record: ConsumerRecordLike, vector: EventFeatureVector, trace_id: str
+    ) -> StoredAnomaly | None:
+        """The committed result for ``vector``, computing it once; ``None`` if quarantined."""
+        try:
+            saved = await self._retry_operation(
+                partial(self._store.find, vector, self._detector.model_version),
+                dependency="database",
+                operation="find",
+                wait_for_source=True,
+            )
+        except SourceNotCommittedError as error:
+            await self._quarantine(record, vector, error, "source_not_committed")
+            return None
+        except FusionPersistenceError as error:
+            await self._quarantine(record, vector, error, "input_integrity_failure")
+            return None
+        if saved is not None:
+            return saved
+        try:
+            result = await self._retry_operation(
+                partial(self._detector.detect_async, vector),
+                dependency="database",
+                operation="detect",
+            )
+        except BaselineIntegrityError as error:
+            await self._quarantine(record, vector, error, "history_integrity_failure")
+            return None
+        return await self._retry_operation(
+            partial(
+                self._store.save, vector, result, producer=self._producer_name, trace_id=trace_id
+            ),
+            dependency="database",
+            operation="save",
+        )
+
+    async def _quarantine(
+        self,
+        record: ConsumerRecordLike,
+        vector: EventFeatureVector,
+        error: Exception,
+        reason: QuarantineReason,
+    ) -> None:
+        """Dead-letter an input that can never be scored, with a value-free reason."""
+        await self._retry_operation(
+            partial(
+                self._dead_letter.publish,
+                MessageContext.from_record(record),
+                record.value,
+                error,
+                attempts=1,
+                consumer_group=self._group,
+            ),
+            dependency="kafka",
+            operation="quarantine",
+        )
+        self._metrics.quarantined.labels(reason).inc()
+        logger.error(
+            "fusion input quarantined; it can never be scored",
+            extra={
+                "action": "fusion_input_quarantined",
+                "reason": reason,
+                "error_type": type(error).__name__,
+                "feature_vector_id": str(vector.id),
+                "host_id": vector.host_id,
+            },
+        )
+
     async def _deliver(self, saved: StoredAnomaly) -> None:
         await self._retry_operation(
             partial(
-                self._producer.publish, Topic.ANOMALIES, saved.envelope, key=saved.result.host_id
+                self._producer.publish,
+                FINAL_ANOMALIES_TOPIC,
+                saved.envelope,
+                key=saved.result.host_id,
             ),
-            database=False,
+            dependency="kafka",
+            operation="publish",
         )
         await self._retry_operation(
-            partial(self._store.mark_published, saved.result.id), database=True
+            partial(self._store.mark_published, saved.result.id),
+            dependency="database",
+            operation="mark_published",
         )
         self._metrics.anomalies.labels("degraded" if saved.result.degraded else "complete").inc()
         logger.info(
@@ -135,36 +243,84 @@ class FusionPipeline:
             },
         )
 
-    async def _retry_operation(self, operation: Callable[[], Awaitable[T]], *, database: bool) -> T:
-        failures = 0
+    @staticmethod
+    def _transient(error: Exception, dependency: Dependency) -> bool:
+        if dependency == "kafka":
+            return is_transient_transport_error(error)
+        return is_transient_database_error(error) or isinstance(
+            error, BaselineUnavailableError | OSError | TimeoutError
+        )
+
+    async def _retry_operation(
+        self,
+        call: Callable[[], Awaitable[T]],
+        *,
+        dependency: Dependency,
+        operation: str,
+        wait_for_source: bool = False,
+    ) -> T:
+        """Run ``call`` with bounded retries of transient failures; raise everything else.
+
+        Transient failures back off exponentially with jitter, each attempt bounded by
+        the operation timeout, and stop after ``max_transient_attempts`` with
+        ``TransientRetryExhaustedError`` (the input stays uncommitted). With
+        ``wait_for_source``, an uncommitted source is awaited until the source commit
+        timeout, then reported as ``SourceNotCommittedError``. A stop request aborts the
+        batch uncommitted.
+        """
+        attempts = 0
+        waiting_since: float | None = None
         while not self._stopping.is_set():
             try:
                 async with asyncio.timeout(self._timeout):
-                    return await operation()
+                    return await call()
             except Exception as error:
-                transient = (
-                    (
-                        is_transient_database_error(error)
-                        or isinstance(error, FeatureNotCommittedError | OSError | TimeoutError)
-                    )
-                    if database
-                    else is_transient_transport_error(error)
-                )
-                if not transient:
+                if wait_for_source and isinstance(error, FeatureNotCommittedError):
+                    now = self._clock()
+                    waiting_since = now if waiting_since is None else waiting_since
+                    if now - waiting_since >= self._source_timeout:
+                        raise SourceNotCommittedError(
+                            "source event or feature vector not committed within "
+                            f"{self._source_timeout:g} s"
+                        ) from None
+                elif not self._transient(error, dependency):
                     raise
-                failures += 1
-                (self._metrics.database_retries if database else self._metrics.retries).inc()
+                attempts += 1
+                if not isinstance(error, FeatureNotCommittedError) and (
+                    attempts >= self._max_attempts
+                ):
+                    self._metrics.retry_exhausted.labels(dependency).inc()
+                    logger.error(
+                        "fusion dependency unavailable beyond the retry budget; stopping with "
+                        "the input uncommitted",
+                        extra={
+                            "action": "fusion_retry_exhausted",
+                            "dependency": dependency,
+                            "operation": operation,
+                            "attempt": attempts,
+                            "error_type": type(error).__name__,
+                        },
+                    )
+                    raise TransientRetryExhaustedError(
+                        f"{dependency} unavailable for {attempts} attempts during {operation}"
+                    ) from None
+                (
+                    self._metrics.database_retries
+                    if dependency == "database"
+                    else self._metrics.retries
+                ).inc()
+                delay = self._retry.backoff_seconds(min(attempts, _MAX_BACKOFF_EXPONENT))
                 logger.warning(
-                    "fusion durable delivery unavailable; retrying",
+                    "fusion dependency unavailable; retrying",
                     extra={
                         "action": "fusion_delivery_retry",
-                        "dependency": "database" if database else "kafka",
+                        "dependency": dependency,
+                        "operation": operation,
+                        "attempt": attempts,
                         "error_type": type(error).__name__,
+                        "retry_in_ms": round(delay * 1000),
                     },
                 )
                 with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(
-                        self._stopping.wait(),
-                        timeout=self._retry.backoff_seconds(min(failures, 32)),
-                    )
+                    await asyncio.wait_for(self._stopping.wait(), timeout=delay)
         raise BatchAbortedError("fusion stopping with input offsets uncommitted")

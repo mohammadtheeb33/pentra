@@ -28,6 +28,14 @@ TABLES: Final = (
     "adis.model_versions",
     "adis.model_version_events",
     "adis.anomaly_results",
+    "adis.threats",
+    "adis.threat_events",
+    "adis.cluster_runs",
+    "adis.clusters",
+    "adis.cluster_members",
+    "adis.threat_anomalies",
+    "adis.policy_decisions",
+    "adis.cluster_noise",
 )
 PRIVILEGES: Final = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"
 
@@ -91,6 +99,14 @@ async def test_row_level_security_backs_up_the_missing_grants(
         "model_versions": True,
         "model_version_events": True,
         "anomaly_results": True,
+        "threats": True,
+        "threat_events": True,
+        "cluster_runs": True,
+        "clusters": True,
+        "cluster_members": True,
+        "threat_anomalies": True,
+        "policy_decisions": True,
+        "cluster_noise": True,
     }
 
 

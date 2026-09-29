@@ -18,6 +18,7 @@ class Topic(StrEnum):
     NETWORK_EVENTS = "adis.network.events"
     SECURITY_EVENTS = "adis.security.events"
     FEATURES = "adis.features"
+    DETECTOR_SCORES = "adis.detector.scores"
     ANOMALIES = "adis.anomalies"
     THREATS = "adis.threats"
     RESPONSES = "adis.responses"
@@ -36,7 +37,14 @@ TOPIC_DESCRIPTIONS: Final[dict[Topic, str]] = {
         "Behavioral feature vectors, one per scored event and feature schema version "
         "(feature generator output)."
     ),
-    Topic.ANOMALIES: "Anomaly detections with threat scores (detector output).",
+    Topic.DETECTOR_SCORES: (
+        "Independent per-detector component scores (Isolation Forest, autoencoder, "
+        "statistical workers). Diagnostic only: never final anomaly decisions."
+    ),
+    Topic.ANOMALIES: (
+        "Final anomaly results (detector.anomaly_fused, fusion worker output): the only "
+        "detection output later stages consume."
+    ),
     Topic.THREATS: "Threat assessments and recognitions (immune engine output).",
     Topic.RESPONSES: "Selected responses, dry-run or executed (response engine output).",
     Topic.DEADLETTER: "Records that could not be processed, with failure context in headers.",
@@ -65,6 +73,12 @@ NORMALIZED_EVENTS_TOPIC: Final = Topic.SECURITY_EVENTS
 
 FEATURE_VECTORS_TOPIC: Final = Topic.FEATURES
 """Per-event feature vectors: the feature generator's output, detection's input."""
+
+DETECTOR_SCORES_TOPIC: Final = Topic.DETECTOR_SCORES
+"""Standalone component scores; consumed by nothing that makes decisions."""
+
+FINAL_ANOMALIES_TOPIC: Final = Topic.ANOMALIES
+"""Final fused anomaly results: the only detection output the immune engine consumes."""
 
 
 def telemetry_topic(category: EventCategory) -> Topic:

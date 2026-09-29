@@ -3,6 +3,7 @@
 import random
 from collections.abc import Sequence
 from datetime import timedelta
+from uuid import UUID
 
 import pytest
 
@@ -90,6 +91,78 @@ async def test_events_later_than_the_lateness_are_counted_late() -> None:
     # ``second`` was scored before ``first`` arrived: its vector misses it.
     assert harness.store.features(second.event_id)["failed_logins_1m"] == 1
     assert harness.store.features(first.event_id) == _expected([first, second], first)
+
+
+async def test_a_partition_with_unread_backlog_is_never_released_as_quiet() -> None:
+    """ADIS-P2-003: a starved partition is not "quiet" while Kafka still holds its records.
+
+    ``b`` precedes ``a`` in time and is received first, but reaches this member later
+    (reordered within the lateness). While partition 0 has unread records, other
+    partitions' traffic and the passing quiet timeout must not release ``a``.
+    """
+    harness = Harness(lagging={P0})
+    b, a = login(ago=12 * S), login(ago=11 * S)
+    elsewhere = login(ago=11 * S, host=OTHER_HOST)
+
+    assert await harness.pipeline([record_of(a, offset=0)]) == {P0: 0}
+    harness.clock.advance(harness.lateness)
+    await harness.pipeline([record_of(elsewhere, offset=0, partition=1)])
+    harness.clock.advance(harness.lateness)
+    positions = await harness.pipeline([])  # quiet timeout long past, backlog remains
+
+    assert a.event_id not in harness.publisher.event_ids()
+    assert harness.publisher.event_ids() == [elsewhere.event_id]
+    assert positions == {P1: 1}  # partition 0 stays uncommitted at ``a``
+
+    await harness.pipeline([record_of(b, offset=1)])
+    harness.lagging.clear()  # the consumer caught up with partition 0
+    assert await harness.flush() == {P0: 2}
+
+    assert harness.store.features(a.event_id)["failed_logins_1m"] == 2
+    assert harness.store.features(a.event_id) == _expected([a, b], a)
+    assert harness.store.features(b.event_id) == _expected([a, b], b)
+    assert harness.pipeline.stats.late_events == 0
+
+
+async def test_a_caught_up_partition_is_released_by_the_quiet_rule() -> None:
+    harness = Harness(lagging={P1})  # only another partition lags
+    event = login()
+
+    await harness.pipeline([record_of(event, offset=0)])
+    released = await harness.flush()
+
+    assert harness.publisher.event_ids() == [event.event_id]
+    assert released == {P0: 1}
+
+
+async def test_a_backlog_replay_recomputes_identical_vectors() -> None:
+    """Replaying the same stream through a fresh generator yields identical vectors."""
+    events = _mixed_events()
+
+    async def run() -> dict[UUID, EventFeatureVector]:
+        harness = Harness(lagging={P0, P1})
+        harness.store.history = events
+        records = _records(events)
+        for start in range(0, len(records), 7):  # starved: few records per poll
+            await harness.pipeline(records[start : start + 7])
+            harness.clock.advance(harness.lateness)
+            await harness.pipeline([])
+        harness.lagging.clear()
+        await harness.flush()
+        return dict(harness.store.vectors)
+
+    first, replayed = await run(), await run()
+
+    assert len(first) == len(events)
+    assert replayed.keys() == first.keys()
+    for vector_id, vector in first.items():
+        again = replayed[vector_id]
+        assert again.features == vector.features
+        assert (again.window_start, again.window_end) == (vector.window_start, vector.window_end)
+        assert again.feature_schema_version == vector.feature_schema_version
+    by_event = {vector.event_id: vector for vector in first.values()}
+    for event in events:
+        assert dict(by_event[event.event_id].features) == _expected(events, event)
 
 
 async def test_each_event_is_scored_once() -> None:

@@ -8,8 +8,10 @@ For each poll (and, when nothing arrives, once per poll timeout):
 2. **Release** the pending events that are due. A partition carries its hosts' events
    roughly in ``received_at`` order. An event is due once its partition has delivered an
    event received ``allowed_lateness`` after it (the watermark), or once the partition
-   has delivered nothing for that long. Waiting lets events that arrive slightly out of
-   order still count for the events received after them.
+   has delivered nothing for that long *and* the consumer has no unread backlog on it.
+   Waiting lets events that arrive slightly out of order still count for the events
+   received after them; a partition that is merely crowded out of polls by a backlog
+   elsewhere is never mistaken for a quiet one.
 3. **Score** the due events of each host in ``received_at`` order with its
    :class:`~packages.features.HostFeatureState`. A host without state (first seen, or
    after a restart, a rebalance or a long idle period) is warmed from
@@ -205,6 +207,8 @@ class FeatureGenerationPipeline:
         log_events: Log one line per stored vector with its ids.
         metrics: Prometheus metrics, if exposed.
         clock: Monotonic seconds, for idleness (never for feature values).
+        caught_up: Whether the consumer has read every record of a partition (no unread
+            backlog). A quiet partition is released only when it is also caught up.
         jitter: Random source of the backoff.
     """
 
@@ -224,6 +228,7 @@ class FeatureGenerationPipeline:
         metrics: FeatureGeneratorMetrics | None = None,
         clock: Callable[[], float] = time.monotonic,
         jitter: Jitter = default_jitter,
+        caught_up: Callable[[PartitionKey], bool] = lambda partition: True,
     ) -> None:
         self._store = store
         self._publisher = publisher
@@ -239,6 +244,7 @@ class FeatureGenerationPipeline:
         self._metrics = metrics
         self._clock = clock
         self._jitter = jitter
+        self._caught_up = caught_up
         self._hosts: dict[str, _Host] = {}
         self._partitions: dict[PartitionKey, _Partition] = {}
         self._pending_ids: set[UUID] = set()
@@ -380,11 +386,16 @@ class FeatureGenerationPipeline:
     def _release(self, now: float) -> list[_Pending]:
         """Take the pending events that are due (see the module docstring)."""
         due: list[_Pending] = []
-        for partition in self._partitions.values():
+        for key, partition in self._partitions.items():
             if not partition.pending:
                 continue
             newest = partition.newest_receipt  # set by every pending event
-            if newest is None or now - partition.last_record_at >= self._lateness_seconds:
+            # "No record arrived lately" is not "no unread record": a partition crowded out
+            # of polls by a backlog elsewhere is quiet only once the consumer caught up.
+            quiet = now - partition.last_record_at >= self._lateness_seconds and (
+                self._caught_up(key)
+            )
+            if newest is None or quiet:
                 ready, waiting = partition.pending, []
             else:
                 horizon = newest - self._lateness

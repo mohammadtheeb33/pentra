@@ -11,30 +11,20 @@ from pydantic import ValidationError
 
 from packages.config import StatisticalSettings
 from packages.detection.errors import InvalidFeatureError
-from packages.features import FEATURE_SET_VERSION, MAX_AGGREGATION_WINDOW, FeatureVector
+from packages.features import MAX_AGGREGATION_WINDOW, FeatureVector
 from packages.features.catalog import FEATURE_CATALOG
 from packages.statistical.errors import BaselineIntegrityError
-from packages.statistical.result import STATISTICAL_VERSION, FeatureDeviation, StatisticalEvaluation
+from packages.statistical.result import FeatureDeviation, StatisticalEvaluation, StatisticalPolicy
 
 NUMERIC_FEATURES: Final = tuple(
     spec for spec in FEATURE_CATALOG if spec.aggregation_window is not None
 )
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
-POLICY_FIELDS: Final = (
-    "statistical_history_seconds",
-    "statistical_min_history",
-    "statistical_max_samples",
-    "statistical_z_threshold",
-    "statistical_z_saturation",
-    "statistical_min_scale",
-    "statistical_min_byte_scale",
-    "statistical_relative_scale",
-    "statistical_top_features",
-)
 
 
 class _BaselineSummary(TypedDict):
     policy_fingerprint: str
+    policy: StatisticalPolicy
     baseline_fingerprint: str
     history_size: int
     baseline_start: datetime | None
@@ -75,13 +65,8 @@ class StatisticalDetector:
             settings.statistical_min_history * MAX_AGGREGATION_WINDOW.total_seconds()
         ):
             raise ValueError("statistical history window cannot contain the minimum spaced samples")
-        self.policy_fingerprint = _fingerprint(
-            {
-                "algorithm": STATISTICAL_VERSION,
-                "schema": FEATURE_SET_VERSION,
-                **{name: getattr(settings, name) for name in POLICY_FIELDS},
-            }
-        )
+        self.policy = StatisticalPolicy.from_settings(self.settings)
+        self.policy_fingerprint = self.policy.fingerprint()
 
     def select_history(
         self, current: FeatureVector, history: Sequence[FeatureVector]
@@ -139,6 +124,7 @@ class StatisticalDetector:
         fingerprint = _fingerprint([point.model_dump(mode="json") for point in selected])
         common: _BaselineSummary = {
             "policy_fingerprint": self.policy_fingerprint,
+            "policy": self.policy,
             "baseline_fingerprint": fingerprint,
             "history_size": len(selected),
             "baseline_start": selected[0].as_of if selected else None,

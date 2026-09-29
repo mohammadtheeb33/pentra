@@ -35,6 +35,9 @@ class AEParameters(BaseModel):
     device: Annotated[str, Field(pattern=r"^(cpu|cuda(?::[0-9]+)?)$")] = "cpu"
     scale_floor: Annotated[float, Field(ge=1e-6, le=1, allow_inf_nan=False)] = 0.1
     calibration_quantile: Annotated[float, Field(ge=0.5, lt=1, allow_inf_nan=False)] = 0.99
+    # Later share of the normal validation rows kept for threshold calibration only; the
+    # earlier rows select the checkpoint. 0 reuses every row for both (pre-P2-011).
+    calibration_fraction: Annotated[float, Field(ge=0, le=0.9, allow_inf_nan=False)] = 0.5
     min_normal_training: Annotated[int, Field(ge=2, le=100_000)] = 20
     min_normal_validation: Annotated[int, Field(ge=2, le=100_000)] = 20
 
@@ -121,6 +124,10 @@ class TrainingSummary(BaseModel):
     normal_validation_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
     labels_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")] | None
     history: Annotated[tuple[EpochLoss, ...], Field(min_length=1, max_length=1000)]
+    # Normal validation rows used only for calibration, and their fingerprint; None in
+    # artifacts trained before ADIS-P2-011, which calibrated on the selection rows.
+    calibration_count: Annotated[int, Field(ge=2)] | None = None
+    calibration_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")] | None = None
 
     @model_validator(mode="after")
     def _best(self) -> Self:
@@ -170,7 +177,7 @@ class AEMetadata(BaseModel):
         if (
             self.preprocessing.fitted_count != self.training.normal_training_count
             or self.provenance.training_count != self.training.normal_training_count
-            or self.calibration.sample_count != self.training.normal_validation_count
+            or not self._calibration_consistent()
             or self.calibration.quantile != self.parameters.calibration_quantile
             or self.preprocessing.scale_floor != self.parameters.scale_floor
             or self.training.epochs_completed > self.parameters.epochs
@@ -183,3 +190,19 @@ class AEMetadata(BaseModel):
         ):
             raise ValueError("training/scaler/calibration metadata disagree")
         return self
+
+    def _calibration_consistent(self) -> bool:
+        """Calibration used every normal validation row, or only a later strict subset."""
+        training, fraction = self.training, self.parameters.calibration_fraction
+        total, count = training.normal_validation_count, training.calibration_count
+        if count is None:
+            # Trained before ADIS-P2-011: every normal validation row selected the
+            # checkpoint and calibrated it; ``calibration_fraction`` was not applied.
+            return training.calibration_sha256 is None and self.calibration.sample_count == total
+        if training.calibration_sha256 is None or self.calibration.sample_count != count:
+            return False
+        if fraction == 0:
+            return (
+                count == total and training.calibration_sha256 == training.normal_validation_sha256
+            )
+        return count < total

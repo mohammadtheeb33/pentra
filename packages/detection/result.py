@@ -50,7 +50,7 @@ class InferenceResult(BaseModel):
         return self.anomaly_score > self.anomaly_threshold
 
     def to_envelope(self, *, producer: str, trace_id: str) -> EventEnvelope:
-        """Publish a version-1 model score on adis.anomalies, preserving the source trace."""
+        """A version-1 component score for ``adis.detector.scores``, preserving the trace."""
         return EventEnvelope(
             event_id=self.id,
             event_type="detector.isolation_forest_scored",

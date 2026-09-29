@@ -73,7 +73,7 @@ async def test_two_workers_independently_score_real_login_spike(
     offsets = await end_offsets(kafka_settings, [Topic.FEATURES])
     await commit_group_offsets(kafka_settings, unique_group, offsets)
     await commit_group_offsets(kafka_settings, f"{unique_group}-stats", offsets)
-    output_start = await end_offsets(kafka_settings, [Topic.ANOMALIES])
+    output_start = await end_offsets(kafka_settings, [Topic.DETECTOR_SCORES])
     for name, value in {
         "MODEL_LOCAL_CACHE": str(tmp_path),
         "DETECTOR_MODEL_VERSION": "integration-v1",

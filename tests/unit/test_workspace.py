@@ -22,10 +22,18 @@ WORKSPACE_PACKAGES = (
     "packages.database",
     "packages.redis",
     "packages.observability",
+    "packages.clustering",
+    "packages.dqn",
+    "packages.immune",
+    "packages.response",
+    "packages.threats",
     "packages.security",
     "ml.datasets",
     "ml.training",
     "ml.evaluation",
+    "ml.evaluation.policies",
+    "ml.rl",
+    "ml.training.dqn",
 )
 
 SECRET_MARKERS = ("PASSWORD", "SECRET", "TOKEN", "_KEY")

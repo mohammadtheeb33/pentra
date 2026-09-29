@@ -50,7 +50,7 @@ adis.features → EventFeatureVector → FeatureVector → Isolation Forest
                                                       ↓ raw score_samples
                                                clip(-raw, 0, 1)
                                                       ↓
-                                       InferenceResult → adis.anomalies
+                                 InferenceResult → adis.detector.scores
 ```
 
 Training reads the persisted Step 2.2 features. The source-event join recovers only
@@ -109,6 +109,21 @@ windows on different sides of each boundary share no contributing event. Late re
 and embargo rows are purged and counted. Duplicate vector ids are errors. At least two
 training rows and one row in each held-out partition are required. This minimum checks
 execution validity, not whether a dataset is representative or statistically adequate.
+
+**Calendar coverage (ADIS-P2-006).** `hour_of_day` and `day_of_week` are model inputs, so
+by default the training partition must contain every weekday and every hour of day; a
+model fitted on part of the week scores unseen calendar values as anomalous. A shorter
+window needs `"require_calendar_coverage": false` in the split plan. That explicit
+decision and the covered weekday/hour counts are stored in the model provenance
+(`require_calendar_coverage`, `training_weekdays`, `training_hours`); artifacts trained
+before the check existed read as not checked. Coverage is a minimum, not evidence that
+the data is representative.
+
+**Session-aware purging (ADIS-P2-013).** `split_vectors(..., groups=...)` optionally maps
+vector ids to a session or incident id. A group is never evaluated after it was seen:
+its rows are removed from validation when it occurs in training, and from test when it
+occurs in training or validation; the removed rows count as purged. No groups are derived
+automatically; they are meant for labelled data, which the repository does not contain.
 
 Only the training partition is passed to `fit`. Validation and test evaluate the fixed
 model. Labels are accepted only by the separate evaluation API, keyed by vector id;
@@ -227,6 +242,8 @@ Choose cutoffs appropriate for your retained data. Save a file such as `split.js
 ```
 
 These dates are an example, not a claim that the repository contains such a dataset.
+The two-week training window satisfies the default calendar-coverage check only if the
+retained telemetry actually spans every weekday and hour of day.
 Training needs retained feature rows **and** their source-event provenance throughout
 the chosen range. Optional `parameters.json` can contain overrides such as
 `{"n_estimators": 200, "max_samples": 256, "random_state": 42}`.
@@ -276,9 +293,10 @@ from `(registry version id, feature vector id)` to distinguish named models. Der
 `is_anomaly` and `id` are included in the emitted payload.
 
 Every vector produces a `detector.isolation_forest_scored` version-1 envelope on the
-existing `adis.anomalies` topic, keyed by host with trace propagation. This includes
-normal scores, allowing later consumers to apply their own logic. The topic payload is
-a per-model score, not the future fusion output. Replays preserve scores and result ids;
+`adis.detector.scores` topic, keyed by host with trace propagation. This includes normal
+scores. The payload is a per-model component score, never a final anomaly: final results
+come only from the fusion worker, on `adis.anomalies` (ADIS-P2-012; before this split the
+component events shared `adis.anomalies`). Replays preserve scores and result ids;
 inference timestamps may differ. Delivery is at least once, and downstream consumers
 must deduplicate by result id. Step 2.3 adds no persistent score table or consumer.
 

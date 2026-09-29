@@ -19,6 +19,10 @@ FeatureVector → Preprocessing → Autoencoder → Reconstruction Error → AE 
 - Splits: existing `SplitPlan` / `split_vectors`: chronological train/validation/test,
   receipt cutoffs, duplicate rejection and at least a full five-minute feature-window
   embargo between partitions. Identifiers/timestamps/labels are never model inputs.
+  Because `hour_of_day`/`day_of_week` are inputs, the **normal training rows actually
+  fitted** must cover every weekday and every hour of day unless the plan sets
+  `require_calendar_coverage: false` explicitly; the decision and the covered counts are
+  recorded in the model provenance (ADIS-P2-006).
 - Registry: the existing generic `ModelRegistry`, tables and private Storage bucket,
   with one additional family validator. No new migrations or registry are needed.
 - Runtime: existing `DetectorService`, async runtime interface, Kafka publication/DLQ,
@@ -99,7 +103,8 @@ dropout, batch normalization, variational objective or additional loss is introd
 `AEParameters` is the single validated offline configuration, optionally supplied as
 JSON. Defaults: hidden dims `[32,16]`, latent 4, 100 epochs, batch size 64, Adam learning
 rate 0.001, weight decay 0, patience 10, minimum improvement `1e-5`, seed 42, device
-`cpu`, scale floor 0.1, calibration quantile 0.99, and normal sample minima 20/20.
+`cpu`, scale floor 0.1, calibration quantile 0.99, calibration fraction 0.5, and normal
+sample minima 20/20.
 
 The flow is:
 
@@ -110,7 +115,8 @@ The flow is:
    workloads; only each batch moves to the configured device.
 4. Use `model.train()`, zero gradients, forward MSE, backward and Adam updates. Reject
    non-finite loss, gradients or weights. Track sample-weighted training loss.
-5. Use `model.eval()` and `torch.no_grad()` for normal-validation loss each epoch.
+5. Use `model.eval()` and `torch.no_grad()` for the loss on the **model-selection** rows
+   of normal validation each epoch (the earlier part; see calibration below).
 6. Atomically save independent detached CPU `state_dict` weights whenever validation
    loss reaches an absolute new minimum. Patience resets on improvement greater than
    `min_delta`. Even improvements below `min_delta` update the best checkpoint.
@@ -136,12 +142,20 @@ For each vector, raw error is the mean squared difference across normalized inpu
 columns. Accumulation uses float64 to avoid float32 squared-error overflow; weights and
 model inputs remain float32. Training and inference use the same MSE definition.
 
+Normal validation rows are split chronologically (ADIS-P2-011): the earlier rows select
+the checkpoint (early stopping), the later `calibration_fraction` of them (default 0.5)
+only calibrate the threshold, so the threshold is not tuned on the rows that chose the
+weights. Both subsets need at least two rows. `calibration_fraction: 0` reuses every row
+for both, which is how artifacts trained before this change were calibrated; those carry
+no `training.calibration_count` and still load.
+
 After restoring the best checkpoint, calculate the configured quantile (default 99th)
-of **normal validation** reconstruction errors, with NumPy's linear quantile method.
+of the **calibration rows'** reconstruction errors, with NumPy's linear quantile method.
 The positive threshold is `max(error_quantile, float32_epsilon)`; the epsilon is only
 a numerical guard for an exactly degenerate error distribution. It is not a universal
 attack threshold. Store quantile, actual error quantile, numerical floor, threshold,
-normal-validation count and calibration method with the model version.
+normal-validation and calibration counts, the calibration rows' fingerprint and the
+calibration method with the model version.
 
 ```text
 autoencoder_anomaly_score = error / (error + calibrated_threshold)
@@ -152,8 +166,9 @@ threshold maps to 0.5, and larger error approaches 1. Decisions use raw
 `error > calibrated_threshold`. NaN/infinite/negative errors fail explicitly.
 No calibration or early stopping uses the test partition.
 
-Validation is reused for stopping and calibration, so validation results are development
-measurements and can be optimistic. Only the separately purged test is held out; repeated
+Selection and calibration use disjoint validation rows, but both come from the
+validation period, so validation results remain development measurements and can be
+optimistic. Only the separately purged test is held out; repeated
 tuning against its results invalidates that claim. The percentile does not guarantee a
 deployment false-positive rate, especially with small/correlated samples or drift.
 
@@ -225,7 +240,8 @@ The online model supports bounded inference batches; the existing Kafka handler 
 processes individual records. `AUTOENCODER_INFERENCE_BATCH_SIZE` bounds programmatic
 batch calls and does not turn the worker into a vectorized Kafka batch processor.
 
-Each `detector.autoencoder_scored` v1 envelope on `adis.anomalies` includes input vector/
+Each `detector.autoencoder_scored` v1 envelope on `adis.detector.scores` (component
+scores; final anomalies come only from fusion on `adis.anomalies`) includes input vector/
 event/host, model name/version, registry UUID, feature schema, reconstruction error,
 raw threshold, `autoencoder_anomaly_score`, its identical `anomaly_score` alias,
 `is_anomaly` and inference time. The host key and trace ID are preserved. Result UUIDs

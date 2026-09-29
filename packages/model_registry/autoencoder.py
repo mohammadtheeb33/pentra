@@ -6,6 +6,7 @@ from packages.detection.errors import DetectionError, ModelVersionError, SchemaM
 from packages.features import FEATURE_SET_VERSION
 from packages.model_registry.domain import ModelVersion
 from packages.model_registry.errors import CompatibilityError, IntegrityError
+from packages.model_registry.records import describes
 
 
 class AutoencoderValidator:
@@ -28,8 +29,8 @@ class AutoencoderValidator:
         metadata = model.metadata
         if (
             metadata.model_name != entry.model_name
-            or metadata.parameters.model_dump(mode="json") != entry.hyperparameters
-            or metadata.model_dump(mode="json") != entry.metadata.get("artifact_metadata")
+            or not describes(entry.hyperparameters, metadata.parameters)
+            or not describes(entry.metadata.get("artifact_metadata"), metadata)
             or metadata.preprocessing.feature_schema_version != entry.feature_schema_version
             or metadata.preprocessing.preprocessing_version != entry.preprocessing_version
         ):

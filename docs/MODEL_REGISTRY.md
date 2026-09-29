@@ -6,8 +6,9 @@ private Supabase Storage holds immutable artifacts. Training output alone does n
 inference. This separates experiments from deployment and makes rollback auditable.
 
 There is one service (`packages/model_registry/service.py`) and one `adis.model_versions`
-table for every family. Isolation Forest and the Step 2.6 Autoencoder have installed
-validators. Future families add adapters to this service; DQN remains unimplemented.
+table for every family. Isolation Forest, the Step 2.6 Autoencoder and the Phase 3 DQN
+(recommendation-only, [DQN.md](DQN.md)) have installed validators. Future families add
+adapters to this service.
 See [AUTOENCODER.md](AUTOENCODER.md) for normal-data selection, training and tensor artifacts.
 
 ## Identity and versioning
@@ -43,7 +44,10 @@ Training → Candidate → Active → Retired
 2. `register_model_version` validates and uploads the artifact, records its SHA-256 and
    completed time, and seals its metadata. The row remains **training**.
 3. `mark_candidate` downloads and validates the sealed artifact and freezes evaluation.
-   `train_registered` completes here. It never activates the model.
+   `train_registered` completes here for Isolation Forest and the Autoencoder. A DQN
+   first has to pass the acceptance gates of the policy evaluation, which alone calls
+   `mark_candidate` for it and otherwise marks it failed
+   ([POLICY_EVALUATION.md](POLICY_EVALUATION.md)). Nothing activates the model.
 4. An operator reviews the stored evaluation and explicitly calls `activate_version`.
    Activation revalidates the artifact and retires the family's previous active version
    in the same transaction. This backend action records actor and reason; there is no
@@ -93,7 +97,11 @@ work. Storage immutability here is enforced by the application, not provider obj
 The Isolation Forest validator then uses the existing strict loader: feature schema
 `1.0`, preprocessing `iforest-1.0`, feature order, bundle format, requested version,
 exact dependency versions, reviewed skops types, estimator family/shape/parameters and
-finite probe score. It compares artifact metadata and parameters to the registry.
+finite probe score. It compares artifact metadata and parameters to the registry by
+parsing the recorded JSON into the same contracts and comparing the results
+(`packages/model_registry/records.py`), so a contract can gain fields with backward-
+compatible defaults without orphaning artifacts registered earlier; any recorded value
+that differs, or a record that no longer validates, still fails.
 Unknown families can reserve training identities but cannot attach/activate an artifact
 without an installed validator. No arbitrary pickle loader is introduced.
 

@@ -70,6 +70,8 @@ class KafkaBatchConsumer:
     - A stop requested before :meth:`run` starts makes it return right away.
     - With ``idle_calls``, a poll that returned nothing still calls the handler, with no
       records, so it can do time-based work (such as releasing records it holds).
+      :meth:`is_caught_up` then tells, for each assigned partition, whether this member
+      has consumed every record known from the last fetch (no unread backlog).
     """
 
     def __init__(
@@ -99,6 +101,7 @@ class KafkaBatchConsumer:
         self._connected = False
         self._lag: dict[str, int] = {}
         self._lag_checked = float("-inf")
+        self._caught_up: dict[tuple[str, int], bool] = {}
 
     @classmethod
     def from_settings(
@@ -162,6 +165,16 @@ class KafkaBatchConsumer:
         """Records not yet consumed per ``topic:partition`` (refreshed every few seconds)."""
         return dict(self._lag)
 
+    def is_caught_up(self, partition: tuple[str, int]) -> bool:
+        """Whether ``(topic, partition)`` had no unread records after the last poll.
+
+        Measured before each handler call from the member's local position and the
+        partition's high watermark from the latest fetch, without a broker round trip.
+        A partition whose state is unknown (not assigned, never fetched) is not caught up.
+        Only maintained when the consumer was created with ``idle_calls``.
+        """
+        return self._caught_up.get(partition, False)
+
     def request_stop(self) -> None:
         """Ask :meth:`run` to return after the batch in progress. Safe from signal handlers."""
         self._stop_requested.set()
@@ -200,6 +213,8 @@ class KafkaBatchConsumer:
                     timeout_ms=self._poll_timeout_ms, max_records=self._max_records
                 )
                 await self._refresh_lag(client)
+                if self._idle_calls:
+                    await self._refresh_caught_up(client)
                 records = [record for polled in batches.values() for record in polled]
                 if not records and not self._idle_calls:
                     continue
@@ -268,6 +283,20 @@ class KafkaBatchConsumer:
             self._connected = True
             return client
         return None
+
+    async def _refresh_caught_up(self, client: ConsumerClient) -> None:
+        caught_up: dict[tuple[str, int], bool] = {}
+        for partition in client.assignment():
+            key = _partition_key(partition)
+            if key is None:
+                continue
+            highwater = client.highwater(partition)
+            try:
+                position = await client.position(partition)
+            except (IllegalStateError, KafkaError):
+                continue  # revoked meanwhile
+            caught_up[key] = highwater is not None and position >= highwater
+        self._caught_up = caught_up
 
     async def _refresh_lag(self, client: ConsumerClient) -> None:
         now = time.monotonic()

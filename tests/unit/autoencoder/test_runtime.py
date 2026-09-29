@@ -89,9 +89,9 @@ async def test_worker_routes_invalid_input_and_commits_only_after_outputs(
         await consumer.run(pipeline)
     assert client.commits == [{PARTITION: 3}]
     assert [row.topic for row in sent.sent] == [
-        "adis.anomalies",
+        "adis.detector.scores",
         "adis.deadletter",
-        "adis.anomalies",
+        "adis.detector.scores",
     ]
     first, repeated = [deserialize_envelope(row.value) for row in (sent.sent[0], sent.sent[2])]
     assert first.event_id == repeated.event_id

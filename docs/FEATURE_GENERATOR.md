@@ -104,7 +104,16 @@ So the generator holds each event until one of two things happens:
 
 - **the watermark passes:** its partition has delivered an event received
   `FEATURE_GENERATOR_ALLOWED_LATENESS_SECONDS` (default 5 s) after it; or
-- **the partition goes quiet:** nothing has arrived on it for that long.
+- **the partition goes quiet:** nothing has arrived on it for that long **and the
+  consumer has caught up with it** (its position has reached the partition's high
+  watermark from the latest fetch, `KafkaBatchConsumer.is_caught_up`).
+
+"No record arrived lately" is not "no unread record": during a backlog, busy partitions
+can crowd a partition out of several polls while its events wait in Kafka. Releasing it
+then would score events before the reordered events they depend on arrive, storing
+permanently under-counted vectors (ADIS-P2-003). A partition with unread records is
+therefore released only by stream progress; a partition whose state is unknown (not
+fetched yet) counts as not caught up.
 
 Any event reordered by less than the allowed lateness is then in the state before
 the events received after it are scored, and their vectors equal the offline
@@ -241,9 +250,10 @@ idle host's (OD-25).
 |---|---|
 | `tests/unit/features/test_rolling.py` | Parity with the reference on reordered streams, with compaction and backfill; each event enters each window once; admission, completeness, compaction |
 | `tests/unit/features/test_record.py` | Deterministic ids (pinned), validation against the version, envelope round trip, refusal of unsupported versions |
-| `tests/unit/feature_generator/test_pipeline.py` | Watermark and quiet partitions, reordering within the lateness, late events, duplicates, missing host, invalid records, warm-up, backfill (including compacted events), restart determinism, conflicts, outages, isolation and dead-lettering, commit positions, offset gaps, idle hosts, metrics, logs; 15 random multi-host streams checked against the reference |
+| `tests/unit/feature_generator/test_pipeline.py` | Watermark and quiet partitions, no quiet release while a partition has unread records (backlog: reordered events still counted, vectors equal the reference), replay of a starved stream recomputing identical ids, values, windows and schema version, reordering within the lateness, late events, duplicates, missing host, invalid records, warm-up, backfill (including compacted events), restart determinism, conflicts, outages, isolation and dead-lettering, commit positions, offset gaps, idle hosts, metrics, logs; 15 random multi-host streams checked against the reference |
 | `tests/unit/feature_generator/test_service.py` | Consumer, pipeline and producer together; offsets withheld during outages; health, readiness and metrics; wiring from settings |
-| `tests/unit/kafka/test_batch_consumer.py` | Handler-chosen commit positions, idle calls |
+| `tests/unit/kafka/test_batch_consumer.py` | Handler-chosen commit positions, idle calls, caught-up state per partition (position vs. fetched high watermark; unknown and unassigned partitions are not caught up) |
+| `tests/integration/kafka/test_caught_up.py` | Real broker, one record per poll: a partition is caught up only after its last record |
 | `tests/integration/database/test_feature_vectors.py` | Idempotent storage, exact jsonb round trip (big integers, floats), constraints, RLS, history query and pagination |
 | `tests/integration/feature_generator/` | Real Kafka and PostgreSQL: every event's stored vector equals the reference (history warmed from the database), vectors published to `adis.features`, replay with a new group recomputes identical vectors |
 

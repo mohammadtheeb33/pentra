@@ -105,6 +105,8 @@ def fusion_service(
             ),
             publish_timeout_seconds=settings.detector_publish_timeout_seconds,
             metrics=metrics,
+            max_transient_attempts=settings.fusion_max_transient_attempts,
+            source_commit_timeout_seconds=settings.fusion_source_commit_timeout_seconds,
         )
 
     worker = DetectorWorkerSettings.model_validate(

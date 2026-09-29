@@ -50,7 +50,7 @@ class AEInferenceResult(BaseModel):
         return self.reconstruction_error > self.reconstruction_threshold
 
     def to_envelope(self, *, producer: str, trace_id: str) -> EventEnvelope:
-        """Publish an independent version-1 AE event on the existing anomalies transport."""
+        """A version-1 component score for ``adis.detector.scores`` (never a final anomaly)."""
         return EventEnvelope(
             event_id=self.id,
             event_type="detector.autoencoder_scored",

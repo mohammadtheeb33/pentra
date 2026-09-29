@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from ml.training.split import FeatureSplits, SplitPlan, split_vectors
+from ml.training.split import FeatureSplits, SplitPlan, check_calendar_coverage, split_vectors
 from packages.autoencoder.metadata import NormalDataPolicy
 from packages.features import EventFeatureVector
 
@@ -63,4 +63,5 @@ def select_normal(
             raise ValueError("supplied labels require labeled selection; they may not be ignored")
         training = tuple(row for row in splits.training if row.host_id in policy.host_ids)
         validation = tuple(row for row in splits.validation if row.host_id in policy.host_ids)
+    check_calendar_coverage(training, plan)  # the rows actually fitted
     return NormalSelection(splits, training, validation, label_hash)

@@ -1,0 +1,81 @@
+"""Immune engine observability: bounded labels only; identities belong in logs."""
+
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
+
+from packages.observability.metrics import LATENCY_BUCKETS
+
+
+class ImmuneMetrics:
+    """One registry per worker."""
+
+    def __init__(self) -> None:
+        self.registry = CollectorRegistry()
+        self.anomalies = Counter(
+            "adis_immune_anomalies_total",
+            "Final anomalies handled, by outcome (processed, duplicate, rejected, quarantined).",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self.rejected = Counter(
+            "adis_immune_rejected_total",
+            "Records refused at intake (component scores, wrong type or version, invalid).",
+            ["reason"],
+            registry=self.registry,
+        )
+        self.quarantined = Counter(
+            "adis_immune_quarantined_total",
+            "Valid records whose stored result is missing or disagrees.",
+            ["reason"],
+            registry=self.registry,
+        )
+        self.threats = Counter(
+            "adis_immune_threats_total",
+            "Anomaly-to-threat relations (opened, joined, existing, below_threshold).",
+            ["relation"],
+            registry=self.registry,
+        )
+        self.decisions = Counter(
+            "adis_immune_decisions_total",
+            "Recommendations recorded (never executed).",
+            ["policy_type", "decision"],
+            registry=self.registry,
+        )
+        self.gate_violations = Counter(
+            "adis_immune_gate_violations_total",
+            "Operator gates a shadow DQN recommendation would violate.",
+            ["violation"],
+            registry=self.registry,
+        )
+        self.dqn_skipped = Counter(
+            "adis_immune_dqn_skipped_total",
+            "Anomalies without a shadow DQN recommendation, by reason.",
+            ["reason"],
+            registry=self.registry,
+        )
+        self.dqn_available = Gauge(
+            "adis_immune_dqn_available",
+            "1 when a shadow DQN is loaded, 0 when the worker runs rule-only.",
+            registry=self.registry,
+        )
+        self.latency = Histogram(
+            "adis_immune_processing_seconds",
+            "Final anomaly to committed threat and recommendations.",
+            buckets=LATENCY_BUCKETS,
+            registry=self.registry,
+        )
+        self.database_retries = Counter(
+            "adis_immune_database_retries_total",
+            "Transient database failures retried.",
+            registry=self.registry,
+        )
+        self.kafka_retries = Counter(
+            "adis_immune_kafka_retries_total",
+            "Transient broker failures retried (dead-lettering).",
+            registry=self.registry,
+        )
+        self.retry_exhausted = Counter(
+            "adis_immune_retry_exhausted_total",
+            "Dependencies unavailable beyond the retry budget (worker stops uncommitted).",
+            ["dependency"],
+            registry=self.registry,
+        )

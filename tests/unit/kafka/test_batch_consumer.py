@@ -299,3 +299,37 @@ async def test_idle_calls_reach_the_handler_with_no_records() -> None:
 
     assert handler.calls[:3] == [0, 1, 0]
     assert client.commits == [{SYSTEM: 0}, {SYSTEM: 1}]
+
+
+async def test_idle_consumers_know_which_partitions_are_caught_up() -> None:
+    """A partition is caught up only when its position reached the fetched high watermark."""
+    never_fetched = ("adis.system.events", 1)
+    client = FakeConsumerClient(
+        batches=[{SYSTEM: [_record(SYSTEM, 99)]}, {}],
+        assigned={SYSTEM, AUTH, never_fetched},
+        highwaters={SYSTEM: 120, AUTH: 7},
+        positions={SYSTEM: 100, AUTH: 7, never_fetched: 0},
+    )
+    consumer = KafkaBatchConsumer(
+        lambda: client,
+        topics=[Topic.SYSTEM_EVENTS, Topic.AUTH_EVENTS],
+        group_id="adis-feature-generator",
+        idle_calls=True,
+    )
+    client.on_drained = consumer.request_stop
+    seen: list[tuple[bool, bool, bool]] = []
+
+    async def handler(records: Sequence[ConsumerRecordLike]) -> None:
+        seen.append(
+            (
+                consumer.is_caught_up(SYSTEM),
+                consumer.is_caught_up(AUTH),
+                consumer.is_caught_up(never_fetched),
+            )
+        )
+        client.positions[SYSTEM] = 120  # the backlog drains before the next poll
+
+    await consumer.run(handler)
+
+    assert seen[:2] == [(False, True, False), (True, True, False)]
+    assert not consumer.is_caught_up(("adis.auth.events", 9))  # not assigned

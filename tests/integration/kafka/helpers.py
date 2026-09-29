@@ -61,6 +61,22 @@ async def commit_group_offsets(settings: KafkaSettings, group_id: str, offsets: 
         await consumer.stop()
 
 
+async def committed_offsets(
+    settings: KafkaSettings, group_id: str, partitions: Iterable[TopicPartition]
+) -> dict[TopicPartition, int | None]:
+    """The offsets ``group_id`` has committed for ``partitions`` (``None``: nothing yet)."""
+    consumer = AIOKafkaConsumer(
+        bootstrap_servers=settings.kafka_bootstrap_servers,
+        group_id=group_id,
+        enable_auto_commit=False,
+    )
+    await consumer.start()
+    try:
+        return {partition: await consumer.committed(partition) for partition in partitions}
+    finally:
+        await consumer.stop()
+
+
 async def read_from(
     settings: KafkaSettings, start: Offsets, matches: Callable[[ConsumerRecordLike], bool]
 ) -> list[ConsumerRecordLike]:

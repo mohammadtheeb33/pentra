@@ -74,7 +74,7 @@ async def test_trained_artifact_scores_existing_feature_envelopes_on_real_kafka(
     await commit_group_offsets(
         kafka_settings, unique_group, await end_offsets(kafka_settings, [Topic.FEATURES])
     )
-    output_start = await end_offsets(kafka_settings, [Topic.ANOMALIES])
+    output_start = await end_offsets(kafka_settings, [Topic.DETECTOR_SCORES])
     monkeypatch.setenv("MODEL_LOCAL_CACHE", str(tmp_path))
     monkeypatch.setenv("DETECTOR_MODEL_VERSION", "integration-v1")
     monkeypatch.setenv("DETECTOR_CONSUMER_GROUP", unique_group)

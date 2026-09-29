@@ -21,3 +21,17 @@ class FusionPersistenceError(FusionError):
 
 class FeatureNotCommittedError(FusionError):
     """Feature publication preceded its database commit; retry without acknowledging."""
+
+
+class SourceNotCommittedError(FusionError):
+    """The input's source event or feature vector never became visible within the bound.
+
+    Permanent for this input: it is quarantined instead of blocking its partition.
+    """
+
+
+class TransientRetryExhaustedError(FusionError):
+    """A dependency stayed unavailable for the bounded retry budget.
+
+    The input is left uncommitted (replayable); the worker stops for its supervisor.
+    """

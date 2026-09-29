@@ -161,6 +161,8 @@ class Harness:
     idle_host_seconds: float = 900.0
     log_events: bool = False
     metrics: FeatureGeneratorMetrics | None = None
+    lagging: set[tuple[str, int]] = field(default_factory=set)
+    """Partitions whose consumer has not caught up with Kafka (unread backlog)."""
 
     def __post_init__(self) -> None:
         self.pipeline = FeatureGenerationPipeline(
@@ -177,6 +179,7 @@ class Harness:
             metrics=self.metrics,
             clock=self.clock,
             jitter=lambda low, high: high,
+            caught_up=lambda partition: partition not in self.lagging,
         )
 
     async def flush(self) -> object:

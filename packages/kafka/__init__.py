@@ -34,7 +34,9 @@ from packages.kafka.serialization import (
     trace_id_from_headers,
 )
 from packages.kafka.topics import (
+    DETECTOR_SCORES_TOPIC,
     FEATURE_VECTORS_TOPIC,
+    FINAL_ANOMALIES_TOPIC,
     NORMALIZED_EVENTS_TOPIC,
     RAW_TELEMETRY_TOPICS,
     TELEMETRY_TOPICS,
@@ -46,7 +48,9 @@ from packages.kafka.topics import (
 )
 
 __all__ = [
+    "DETECTOR_SCORES_TOPIC",
     "FEATURE_VECTORS_TOPIC",
+    "FINAL_ANOMALIES_TOPIC",
     "HEADER_INGEST_CLIENT",
     "HEADER_REQUEST_ID",
     "NORMALIZED_EVENTS_TOPIC",

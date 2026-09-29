@@ -82,7 +82,12 @@ async def test_valid_invalid_and_duplicate_records_use_correct_topics_and_commit
         )
         await consumer.run(pipeline)
     assert client.commits == [{PARTITION: 3}]
-    assert [r.topic for r in sent.sent] == ["adis.anomalies", "adis.deadletter", "adis.anomalies"]
+    # Component scores never share the final-anomaly topic (ADIS-P2-012).
+    assert [r.topic for r in sent.sent] == [
+        "adis.detector.scores",
+        "adis.deadletter",
+        "adis.detector.scores",
+    ]
     first, again = [deserialize_envelope(r.value) for r in (sent.sent[0], sent.sent[2])]
     assert first.event_id == again.event_id
     assert first.payload["anomaly_score"] == again.payload["anomaly_score"]

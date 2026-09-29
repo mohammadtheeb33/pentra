@@ -3,14 +3,17 @@
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
+from typing import Final, Literal
 
 from apps.detector.interfaces import DetectorOutput, DetectorRuntime
 from apps.detector.metrics import DetectorMetrics
 from packages.detection.errors import InvalidFeatureError
 from packages.features import EventFeatureVector, FeatureVectorError
 from packages.kafka import (
+    DETECTOR_SCORES_TOPIC,
     BatchAbortedError,
     ConsumerRecordLike,
     DeadLetterPublisher,
@@ -18,23 +21,33 @@ from packages.kafka import (
     KafkaProducer,
     MessageContext,
     RetryPolicy,
-    Topic,
     deserialize_envelope,
     is_transient_transport_error,
     trace_id_from_headers,
 )
 from packages.observability import log_context
-from packages.statistical.errors import BaselineUnavailableError
+from packages.statistical.errors import (
+    BaselineIntegrityError,
+    BaselineSourceNotCommittedError,
+    BaselineUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_SOURCE_COMMIT_TIMEOUT_SECONDS: Final = 300.0
+QuarantineReason = Literal["source_not_committed", "history_integrity_failure"]
 
 
 class DetectorPipeline:
     """One batch handler; offsets advance only after score or dead-letter acknowledgement.
 
-    Invalid feature input is dead-lettered. Model failures stop the worker with the
-    batch uncommitted. Broker outages retry until recovery or a shutdown request.
-    Replays keep deterministic score ids, but individual inference timestamps can vary.
+    Invalid feature input is dead-lettered. Inputs that can never be scored (a vector
+    that stays invisible in the database beyond ``source_commit_timeout_seconds``, or
+    whose host history provenance is invalid) are quarantined to the dead-letter topic
+    with a value-free reason, so one bad record cannot block its partition. Model failures
+    stop the worker with the batch uncommitted. Database and broker outages retry until
+    recovery or a shutdown request. Replays keep deterministic score ids, but individual
+    inference timestamps can vary.
     """
 
     def __init__(
@@ -48,7 +61,13 @@ class DetectorPipeline:
         retry_policy: RetryPolicy,
         publish_timeout_seconds: float,
         metrics: DetectorMetrics,
+        source_commit_timeout_seconds: float = DEFAULT_SOURCE_COMMIT_TIMEOUT_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if source_commit_timeout_seconds <= 0:
+            raise ValueError("source_commit_timeout_seconds must be positive")
+        self._source_timeout = source_commit_timeout_seconds
+        self._clock = clock
         self._detector = detector
         self._producer = producer
         self._producer_name = producer_name
@@ -68,7 +87,16 @@ class DetectorPipeline:
                 trace = envelope.trace_id
                 vector = EventFeatureVector.from_envelope(envelope)
                 with log_context(trace_id=trace, event_id=vector.event_id, host_id=vector.host_id):
-                    result = await self._infer(vector)
+                    try:
+                        result = await self._infer(vector)
+                    except BaselineSourceNotCommittedError as unscorable:
+                        await self._quarantine(record, vector, unscorable, "source_not_committed")
+                        continue
+                    except BaselineIntegrityError as unscorable:
+                        await self._quarantine(
+                            record, vector, unscorable, "history_integrity_failure"
+                        )
+                        continue
             except (DeserializationError, FeatureVectorError, InvalidFeatureError) as error:
                 self._metrics.invalid.inc()
                 context = MessageContext.from_record(record)
@@ -95,15 +123,56 @@ class DetectorPipeline:
                 continue
             output = result.to_envelope(producer=self._producer_name, trace_id=envelope.trace_id)
             await self._publish(
-                partial(self._producer.publish, Topic.ANOMALIES, output, key=result.host_id)
+                partial(self._producer.publish, DETECTOR_SCORES_TOPIC, output, key=result.host_id)
             )
 
+    async def _quarantine(
+        self,
+        record: ConsumerRecordLike,
+        vector: EventFeatureVector,
+        error: Exception,
+        reason: QuarantineReason,
+    ) -> None:
+        """Dead-letter an input that can never be scored; the partition keeps flowing."""
+        context = MessageContext.from_record(record)
+
+        async def reject() -> object:
+            return await self._dead_letter.publish(
+                context, record.value, error, attempts=1, consumer_group=self._group
+            )
+
+        await self._publish(reject)
+        self._metrics.quarantined.labels(reason).inc()
+        logger.error(
+            "detector input quarantined; it can never be scored",
+            extra={
+                "action": "detector_input_quarantined",
+                "reason": reason,
+                "error_type": type(error).__name__,
+                "feature_vector_id": str(vector.id),
+                "host_id": vector.host_id,
+            },
+        )
+
     async def _infer(self, vector: EventFeatureVector) -> DetectorOutput:
+        """Retry unavailable history; give up on a source that never becomes visible.
+
+        Raises:
+            BaselineSourceNotCommittedError: The vector stayed invisible in the database
+                for ``source_commit_timeout_seconds``.
+            BaselineIntegrityError: The host's history cannot produce a valid baseline.
+        """
         failures = 0
+        waiting_since: float | None = None
         while not self._stopping.is_set():
             try:
                 return await self._detector.detect_async(vector)
-            except BaselineUnavailableError:
+            except BaselineUnavailableError as error:
+                if isinstance(error, BaselineSourceNotCommittedError):
+                    now = self._clock()
+                    waiting_since = now if waiting_since is None else waiting_since
+                    if now - waiting_since >= self._source_timeout:
+                        raise
                 failures += 1
                 self._metrics.history_retries.inc()
                 logger.warning(

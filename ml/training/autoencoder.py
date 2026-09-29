@@ -19,7 +19,7 @@ from ml.datasets.features import FeatureSource
 from ml.datasets.normal import fingerprint, select_normal
 from ml.evaluation.autoencoder import AEEvaluation, evaluate
 from ml.training.ae_checkpoint import BestCheckpoint
-from ml.training.split import SplitPlan
+from ml.training.split import SplitPlan, calendar_coverage
 from packages.autoencoder.artifacts import runtime_versions
 from packages.autoencoder.errors import TrainingError
 from packages.autoencoder.metadata import (
@@ -68,6 +68,30 @@ def validation_loss(
     if not math.isfinite(loss):
         raise TrainingError("non-finite Autoencoder validation loss")
     return loss
+
+
+def validation_subsets(
+    rows: Sequence[EventFeatureVector], fraction: float
+) -> tuple[tuple[EventFeatureVector, ...], tuple[EventFeatureVector, ...]]:
+    """Split chronological normal validation into model-selection and calibration rows.
+
+    The later ``fraction`` of the rows calibrates the threshold; the earlier rows select
+    the checkpoint, so the threshold is not tuned on the data that chose the weights.
+    ``fraction == 0`` uses every row for both.
+
+    Raises:
+        ValueError: When either subset would be too small to be meaningful.
+    """
+    ordered = tuple(rows)
+    if fraction == 0:
+        return ordered, ordered
+    count = round(len(ordered) * fraction)
+    if count < 2 or len(ordered) - count < 2:
+        raise ValueError(
+            "insufficient normal validation rows for separate model-selection and "
+            "calibration subsets"
+        )
+    return ordered[:-count], ordered[-count:]
 
 
 def _optimize(
@@ -156,17 +180,22 @@ def train(
     parameters = AEParameters.model_validate((parameters or AEParameters()).model_dump())
     normal_policy = NormalDataPolicy.model_validate(normal_policy.model_dump())
     selected = select_normal(records, plan, normal_policy, labels)
+    coverage = calendar_coverage(selected.training)
     if (
         len(selected.training) < parameters.min_normal_training
         or len(selected.validation) < parameters.min_normal_validation
     ):
         raise ValueError("insufficient selected normal training or validation history")
+    selection_rows, calibration_rows = validation_subsets(
+        selected.validation, parameters.calibration_fraction
+    )
     scaler = AEPreprocessor.fit(
         [row.to_vector() for row in selected.training], scale_floor=parameters.scale_floor
     )
     training = torch.from_numpy(scaler.transform([row.to_vector() for row in selected.training]))
-    validation = torch.from_numpy(
-        scaler.transform([row.to_vector() for row in selected.validation])
+    validation = torch.from_numpy(scaler.transform([row.to_vector() for row in selection_rows]))
+    calibration_inputs = torch.from_numpy(
+        scaler.transform([row.to_vector() for row in calibration_rows])
     )
     network = DenseAutoencoder(parameters)
     with tempfile.TemporaryDirectory(prefix="adis-ae-") as temporary:
@@ -175,12 +204,13 @@ def train(
             history, best_epoch = _optimize(network, training, validation, parameters, checkpoint)
         except (RuntimeError, ValueError, AssertionError):
             raise TrainingError("Autoencoder training or device execution failed") from None
-    # Calibrate restored weights. Test rows have not been transformed or passed to the net.
+    # Calibrate restored weights on rows that did not select them. Test rows have not been
+    # transformed or passed to the net.
     device = resolve_device(parameters.device)
     errors: list[float] = []
     with torch.no_grad():
-        for start in range(0, len(validation), parameters.batch_size):
-            batch = validation[start : start + parameters.batch_size]
+        for start in range(0, len(calibration_inputs), parameters.batch_size):
+            batch = calibration_inputs[start : start + parameters.batch_size]
             inputs = batch.to(device)
             errors.extend(
                 float(value)
@@ -206,6 +236,8 @@ def train(
         normal_validation_sha256=fingerprint(selected.validation),
         labels_sha256=selected.labels_sha256,
         history=history,
+        calibration_count=len(calibration_rows),
+        calibration_sha256=fingerprint(calibration_rows),
     )
     model = AutoencoderModel(
         network,
@@ -220,6 +252,8 @@ def train(
             training=summary,
             provenance=TrainingProvenance(
                 **plan.model_dump(),
+                training_weekdays=coverage.weekdays,
+                training_hours=coverage.hours,
                 training_count=len(selected.training),
                 validation_count=len(selected.splits.validation),
                 test_count=len(selected.splits.test),

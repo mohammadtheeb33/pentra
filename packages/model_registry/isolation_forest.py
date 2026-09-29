@@ -1,12 +1,11 @@
 """Isolation Forest compatibility adapter for the single generic registry."""
 
-import json
-
 from packages.detection.artifacts import deserialize_model
 from packages.detection.errors import DetectionError, ModelVersionError, SchemaMismatchError
 from packages.features import FEATURE_SET_VERSION
 from packages.model_registry.domain import ModelVersion
 from packages.model_registry.errors import CompatibilityError, IntegrityError
+from packages.model_registry.records import describes
 
 
 class IsolationForestValidator:
@@ -29,9 +28,8 @@ class IsolationForestValidator:
         except DetectionError:
             raise IntegrityError("Isolation Forest artifact validation failed") from None
         if (
-            json.dumps(model.metadata.parameters.model_dump(), sort_keys=True)
-            != json.dumps(entry.hyperparameters, sort_keys=True)
-            or model.metadata.model_dump(mode="json") != entry.metadata.get("artifact_metadata")
+            not describes(entry.hyperparameters, model.metadata.parameters)
+            or not describes(entry.metadata.get("artifact_metadata"), model.metadata)
             or model.metadata.preprocessing.feature_schema_version != entry.feature_schema_version
             or model.metadata.preprocessing.preprocessing_version != entry.preprocessing_version
         ):

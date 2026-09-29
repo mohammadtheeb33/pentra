@@ -14,9 +14,14 @@ from apps.detector.statistical import StatisticalRuntime
 from packages.config import StatisticalSettings
 from packages.features import EventFeatureVector, FeatureVector
 from packages.kafka import KafkaBatchConsumer, Topic, deserialize_envelope
-from packages.statistical.errors import BaselineIntegrityError, BaselineUnavailableError
+from packages.statistical.errors import BaselineSourceNotCommittedError, BaselineUnavailableError
 from tests.unit.detection.test_service import FAST_RETRY, PARTITION, record_of
-from tests.unit.kafka.fakes import FakeConsumerClient, FakeProducerClient, fake_producer
+from tests.unit.kafka.fakes import (
+    ConsumerRecord,
+    FakeConsumerClient,
+    FakeProducerClient,
+    fake_producer,
+)
 from tests.unit.log_capture import JsonLogCapture
 from tests.unit.statistical.samples import history, point, record
 
@@ -222,10 +227,19 @@ async def test_unavailable_history_shutdown_never_commits_or_deadletters(cancel:
     assert sent.stopped == 1
 
 
-async def test_corrupt_history_stops_without_misclassifying_valid_input() -> None:
+def _feature_record(offset: int, *, minutes: float = 0, value: int = 2) -> ConsumerRecord:
+    vector = record(point(minutes, value=value))
+    return record_of(
+        offset=offset, envelope=vector.to_envelope(producer="features", trace_id="a" * 32)
+    )
+
+
+async def test_corrupt_history_quarantines_without_misclassifying_valid_input() -> None:
+    """ADIS-P2-004: invalid host history never crash-loops the worker or blocks others."""
     source = MemoryHistory([point(-200).model_copy(update={"event_rate": float("nan")})])
     runtime = StatisticalRuntime(source, StatisticalSettings(_env_file=None))
     sent = FakeProducerClient()
+    metrics = DetectorMetrics("statistical")
     async with fake_producer(sent) as producer:
         pipeline = DetectorPipeline(
             detector=runtime,
@@ -235,17 +249,73 @@ async def test_corrupt_history_stops_without_misclassifying_valid_input() -> Non
             stopping=asyncio.Event(),
             retry_policy=FAST_RETRY,
             publish_timeout_seconds=1,
-            metrics=DetectorMetrics("statistical"),
+            metrics=metrics,
         )
-        with pytest.raises(BaselineIntegrityError):
-            await pipeline(
-                [
-                    record_of(
-                        envelope=record(point()).to_envelope(producer="features", trace_id="a" * 32)
-                    )
-                ]
-            )
-    assert sent.sent == []
+        await pipeline([_feature_record(0)])
+    [quarantined] = sent.sent
+    assert quarantined.topic == "adis.deadletter"
+    headers = dict(quarantined.headers)
+    assert headers["adis-dlq-error-type"] == b"BaselineIntegrityError"
+    assert quarantined.value == _feature_record(0).value  # replayable original bytes
+    assert metrics.invalid._value.get() == 0  # valid input is not called invalid
+    assert (
+        metrics.registry.get_sample_value(
+            "adis_statistical_quarantined_total", {"reason": "history_integrity_failure"}
+        )
+        == 1
+    )
+
+
+class NeverCommitted(MemoryHistory):
+    """The first vector never becomes visible; every other one is scored."""
+
+    def __init__(self, orphan: EventFeatureVector) -> None:
+        super().__init__()
+        self.orphan = orphan
+        self.orphan_attempts = 0
+
+    async def load(
+        self, current: EventFeatureVector, *, history_seconds: int, max_samples: int
+    ) -> list[FeatureVector]:
+        if current.id == self.orphan.id:
+            self.orphan_attempts += 1
+            raise BaselineSourceNotCommittedError("current feature vector is not committed")
+        return await super().load(current, history_seconds=history_seconds, max_samples=max_samples)
+
+
+async def test_a_vector_that_never_becomes_visible_is_quarantined_after_a_bounded_wait() -> None:
+    orphan = EventFeatureVector.from_envelope(deserialize_envelope(_feature_record(0).value))
+    source = NeverCommitted(orphan)
+    runtime = StatisticalRuntime(source, StatisticalSettings(_env_file=None))
+    ticks = iter(range(0, 10_000, 60))  # one minute per clock reading
+    sent = FakeProducerClient()
+    metrics = DetectorMetrics("statistical")
+    async with fake_producer(sent) as producer:
+        pipeline = DetectorPipeline(
+            detector=runtime,
+            producer=producer,
+            producer_name="stat-test",
+            consumer_group="stat-test",
+            stopping=asyncio.Event(),
+            retry_policy=FAST_RETRY,
+            publish_timeout_seconds=1,
+            metrics=metrics,
+            source_commit_timeout_seconds=300,
+            clock=lambda: float(next(ticks)),
+        )
+        await pipeline([_feature_record(0), _feature_record(1, minutes=1, value=80)])
+    assert [item.topic for item in sent.sent] == ["adis.deadletter", "adis.detector.scores"]
+    assert dict(sent.sent[0].headers)["adis-dlq-error-type"] == b"BaselineSourceNotCommittedError"
+    assert source.orphan_attempts == 6  # waited 300 s (clock readings 0..300), then gave up
+    assert metrics.registry.get_sample_value("adis_statistical_history_retries_total") == 5
+    assert (
+        metrics.registry.get_sample_value(
+            "adis_statistical_quarantined_total", {"reason": "source_not_committed"}
+        )
+        == 1
+    )
+    scored = deserialize_envelope(sent.sent[1].value)
+    assert scored.event_type == "detector.statistical_scored"
 
 
 def test_statistical_group_cannot_compete_with_isolation_forest() -> None:

@@ -1,12 +1,16 @@
 """Bounded explanations and an independent per-vector statistical score contract."""
 
-from typing import Annotated, Final, Literal
+import hashlib
+import json
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from packages.config import StatisticalSettings
 from packages.events import EventEnvelope
 from packages.events.canonical.v1 import Identifier, UtcDatetime
+from packages.features import FEATURE_SET_VERSION
 
 STATISTICAL_VERSION: Final = "host-zscore-v1"
 RESULT_NAMESPACE = UUID("5b974cf6-33b1-4b80-aab2-612ac467152e")
@@ -29,6 +33,43 @@ class FeatureDeviation(BaseModel):
     scale_floored: bool
 
 
+class StatisticalPolicy(BaseModel):
+    """The scoring policy values that ``policy_fingerprint`` hashes (``STATISTICAL_*``).
+
+    Stored with every result, so a score can be explained and recomputed without the
+    configuration that was active when it was produced.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    history_seconds: Annotated[int, Field(ge=1)]
+    min_history: Annotated[int, Field(ge=1)]
+    max_samples: Annotated[int, Field(ge=1)]
+    z_threshold: Nonnegative
+    z_saturation: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    min_scale: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    min_byte_scale: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    relative_scale: Nonnegative
+    top_features: Annotated[int, Field(ge=1, le=12)]
+
+    @classmethod
+    def from_settings(cls, settings: StatisticalSettings) -> Self:
+        """The policy of validated ``STATISTICAL_*`` settings."""
+        return cls.model_validate(
+            {name: getattr(settings, f"statistical_{name}") for name in cls.model_fields}
+        )
+
+    def fingerprint(self, algorithm_version: str = STATISTICAL_VERSION) -> str:
+        """SHA-256 of the algorithm, feature set and every policy value."""
+        values = {
+            "algorithm": algorithm_version,
+            "schema": FEATURE_SET_VERSION,
+            **{f"statistical_{name}": getattr(self, name) for name in type(self).model_fields},
+        }
+        return hashlib.sha256(
+            json.dumps(values, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        ).hexdigest()
+
+
 class StatisticalEvaluation(BaseModel):
     """Pure scoring output; zero during warm-up is explicitly not evidence of normality."""
 
@@ -36,6 +77,7 @@ class StatisticalEvaluation(BaseModel):
     detector: Literal["statistical"] = "statistical"
     algorithm_version: Literal["host-zscore-v1"] = STATISTICAL_VERSION
     policy_fingerprint: str
+    policy: StatisticalPolicy
     baseline_fingerprint: str
     statistical_anomaly_score: Score
     history_size: Annotated[int, Field(ge=0, le=2048)]
@@ -45,6 +87,12 @@ class StatisticalEvaluation(BaseModel):
     baseline_end: UtcDatetime | None
     top_features: Annotated[tuple[str, ...], Field(max_length=12)]
     deviations: Annotated[tuple[FeatureDeviation, ...], Field(max_length=12)]
+
+    @model_validator(mode="after")
+    def _policy_matches_fingerprint(self) -> Self:
+        if self.policy.fingerprint(self.algorithm_version) != self.policy_fingerprint:
+            raise ValueError("statistical policy values disagree with their fingerprint")
+        return self
 
     @property
     def statistical_score(self) -> float:
@@ -73,7 +121,7 @@ class StatisticalResult(StatisticalEvaluation):
         )
 
     def to_envelope(self, *, producer: str, trace_id: str) -> EventEnvelope:
-        """Publish separately from Isolation Forest on the existing anomalies topic."""
+        """A version-1 component score for ``adis.detector.scores`` (never a final anomaly)."""
         return EventEnvelope(
             event_id=self.id,
             event_type="detector.statistical_scored",

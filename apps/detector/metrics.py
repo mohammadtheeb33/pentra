@@ -48,6 +48,12 @@ class DetectorMetrics:
             buckets=(0, 2, 5, 10, 20, 50, 100, 288, 1000, 2048),
             registry=self.registry,
         )
+        self.quarantined = Counter(
+            f"{prefix}_quarantined_total",
+            "Inputs dead-lettered because they can never be scored, by reason.",
+            ["reason"],
+            registry=self.registry,
+        )
         self.history_retries = Counter(
             f"{prefix}_history_retries_total",
             "Unavailable authoritative baseline retries.",

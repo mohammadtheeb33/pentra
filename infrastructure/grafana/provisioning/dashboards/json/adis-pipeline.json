@@ -6,7 +6,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -400,6 +400,465 @@
           "expr": "sum(increase(adis_normalizer_agent_registrations_total[1h]))",
           "legendFormat": "agent registrations",
           "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Feature generator",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Feature vectors by outcome (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(adis_feature_generator_vectors_total[5m]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Consumer lag and events held for the watermark",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (partition) (adis_feature_generator_consumer_lag)",
+          "legendFormat": "lag {{partition}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(adis_feature_generator_pending_events)",
+          "legendFormat": "pending events",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Fusion (final anomalies on adis.anomalies)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Final anomalies delivered by outcome (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(adis_anomalies_total[5m]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Statistical warm-up, degraded results and quarantined inputs (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_statistical_warmup_total[5m]))",
+          "legendFormat": "statistical warm-up",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_degraded_total[5m]))",
+          "legendFormat": "degraded",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (reason) (rate(adis_fusion_quarantined_total[5m]))",
+          "legendFormat": "quarantined {{reason}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Detection latency p95 (feature to acknowledged delivery)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(adis_detection_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Dependency retries (per second) and exhausted retry budgets (last hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_database_retries_total[5m]))",
+          "legendFormat": "database retries",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_publish_retries_total[5m]))",
+          "legendFormat": "broker retries",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (dependency) (increase(adis_fusion_retry_exhausted_total[1h]))",
+          "legendFormat": "exhausted {{dependency}}",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Immune engine (Phase 3: threats and recommendations, never executed)",
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Final anomalies handled by outcome (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(adis_immune_anomalies_total[5m]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (reason) (rate(adis_immune_rejected_total[5m]))",
+          "legendFormat": "rejected: {{reason}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Recommendations by policy and decision (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (policy_type, decision) (rate(adis_immune_decisions_total[5m]))",
+          "legendFormat": "{{policy_type}} {{decision}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (relation) (rate(adis_immune_threats_total[5m]))",
+          "legendFormat": "threat {{relation}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Shadow DQN availability and gate violations (last hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "max(adis_immune_dqn_available)",
+          "legendFormat": "shadow DQN loaded",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (violation) (increase(adis_immune_gate_violations_total[1h]))",
+          "legendFormat": "{{violation}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Immune processing latency p95 and dependency retries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 78,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(adis_immune_processing_seconds_bucket[5m])))",
+          "legendFormat": "p95 seconds",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_immune_database_retries_total[5m]))",
+          "legendFormat": "database retries",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (dependency) (increase(adis_immune_retry_exhausted_total[1h]))",
+          "legendFormat": "exhausted {{dependency}}",
+          "refId": "C"
         }
       ],
       "fieldConfig": {

@@ -55,6 +55,10 @@ class TrainingProvenance(BaseModel):
     test_count: Annotated[int, Field(ge=1)]
     purged_count: Annotated[int, Field(ge=0)]
     training_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    # Recorded since ADIS-P2-006; artifacts trained earlier were never checked.
+    require_calendar_coverage: bool = False
+    training_weekdays: Annotated[int, Field(ge=1, le=7)] | None = None
+    training_hours: Annotated[int, Field(ge=1, le=24)] | None = None
 
 
 class ModelMetadata(BaseModel):

@@ -8,6 +8,7 @@ import socket
 from collections.abc import Callable
 from enum import StrEnum
 from ipaddress import ip_address
+from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Final, Literal
 from urllib.parse import urlsplit
@@ -24,6 +25,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_core import PydanticCustomError, Url
 
@@ -598,6 +600,11 @@ class DetectorSettings(ADISSettings):
     detector_batch_max_records: Annotated[int, Field(ge=1, le=1000)] = 100
     detector_poll_timeout_ms: Annotated[int, Field(ge=10, le=60_000)] = 1000
     detector_publish_timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 30.0
+    # How long a standalone worker waits for a published vector to become visible in the
+    # database before quarantining it (statistical history needs the stored vector).
+    detector_source_commit_timeout_seconds: Annotated[
+        float, Field(gt=0, le=86_400, allow_inf_nan=False)
+    ] = 300.0
     detector_health_host: Annotated[str, AfterValidator(_bind_host), DEV_DEFAULT] = "127.0.0.1"
     detector_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9104
 
@@ -669,6 +676,10 @@ class FusionSettings(ADISSettings):
     fusion_high_score: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 0.7
     fusion_consumer_group: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "adis-fusion"
     fusion_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9107
+    fusion_max_transient_attempts: Annotated[int, Field(ge=1, le=10_000)] = 30
+    fusion_source_commit_timeout_seconds: Annotated[
+        float, Field(gt=0, le=86_400, allow_inf_nan=False)
+    ] = 300.0
 
     @field_validator("fusion_if_weight", "fusion_ae_weight", "fusion_stat_weight", mode="before")
     @classmethod
@@ -690,6 +701,175 @@ class FusionSettings(ADISSettings):
         return value
 
 
+AssetCriticalityLevel = Literal["low", "medium", "high", "critical"]
+"""Ordinal asset criticality, least to most critical."""
+
+ResponseThreshold = Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
+ResponseConfidence = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class ResponsePolicySettings(ADISSettings):
+    """Thresholds of the deterministic baseline response policy (recommendations only).
+
+    Score thresholds start the monitor, alert, rate-limit, block and isolate bands and
+    must strictly increase. Confidence gates for rate limiting (and any containment),
+    blocking and isolation must not decrease. Criticality settings are ordinal levels.
+    """
+
+    response_policy_revision: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "v1"
+    response_policy_monitor_score: ResponseThreshold = 0.3
+    response_policy_alert_score: ResponseThreshold = 0.5
+    response_policy_rate_limit_score: ResponseThreshold = 0.7
+    response_policy_block_score: ResponseThreshold = 0.8
+    response_policy_isolate_score: ResponseThreshold = 0.9
+    response_policy_containment_min_confidence: ResponseConfidence = 0.5
+    response_policy_block_min_confidence: ResponseConfidence = 0.7
+    response_policy_isolate_min_confidence: ResponseConfidence = 0.85
+    response_policy_repeat_alert_count: Annotated[int, Field(ge=1, le=1_000_000)] = 3
+    response_policy_isolate_min_recent_alerts: Annotated[int, Field(ge=1, le=1_000_000)] = 5
+    response_policy_escalate_min_criticality: AssetCriticalityLevel = "high"
+    response_policy_isolate_max_criticality: AssetCriticalityLevel = "high"
+    response_policy_honeypot_enabled: bool = False
+    response_policy_honeypot_max_criticality: AssetCriticalityLevel = "low"
+    response_policy_honeypot_min_confidence: ResponseConfidence = 0.7
+
+    @field_validator(
+        "response_policy_monitor_score",
+        "response_policy_alert_score",
+        "response_policy_rate_limit_score",
+        "response_policy_block_score",
+        "response_policy_isolate_score",
+        "response_policy_containment_min_confidence",
+        "response_policy_block_min_confidence",
+        "response_policy_isolate_min_confidence",
+        "response_policy_honeypot_min_confidence",
+        mode="before",
+    )
+    @classmethod
+    def _response_thresholds_not_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("response policy thresholds must be numeric, not boolean")
+        return value
+
+    @model_validator(mode="after")
+    def _response_thresholds_ordered(self) -> "ResponsePolicySettings":
+        scores = (
+            self.response_policy_monitor_score,
+            self.response_policy_alert_score,
+            self.response_policy_rate_limit_score,
+            self.response_policy_block_score,
+            self.response_policy_isolate_score,
+        )
+        if any(lower >= upper for lower, upper in pairwise(scores)):
+            raise ValueError(
+                "RESPONSE_POLICY_*_SCORE thresholds must strictly increase: "
+                "monitor < alert < rate_limit < block < isolate"
+            )
+        confidences = (
+            self.response_policy_containment_min_confidence,
+            self.response_policy_block_min_confidence,
+            self.response_policy_isolate_min_confidence,
+        )
+        if any(lower > upper for lower, upper in pairwise(confidences)):
+            raise ValueError(
+                "RESPONSE_POLICY_*_MIN_CONFIDENCE gates must not decrease: "
+                "containment <= block <= isolate"
+            )
+        return self
+
+
+class ClusteringSettings(ADISSettings):
+    """DBSCAN threat clustering over final anomaly results (derived telemetry only).
+
+    ``cluster_eps`` is a Euclidean distance in the ``cluster-features-v1`` space, whose
+    axes are ``log10(1 + value)`` of the 12 windowed behavioral features: 1.0 means
+    about one order of magnitude overall. The default sits in the middle of the range
+    (0.75-2.0) that recovered synthetic campaigns exactly; tune it on real data.
+    """
+
+    cluster_eps: Annotated[float, Field(gt=0, le=10, allow_inf_nan=False)] = 1.0
+    cluster_min_samples: Annotated[int, Field(ge=2, le=1_000)] = 3
+    cluster_min_anomaly_score: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.7
+    cluster_window_hours: Annotated[int, Field(ge=1, le=720)] = 24
+    cluster_max_items: Annotated[int, Field(ge=10, le=200_000)] = 20_000
+    cluster_stability_rounds: Annotated[int, Field(ge=0, le=100)] = 10
+    cluster_stability_fraction: Annotated[float, Field(ge=0.5, le=0.95, allow_inf_nan=False)] = 0.8
+    cluster_min_stability: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.6
+    cluster_silhouette_sample_size: Annotated[int, Field(ge=100, le=50_000)] = 5_000
+    cluster_explanation_features: Annotated[int, Field(ge=1, le=12)] = 3
+    cluster_seed: Annotated[int, Field(ge=0, le=2**32 - 1)] = 42
+    cluster_assign_threats: bool = True
+
+    @field_validator(
+        "cluster_eps",
+        "cluster_min_anomaly_score",
+        "cluster_stability_fraction",
+        "cluster_min_stability",
+        mode="before",
+    )
+    @classmethod
+    def _cluster_thresholds_not_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("clustering thresholds must be numeric, not boolean")
+        return value
+
+
+_HOST_PATTERN: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/+=-]{0,254}$")
+
+
+class ImmuneSettings(ADISSettings):
+    """The Phase 3 immune engine: final anomalies to threats and recommendations.
+
+    Every policy input has an explicit source (docs/IMMUNE_ENGINE.md). Asset criticality
+    comes from ``immune_asset_criticality`` (a JSON object of host id to level); a host
+    not listed gets ``immune_default_asset_criticality``, and each decision records which
+    source applied. Recommendations are never executed.
+    """
+
+    immune_consumer_group: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "adis-immune-engine"
+    immune_health_host: str = "127.0.0.1"
+    immune_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9108
+    immune_poll_timeout_ms: Annotated[int, Field(ge=0, le=60_000)] = 1_000
+    immune_batch_max_records: Annotated[int, Field(ge=1, le=10_000)] = 100
+    immune_threat_min_score: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 0.5
+    immune_threat_join_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
+    immune_threat_type: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")] = "anomaly"
+    immune_recent_alert_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
+    immune_asset_criticality: dict[str, AssetCriticalityLevel] = Field(default_factory=dict)
+    immune_default_asset_criticality: AssetCriticalityLevel = "medium"
+    immune_dqn_enabled: bool = False
+    immune_dqn_model_name: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "dqn"
+    immune_dqn_model_version: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] | None = None
+    immune_dqn_history_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
+    immune_max_transient_attempts: Annotated[int, Field(ge=1, le=1_000)] = 30
+    immune_operation_timeout_seconds: Annotated[float, Field(gt=0, le=600)] = 30.0
+
+    @field_validator("immune_threat_min_score", mode="before")
+    @classmethod
+    def _threshold_not_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("the threat threshold must be numeric, not boolean")
+        return value
+
+    @field_validator("immune_asset_criticality")
+    @classmethod
+    def _known_hosts(
+        cls, value: dict[str, AssetCriticalityLevel]
+    ) -> dict[str, AssetCriticalityLevel]:
+        if len(value) > 100_000:
+            raise ValueError("at most 100000 hosts may be listed")
+        if any(not _HOST_PATTERN.fullmatch(host) for host in value):
+            raise ValueError("asset criticality keys must be host identifiers")
+        return value
+
+    def asset_criticality_of(self, host_id: str) -> tuple[AssetCriticalityLevel, str]:
+        """The host's criticality and its source (``configured_host`` or ``configured_default``)."""
+        level = self.immune_asset_criticality.get(host_id)
+        if level is None:
+            return self.immune_default_asset_criticality, "configured_default"
+        return level, "configured_host"
+
+
 SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     AppSettings,
     SupabaseSettings,
@@ -707,5 +887,8 @@ SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     StatisticalSettings,
     AutoencoderSettings,
     FusionSettings,
+    ResponsePolicySettings,
+    ClusteringSettings,
+    ImmuneSettings,
 )
 """Every configuration section, in documentation order."""

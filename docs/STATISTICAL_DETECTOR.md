@@ -108,6 +108,14 @@ history, output contains at most 12 feature explanations (mean, stddev, effectiv
 capped z, score, floor flag and reason), the highest contributing names (default 3),
 sample count, bounds and policy/baseline fingerprints. No full history arrays are emitted.
 
+Every result also carries `policy`: the values its `policy_fingerprint` hashes
+(`history_seconds`, `min_history`, `max_samples`, `z_threshold`, `z_saturation`,
+`min_scale`, `min_byte_scale`, `relative_scale`, `top_features`). A stored result can
+therefore be explained, and recomputed from retained history, without the configuration
+that was active when it was produced (ADIS-P2-010). Validation rejects a result whose
+values disagree with its fingerprint. Storing the values does not change fingerprints,
+so result identities are unchanged.
+
 ## Worker and independent output
 
 Run the existing service in two separate processes:
@@ -128,7 +136,9 @@ feature. Use distinct groups for additional independent policies. Shared batch, 
 publish-timeout and Kafka backoff settings still apply. Statistical health defaults to
 port 9105; Isolation Forest stays on 9104. Worker/policy changes take effect on restart.
 
-Both publish to existing `adis.anomalies`, keyed by host with the original trace ID:
+Both publish component scores to **`adis.detector.scores`**, keyed by host with the
+original trace ID. That topic is diagnostic: final anomalies come only from the fusion
+worker, on `adis.anomalies` (ADIS-P2-012).
 
 | Detector | Envelope event type | Score field |
 |---|---|---|
@@ -152,11 +162,19 @@ no fusion or combined threat score. Step 2.6 adds a separate
 ## Availability and observability
 
 - Missing history for a committed valid host: publish explicit warm-up result.
-- Database outage or current feature not yet committed/retained: retry with Kafka
-  backoff, readiness 503, no zero prediction, no DLQ, no offset commit. Recovery clears
-  the unavailable state on successful scoring. Shutdown interrupts backoff safely.
-- Missing/corrupt selected source provenance or persisted/published disagreement: stop
-  the worker and leave the batch uncommitted. Repair the source data before restarting.
+- Database outage: retry with Kafka backoff, readiness 503, no zero prediction, no DLQ,
+  no offset commit. Recovery clears the unavailable state on successful scoring.
+  Shutdown interrupts backoff safely.
+- Current feature not yet committed or no longer retained: retried the same way for at
+  most `DETECTOR_SOURCE_COMMIT_TIMEOUT_SECONDS` (300 s), then quarantined: the original
+  record goes to `adis.deadletter` with a value-free reason
+  (`BaselineSourceNotCommittedError`) and the partition continues (ADIS-P2-004).
+- Missing/corrupt selected source provenance or persisted/published disagreement: the
+  input is quarantined the same way (`BaselineIntegrityError`), never scored and never
+  counted as invalid input; the worker keeps consuming. Repair the source data, then
+  replay the quarantined record if needed.
+- Quarantines are counted by `adis_statistical_quarantined_total{reason}` and logged
+  with action `detector_input_quarantined`.
 - Invalid current envelope/vector: existing sanitized dead-letter path; commit only
   after the broker acknowledges the DLQ record.
 - Publish outage: existing bounded-attempt timeout and retry loop; commit only after
@@ -164,9 +182,9 @@ no fusion or combined threat score. Step 2.6 adds a separate
 - Redis outage: no direct statistical dependency or fallback is involved. Upstream
   services may have their own Redis dependencies.
 
-If retention permanently removes the current vector, retries require operator recovery
-or a deliberate consumer-offset decision. Keep source events and feature history aligned;
-do not silently score orphaned data. Liveness remains 200 while readiness reflects
+If retention permanently removes the current vector, it is quarantined after the bounded
+wait above rather than blocking its partition. Keep source events and feature history
+aligned; orphaned data is never scored silently. Liveness remains 200 while readiness reflects
 Kafka and authoritative-history availability.
 
 Structured success logs include `detector=statistical`, feature/event ID, host, score,

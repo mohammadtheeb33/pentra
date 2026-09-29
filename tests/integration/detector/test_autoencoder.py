@@ -85,7 +85,7 @@ async def test_three_workers_publish_separate_scores_for_same_input(
     offsets = await end_offsets(kafka_settings, [Topic.FEATURES])
     for suffix in ("if", "stats", "ae"):
         await commit_group_offsets(kafka_settings, f"{unique_group}-{suffix}", offsets)
-    output_start = await end_offsets(kafka_settings, [Topic.ANOMALIES])
+    output_start = await end_offsets(kafka_settings, [Topic.DETECTOR_SCORES])
     for name, value in {
         "DETECTOR_CONSUMER_GROUP": f"{unique_group}-if",
         "STATISTICAL_CONSUMER_GROUP": f"{unique_group}-stats",

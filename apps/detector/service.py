@@ -245,6 +245,9 @@ class DetectorService:
                 retry_policy=self._retry,
                 publish_timeout_seconds=self._settings.detector_publish_timeout_seconds,
                 metrics=self._metrics,
+                source_commit_timeout_seconds=(
+                    self._settings.detector_source_commit_timeout_seconds
+                ),
             )
             if self._pipeline_factory is not None:
                 pipeline = self._pipeline_factory(self._detector, self._stopping)

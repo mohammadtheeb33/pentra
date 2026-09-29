@@ -50,10 +50,7 @@ def runtime(
 
 
 @pytest.mark.parametrize("name", DETECTORS)
-@pytest.mark.parametrize(
-    "error",
-    [InvalidScoreError("invalid model execution"), BaselineUnavailableError("history unavailable")],
-)
+@pytest.mark.parametrize("error", [InvalidScoreError("invalid model execution")])
 async def test_component_failure_is_explicit_in_degraded_mode(
     name: DetectorName, error: Exception
 ) -> None:
@@ -72,6 +69,32 @@ async def test_component_failure_is_explicit_in_degraded_mode(
     strict = FusionRuntime(policy(), detectors, store=store, metrics=FusionMetrics())
     with pytest.raises(DetectorUnavailableError):
         await strict.detect_async(sample(1))
+
+
+@pytest.mark.parametrize("mode", ["strict", "degraded"])
+async def test_baseline_outage_is_transient_and_never_a_degraded_result(mode: str) -> None:
+    """ADIS-P2-002: an unreachable history database must be retried, not degraded."""
+    metrics = FusionMetrics()
+    detectors = {
+        name: StubDetector(
+            value,
+            BaselineUnavailableError("history unavailable") if name == "statistical" else None,
+        )
+        for name, value in results().items()
+    }
+    runtime = FusionRuntime(
+        policy(fusion_mode=mode), detectors, store=MemoryFusionStore(), metrics=metrics
+    )
+    with pytest.raises(BaselineUnavailableError):
+        await runtime.detect_async(sample(1))
+    assert metrics.registry.get_sample_value("adis_fusion_degraded_total") == 0
+    assert (
+        metrics.registry.get_sample_value(
+            "adis_fusion_detector_failures_total",
+            {"detector": "statistical", "reason": "history_retry"},
+        )
+        == 1
+    )
 
 
 async def test_corrupt_history_and_invalid_results_are_fatal_even_when_degraded() -> None:

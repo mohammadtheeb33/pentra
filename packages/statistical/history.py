@@ -10,7 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from packages.database import Database
 from packages.database.repositories.statistical_history import StatisticalHistoryRepository
 from packages.features import EventFeatureVector, FeatureVector, FeatureVectorError
-from packages.statistical.errors import BaselineIntegrityError, BaselineUnavailableError
+from packages.statistical.errors import (
+    BaselineIntegrityError,
+    BaselineSourceNotCommittedError,
+    BaselineUnavailableError,
+)
 
 
 class BaselineSource(Protocol):
@@ -50,7 +54,7 @@ class DatabaseBaselineSource:
                 repo = StatisticalHistoryRepository(session)
                 stored = await repo.current(current)
                 if stored is None:
-                    raise BaselineUnavailableError(
+                    raise BaselineSourceNotCommittedError(
                         "current feature vector is not committed or retained"
                     )
                 if stored != current:

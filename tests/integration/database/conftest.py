@@ -73,7 +73,10 @@ async def migrated_database(database: Database) -> Database:
     async with database.transaction() as session:
         await session.execute(
             text(
-                "TRUNCATE adis.anomaly_results, adis.model_version_events, adis.model_versions, "
+                "TRUNCATE adis.policy_decisions, adis.threat_anomalies, adis.cluster_noise, "
+                "adis.threat_events, adis.threats, adis.cluster_members, "
+                "adis.clusters, adis.cluster_runs, adis.anomaly_results, "
+                "adis.model_version_events, adis.model_versions, "
                 "adis.feature_vectors, adis.security_events, adis.agents"
             )
         )

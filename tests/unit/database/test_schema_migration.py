@@ -19,6 +19,7 @@ from packages.database import ADIS_SCHEMA, Base, models
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _TABLE = re.compile(r"CREATE TABLE (?P<name>\S+) \((?P<body>.*?)\n\)", re.DOTALL)
+_ADDED = re.compile(r"^ALTER TABLE (?P<name>\S+) ADD (?P<clause>CONSTRAINT .*);$", re.MULTILINE)
 _DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]
 
 
@@ -39,10 +40,14 @@ def _normalize(line: str) -> str:
 
 
 def _table_lines(sql: str) -> dict[str, set[str]]:
-    return {
+    """Each table's column and constraint lines, including constraints added later."""
+    tables = {
         match["name"]: {_normalize(line) for line in match["body"].splitlines() if line.strip()}
         for match in _TABLE.finditer(sql)
     }
+    for match in _ADDED.finditer(sql):  # schema evolution: ALTER TABLE ... ADD CONSTRAINT
+        tables[match["name"]].add(_normalize(match["clause"]))
+    return tables
 
 
 def _index_statements(sql: str) -> set[str]:
@@ -85,6 +90,14 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.model_versions",
         "adis.model_version_events",
         "adis.anomaly_results",
+        "adis.threats",
+        "adis.threat_events",
+        "adis.cluster_runs",
+        "adis.clusters",
+        "adis.cluster_members",
+        "adis.threat_anomalies",
+        "adis.policy_decisions",
+        "adis.cluster_noise",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -105,6 +118,11 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "model_versions",
         "model_version_events",
         "anomaly_results",
+        "threats",
+        "threat_events",
+        "cluster_runs",
+        "clusters",
+        "cluster_members",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 
@@ -117,6 +135,12 @@ def test_downgrade_drops_every_table() -> None:
         < downgrade_sql.index("DROP TABLE adis.security_events")
         < downgrade_sql.index("DROP TABLE adis.agents")
     )
+    assert (
+        downgrade_sql.index("DROP TABLE adis.threat_events")
+        < downgrade_sql.index("DROP TABLE adis.threats")
+        < downgrade_sql.index("DROP TABLE adis.security_events")
+    )
+    assert "DROP FUNCTION adis.guard_threat()" in downgrade_sql
 
 
 def test_single_head_revision() -> None:

@@ -1,5 +1,7 @@
 """Explainability, finite scores and causal history selection using the canonical vector."""
 
+import hashlib
+import json
 import math
 import random
 import statistics
@@ -13,6 +15,7 @@ from packages.detection.errors import InvalidFeatureError
 from packages.features import MAX_AGGREGATION_WINDOW, FeatureVector
 from packages.statistical.baseline import StatisticalDetector
 from packages.statistical.errors import BaselineIntegrityError
+from packages.statistical.result import StatisticalEvaluation, StatisticalPolicy
 from tests.unit.statistical.samples import NOW, history, point
 
 
@@ -211,6 +214,64 @@ def test_policy_fingerprint_tracks_behavior_and_bounded_history() -> None:
             settings.model_copy(update={"statistical_z_threshold": 4.0})
         ).policy_fingerprint
     )
+
+
+def test_results_carry_the_policy_values_behind_the_fingerprint() -> None:
+    """ADIS-P2-010: a stored result explains itself without the active configuration."""
+    settings = StatisticalSettings(
+        _env_file=None, statistical_z_threshold=2.5, statistical_min_byte_scale=512.0
+    )
+    detector = StatisticalDetector(settings)
+
+    for result in (detector.score(point(), history()), detector.score(point(), history(3))):
+        assert result.policy == StatisticalPolicy(
+            history_seconds=settings.statistical_history_seconds,
+            min_history=settings.statistical_min_history,
+            max_samples=settings.statistical_max_samples,
+            z_threshold=2.5,
+            z_saturation=settings.statistical_z_saturation,
+            min_scale=settings.statistical_min_scale,
+            min_byte_scale=512.0,
+            relative_scale=settings.statistical_relative_scale,
+            top_features=settings.statistical_top_features,
+        )
+        assert result.policy.fingerprint() == result.policy_fingerprint
+        assert result.model_dump(mode="json")["policy"]["z_threshold"] == 2.5
+
+
+def test_storing_policy_values_keeps_the_fingerprint_and_result_ids_stable() -> None:
+    settings = StatisticalSettings(_env_file=None)
+    legacy = {
+        "algorithm": "host-zscore-v1",
+        "schema": "1.0",
+        **{
+            name: getattr(settings, name)
+            for name in (
+                "statistical_history_seconds",
+                "statistical_min_history",
+                "statistical_max_samples",
+                "statistical_z_threshold",
+                "statistical_z_saturation",
+                "statistical_min_scale",
+                "statistical_min_byte_scale",
+                "statistical_relative_scale",
+                "statistical_top_features",
+            )
+        },
+    }
+    expected = hashlib.sha256(
+        json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+    assert StatisticalDetector(settings).policy_fingerprint == expected
+
+
+def test_policy_values_must_match_their_fingerprint(detector: StatisticalDetector) -> None:
+    stored = detector.score(point(), history()).model_dump(mode="json")
+    stored["policy"]["z_threshold"] = 99.0
+
+    with pytest.raises(ValidationError, match="disagree with their fingerprint"):
+        StatisticalEvaluation.model_validate(stored)
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,13 @@ from packages.detection.errors import InvalidFeatureError, InvalidScoreError
 from packages.detection.preprocessing import validate_record
 from packages.detection.result import InferenceResult
 from packages.features import EventFeatureVector
-from packages.fusion.contracts import Contribution, FusionResult, MissingReason, contribution
+from packages.fusion.contracts import (
+    EXPECTED_ABSTENTIONS,
+    Contribution,
+    FusionResult,
+    MissingReason,
+    contribution,
+)
 from packages.fusion.engine import fuse
 from packages.fusion.errors import DetectorUnavailableError, InvalidDetectorResultError
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy
@@ -53,7 +59,12 @@ class FusionRuntime:
         return self.policy.version
 
     async def detect_async(self, record: EventFeatureVector) -> FusionResult:
-        """Infer through public APIs; capture unavailable components explicitly."""
+        """Infer through public APIs; capture unavailable components explicitly.
+
+        Statistical warm-up is an expected abstention. An unreachable baseline database
+        (``BaselineUnavailableError``) is a transient outage: it propagates so the caller
+        retries before any result exists, never becoming a degraded result.
+        """
         vector = validate_record(record)
         started = time.perf_counter()
         signals: dict[DetectorName, Contribution] = {}
@@ -73,7 +84,8 @@ class FusionRuntime:
                     )
                     reason = signals[name].missing_reason
                 except BaselineUnavailableError:
-                    reason = "history_unavailable"
+                    self._metrics.failures.labels(name, "history_retry").inc()
+                    raise
                 except (DeviceError, InvalidScoreError):
                     reason = "inference_failed"
                 except (InvalidFeatureError, InvalidDetectorResultError):
@@ -83,7 +95,19 @@ class FusionRuntime:
                     ) from None
                 finally:
                     self._metrics.model_latency.labels(name).observe(time.perf_counter() - before)
-            if reason is not None:
+            if reason in EXPECTED_ABSTENTIONS:
+                self._metrics.warmups.inc()
+                logger.info(
+                    "fusion detector abstained during warm-up",
+                    extra={
+                        "action": "fusion_detector_warmup",
+                        "detector": name,
+                        "reason": reason,
+                        "feature_vector_id": str(vector.id),
+                        "host_id": vector.host_id,
+                    },
+                )
+            elif reason is not None:
                 self._metrics.failures.labels(name, reason).inc()
                 logger.warning(
                     "fusion detector unavailable",

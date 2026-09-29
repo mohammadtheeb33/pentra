@@ -5,15 +5,17 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from packages.autoencoder.result import AEInferenceResult
-from packages.config import Environment, FusionSettings
+from packages.config import Environment, FusionSettings, StatisticalSettings
 from packages.detection.result import InferenceResult
 from packages.features import EventFeatureVector
 from packages.fusion.contracts import Contribution, DetectorResult, FusionResult, contribution
 from packages.fusion.errors import FusionPersistenceError
 from packages.fusion.policy import DetectorName, FusionPolicy
 from packages.fusion.storage import StoredAnomaly
-from packages.statistical.result import StatisticalResult
+from packages.statistical.result import StatisticalPolicy, StatisticalResult
 from tests.unit.detection.samples import sample
+
+STATISTICAL_POLICY = StatisticalPolicy.from_settings(StatisticalSettings(_env_file=None))
 
 
 def policy(**changes: object) -> FusionPolicy:
@@ -65,7 +67,8 @@ def results(
                 **common,
                 "observation_time": vector.window_end,
                 "known_at": vector.known_at,
-                "policy_fingerprint": "a" * 64,
+                "policy_fingerprint": STATISTICAL_POLICY.fingerprint(),
+                "policy": STATISTICAL_POLICY,
                 "baseline_fingerprint": "b" * 64,
                 "statistical_anomaly_score": 0.0 if warmup else scores[2],
                 "history_size": 0 if warmup else 20,

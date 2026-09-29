@@ -2,6 +2,18 @@
 
 Date: 2026-09-27. Existing ADIS after completed Steps 2.3–2.6.
 
+> **Erratum (2026-09-27, after the [Phase 2 audit](PHASE_2_AUDIT.md)).** The
+> "Step 2.7: PASS / Phase 2 implementation: PASS" verdict below was incorrect. The
+> default strict configuration stalled on every new host (statistical warm-up stopped
+> the worker; ADIS-P2-001), a database outage during the statistical history read
+> produced degraded results instead of retries (ADIS-P2-002), and the feature
+> generator could under-count during backlogs (ADIS-P2-003); none of these paths was
+> exercised by the tests reported here. They were fixed and verified against real
+> services in the [pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md),
+> which supersedes this report's verdict. Component events have since moved from
+> `adis.anomalies` to `adis.detector.scores` (ADIS-P2-012). The text below is kept
+> unchanged as the record of what was claimed at the time.
+
 ## Result and scope
 
 **Step 2.7: PASS. Phase 2 implementation: PASS.** The requested security-event-to-final-

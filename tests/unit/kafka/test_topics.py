@@ -26,6 +26,7 @@ def test_initial_topics() -> None:
         "adis.network.events",
         "adis.security.events",
         "adis.features",
+        "adis.detector.scores",
         "adis.anomalies",
         "adis.threats",
         "adis.responses",

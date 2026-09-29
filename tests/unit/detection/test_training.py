@@ -8,10 +8,10 @@ from pydantic import ValidationError
 
 from ml.evaluation.isolation_forest import evaluate
 from ml.training.isolation_forest import TrainingResult, train, train_from_source
-from ml.training.split import SplitPlan, split_vectors
+from ml.training.split import CalendarCoverage, SplitPlan, calendar_coverage, split_vectors
 from packages.detection.model import ForestParameters, ModelScore
 from packages.features import EventFeatureVector
-from tests.unit.detection.samples import PLAN, dataset, sample
+from tests.unit.detection.samples import PLAN, START, WEEK_PLAN, dataset, hourly, sample
 
 
 def test_training_and_evaluation_succeed(trained: TrainingResult) -> None:
@@ -60,6 +60,64 @@ def test_splits_have_no_shared_history_and_purge_late_receipts() -> None:
     assert max(r.known_at for r in splits.training) < min(r.window_start for r in splits.validation)
     assert max(r.known_at for r in splits.validation) < min(r.window_start for r in splits.test)
     assert splits.purged_count == 11
+
+
+def test_training_must_cover_every_weekday_and_hour_by_default() -> None:
+    """ADIS-P2-006: calendar features are model inputs, so training spans the whole week."""
+    default = SplitPlan.model_validate(PLAN.model_dump(exclude={"require_calendar_coverage"}))
+    assert default.require_calendar_coverage is True
+
+    with pytest.raises(ValueError, match=r"weekdays 1/7, hours 2/24"):
+        split_vectors(dataset(), default)
+
+    six_days = WEEK_PLAN.model_copy(
+        update={
+            "train_until": START + timedelta(days=6),
+            "validation_until": START + timedelta(days=7),
+            "test_until": START + timedelta(days=8),
+        }
+    )
+    with pytest.raises(ValueError, match=r"weekdays 6/7, hours 24/24"):
+        split_vectors(hourly(), six_days)
+
+
+def test_a_full_week_of_training_data_is_accepted_and_recorded() -> None:
+    splits = split_vectors(hourly(), WEEK_PLAN)
+    assert calendar_coverage(splits.training) == CalendarCoverage(weekdays=7, hours=24)
+
+    result = train(hourly(), plan=WEEK_PLAN, model_version="week-v1")
+
+    provenance = result.model.metadata.provenance
+    assert provenance.require_calendar_coverage is True
+    assert (provenance.training_weekdays, provenance.training_hours) == (7, 24)
+
+
+def test_an_explicit_calendar_opt_out_is_recorded(trained: TrainingResult) -> None:
+    provenance = trained.model.metadata.provenance
+    assert provenance.require_calendar_coverage is False
+    assert (provenance.training_weekdays, provenance.training_hours) == (1, 2)
+
+
+def test_a_session_is_never_evaluated_after_it_was_seen() -> None:
+    """ADIS-P2-013: optional group ids purge sessions that straddle a split boundary."""
+    records = dataset()
+    long_session = {row.id: "session-a" for row in records[80:100]}  # train → validation
+    later_session = {row.id: "session-b" for row in records[130:150]}  # validation → test
+    groups = {**long_session, **later_session, records[170].id: "session-c"}
+
+    plain = split_vectors(records, PLAN)
+    grouped = split_vectors(records, PLAN, groups=groups)
+
+    assert grouped.training == plain.training
+    assert {row.id for row in grouped.validation} == {
+        row.id for row in plain.validation if row.id not in long_session
+    }
+    assert {row.id for row in grouped.test} == {
+        row.id for row in plain.test if row.id not in later_session
+    }
+    assert records[170].id in {row.id for row in grouped.test}  # confined to one partition
+    # session-a: validation rows 95-99; session-b: test rows 140-149.
+    assert grouped.purged_count == plain.purged_count + 5 + 10
 
 
 def test_duplicate_rows_and_insufficient_splits_fail() -> None:

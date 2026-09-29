@@ -14,11 +14,17 @@ DETECTORS: tuple[DetectorName, ...] = ("isolation_forest", "autoencoder", "stati
 Score = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 
 
+FusionAlgorithm = Literal["weighted-mean-v1", "weighted-mean-v2"]
+"""``v1``: strict mode refuses any missing detector, including statistical warm-up.
+``v2`` (current): statistical warm-up is an expected abstention in every mode; strict
+mode refuses only genuine detector failures. Stored ``v1`` evidence keeps ``v1`` rules."""
+
+
 class FusionPolicy(BaseModel):
     """All scoring/degradation/reason behavior participates in the fusion version."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    algorithm: Literal["weighted-mean-v1"] = "weighted-mean-v1"
+    algorithm: FusionAlgorithm = "weighted-mean-v2"
     revision: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
     weights: dict[DetectorName, Score]
     mode: Literal["strict", "degraded"]

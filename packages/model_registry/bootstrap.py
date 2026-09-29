@@ -12,6 +12,7 @@ from packages.config import (
 )
 from packages.database import Database
 from packages.model_registry.autoencoder import AutoencoderValidator
+from packages.model_registry.dqn import DQNValidator
 from packages.model_registry.isolation_forest import IsolationForestValidator
 from packages.model_registry.service import ModelRegistry
 from packages.model_registry.storage import SupabaseArtifactStorage
@@ -65,5 +66,6 @@ def create_registry(database: Database, storage: SupabaseArtifactStorage) -> Mod
         validators={
             "isolation_forest": IsolationForestValidator(),
             "autoencoder": AutoencoderValidator(),
+            "dqn": DQNValidator(),
         },
     )

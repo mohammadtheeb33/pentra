@@ -62,9 +62,14 @@ Step 2.7 adds the [Anomaly Fusion Engine](docs/FUSION.md). Run
 configurable weights, persist authoritative `anomaly_results`, and publish versioned
 final events with durable recovery. Strict availability is default; degraded scoring
 is explicit and fully recorded. See the [Phase 2 verification report](docs/PHASE2_7_VERIFICATION_REPORT.md).
-`apps/immune_engine`, `apps/response_engine`, `packages/security` and `frontend/`
-remain placeholders for later phases. See
-[docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+Phase 3 adds the [immune engine](docs/IMMUNE_ENGINE.md). `python -m apps.immune_engine run`
+turns final anomalies into threats with lineage, and stores an authoritative
+rule-policy recommendation per anomaly, plus an optional shadow recommendation from an
+explicitly activated DQN. It executes nothing. Offline, it adds DBSCAN threat
+clustering, an RL environment, DQN training and gated rule-vs-DQN evaluation (see the
+[Phase 3 audit](docs/PHASE_3_AUDIT.md) and [remediation](docs/PHASE_3_REMEDIATION_REPORT.md)).
+`apps/response_engine`, `packages/security` and `frontend/` remain placeholders for
+later phases. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Pipeline
 

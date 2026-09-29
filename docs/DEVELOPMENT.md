@@ -85,11 +85,11 @@ refuse to start without theirs), so starting Kafka alone needs no secret at all.
 |---|---|---|---|---|
 | Kafka (KRaft, single node) | default | `apache/kafka:3.9.1` | `KAFKA_HOST_PORT` (9092) | Topic auto-creation disabled; advertises `KAFKA_ADVERTISED_HOST` (127.0.0.1); containers use `kafka:29092` |
 | Redis | default | `redis:7.4-alpine` | `REDIS_HOST_PORT` (6379) | `REDIS_PASSWORD` required; it goes into a private config file, never onto a command line; runs as `redis`; persistence disabled (transient state only) |
-| Prometheus | default | `prom/prometheus:v3.5.0` | `PROMETHEUS_HOST_PORT` (9090) | Scrapes the `app` profile's `api:8000` and `normalizer:9102` (`infrastructure/prometheus/prometheus.yml`) |
-| Grafana | default | `grafana/grafana:12.1.1` | `GRAFANA_HOST_PORT` (3001) | Refuses to start without `GRAFANA_ADMIN_PASSWORD`; sign-up and anonymous access disabled; provisions the Prometheus data source and the *ADIS ingestion pipeline* dashboard (`infrastructure/grafana/provisioning/dashboards/json/adis-pipeline.json`: API and normalizer throughput, errors, latency p95, consumer lag, retries) |
+| Prometheus | default | `prom/prometheus:v3.5.0` | `PROMETHEUS_HOST_PORT` (9090) | Scrapes the `app` profile's `api:8000`, `normalizer:9102`, `feature-generator:9103` and `fusion:9107` (`infrastructure/prometheus/prometheus.yml`) |
+| Grafana | default | `grafana/grafana:12.1.1` | `GRAFANA_HOST_PORT` (3001) | Refuses to start without `GRAFANA_ADMIN_PASSWORD`; sign-up and anonymous access disabled; provisions the Prometheus data source and the *ADIS ingestion pipeline* dashboard (`infrastructure/grafana/provisioning/dashboards/json/adis-pipeline.json`: API and normalizer throughput, errors, latency p95, consumer lag, retries; feature vectors, generator lag and held events; final anomalies by outcome, statistical warm-up, degraded and quarantined inputs, detection latency p95, fusion retries and exhausted budgets) |
 | `postgres-test` | `test` | `postgres:17-alpine` | `TEST_POSTGRES_HOST_PORT` (55432) | Disposable plain PostgreSQL for integration and end-to-end tests |
 | `supabase-db-test` | `supabase-test` | `supabase/postgres:17.6.1.177` | `TEST_SUPABASE_DB_HOST_PORT` (55433) | Disposable Supabase Postgres (its roles, grants and extensions) for the fidelity tests |
-| `api`, `normalizer` | `app` | built from `infrastructure/docker/Dockerfile` (`python:3.12-slim`) | `API_HOST_PORT` (8000) for the API | Non-root, read-only file system, no capabilities, `restart: unless-stopped`, health checks; settings from `.env`, with container addresses (`kafka:29092`, `redis:6379`) |
+| `api`, `normalizer`, `feature-generator`, `fusion` | `app` | built from `infrastructure/docker/Dockerfile` (`python:3.12-slim`) | `API_HOST_PORT` (8000) for the API; workers publish no port | Non-root, read-only file system, no capabilities, `restart: unless-stopped`, health checks; settings from `.env`, with container addresses (`kafka:29092`, `redis:6379`). `fusion` (`python -m apps.detector --fusion`) needs approved active IF and AE versions and their artifacts (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`); start it once models are activated: `docker compose --profile app up -d --build fusion` |
 
 Supabase itself is not part of the compose stack; see
 [Database](#database-supabase-postgresql).
@@ -167,9 +167,10 @@ all local Kafka data**, and Prometheus and Grafana data too. Then repeat steps 2
 | `adis.auth.events` | Accepted authentication and authorization telemetry, not yet normalized | ingestion API, connectors → normalizer |
 | `adis.network.events` | Accepted network telemetry, not yet normalized | ingestion API, connectors → normalizer |
 | `adis.security.events` | Normalized, deduplicated, stored canonical events of every category ([NORMALIZER.md](NORMALIZER.md)) | normalizer → feature generator |
-| `adis.features` | One feature vector per event and feature schema version ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) | feature generator → detector |
-| `adis.anomalies` | Anomaly detections with threat scores | detector → immune engine, API |
-| `adis.threats` | Threat assessments and recognitions | immune engine → response engine, API |
+| `adis.features` | One feature vector per event and feature schema version ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) | feature generator → detectors |
+| `adis.detector.scores` | Independent per-detector component scores (`detector.*_scored`); diagnostic only, never final anomalies | standalone IF/AE/statistical workers → operators |
+| `adis.anomalies` | Final fused anomaly results only (`detector.anomaly_fused`, [FUSION.md](FUSION.md)) | fusion worker → immune engine, API |
+| `adis.threats` | Threat assessments and recognitions (reserved: the immune engine persists threats and decisions in PostgreSQL and publishes nothing yet, OD-33) | immune engine → response engine, API |
 | `adis.responses` | Selected responses, dry-run or executed | response engine → API |
 | `adis.deadletter` | Records that could not be processed | any consumer → triage |
 
@@ -849,7 +850,7 @@ place. `tests/unit/observability` pins these guarantees.
 |---|---|---|---|
 | Unit | `tests/unit` | none | `python -m pytest tests/unit` |
 | Integration | `tests/integration` | Disposable PostgreSQL via `TEST_DATABASE_URL` ([details](#integration-tests)), a disposable Kafka broker via `TEST_KAFKA_BOOTSTRAP_SERVERS` ([details](#kafka-integration-tests)) and Redis via `TEST_REDIS_URL` (e.g. `redis://:<REDIS_PASSWORD>@127.0.0.1:6379/15`; keys use a unique prefix and are deleted). The normalizer tests need Kafka and PostgreSQL | `python -m pytest tests/integration` |
-| End-to-end | `tests/e2e` | Kafka and PostgreSQL containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the report ([VERIFICATION.md](VERIFICATION.md)) |
+| End-to-end | `tests/e2e` | Kafka, PostgreSQL and Redis containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the Phase 1 report ([VERIFICATION.md](VERIFICATION.md)). `tests/e2e/test_phase2_resilience.py` stops PostgreSQL during the fusion worker's statistical history read, Kafka before a saved result is published, and Redis under the rate limiter (also needs `TEST_REDIS_URL`). `tests/e2e/test_phase3_pipeline.py` runs the real fusion and immune workers from stored feature vectors to rule and shadow-DQN decisions, and stops PostgreSQL during immune processing and Kafka at immune start-up |
 
 - **Missing services skip locally, fail in CI.** A test whose service variable is unset
   is skipped. With `ADIS_REQUIRE_SERVICES=1` (set in CI) it fails instead, so the
@@ -886,6 +887,7 @@ key, but no anon key or Kafka. Never pass backend credentials to a frontend.
 | `DETECTOR_BATCH_MAX_RECORDS` | `100` | Poll batch bound, 1–1000. |
 | `DETECTOR_POLL_TIMEOUT_MS` | `1000` | Poll timeout, 10–60000 ms. |
 | `DETECTOR_PUBLISH_TIMEOUT_SECONDS` | `30` | Bound per publish attempt, >0 and ≤300 seconds. Outages retry using `KAFKA_RETRY_*`. |
+| `DETECTOR_SOURCE_COMMIT_TIMEOUT_SECONDS` | `300` | Standalone workers (statistics needs the stored vector): how long a published vector may stay invisible in the database before it is quarantined to `adis.deadletter` with a value-free reason, instead of blocking its partition. Database outages are retried separately, without this bound. |
 | `DETECTOR_HEALTH_HOST` | `127.0.0.1` | Listener address; must be explicit in staging/production. |
 | `DETECTOR_HEALTH_PORT` | `9104` | `/health`, `/ready`, `/metrics`; 0 disables the listener. |
 
@@ -967,8 +969,9 @@ Shared `DETECTOR_*` batch/poll/publish-timeout/health-host controls still apply.
 Run `python -m apps.detector --fusion` / `make fusion-detector` after applying Alembic
 migrations and explicitly activating the IF and AE models. This worker consumes
 `adis.features`, calls the three existing runtimes, persists `adis.anomaly_results`,
-and publishes final `detector.anomaly_fused` v1 events on `adis.anomalies`.
-Independent worker modes retain their previous contracts.
+and publishes final `detector.anomaly_fused` v1 events on `adis.anomalies` (the only
+event type there). Independent worker modes keep their event contracts and publish them
+on `adis.detector.scores`. In the compose `app` profile the worker runs as `fusion`.
 
 `FusionServiceSettings` composes existing application/Kafka/detector, database,
 Supabase Storage, model storage, AE/statistical settings and `FusionSettings`.
@@ -981,21 +984,149 @@ fusion overrides only its own group and health port. Readiness requires PostgreS
 | `FUSION_IF_WEIGHT` | `0.4` | Nonnegative finite IF weight, at most 1. |
 | `FUSION_AE_WEIGHT` | `0.4` | Nonnegative finite AE weight, at most 1. |
 | `FUSION_STAT_WEIGHT` | `0.2` | Nonnegative finite statistical weight, at most 1. All three must sum to 1 within absolute tolerance 1e-9. |
-| `FUSION_MODE` | `strict` | `strict` requires all three scores; `degraded` permits explicit missing scores and renormalizes available positive weights. |
+| `FUSION_MODE` | `strict` | `strict` requires every detector to work, but accepts statistical warm-up (a host with too little history) as an expected abstention: IF and AE are fused with renormalized weights and the result is marked degraded with `STATISTICAL_WARMUP`. `degraded` additionally tolerates genuine detector failures, recorded as missing scores. |
 | `FUSION_POLICY_REVISION` | `v1` | Operator revision included in the content-addressed fusion version; change it for deliberate rescoring under unchanged weights. |
 | `FUSION_HIGH_SCORE` | `0.7` | Shared score threshold for bounded explanatory reason codes; not an attack probability or response trigger. |
 | `FUSION_CONSUMER_GROUP` | `adis-fusion` | Must differ from IF, AE and statistical groups. |
 | `FUSION_HEALTH_PORT` | `9107` | Health/readiness/metrics listener; 0 disables it. |
+| `FUSION_MAX_TRANSIENT_ATTEMPTS` | `30` | Attempts per operation while PostgreSQL, the statistical history or Kafka is unavailable (exponential backoff with jitter from `KAFKA_RETRY_*`, each attempt bounded by `DETECTOR_PUBLISH_TIMEOUT_SECONDS`). When exhausted, the worker exits with the input uncommitted for its supervisor to restart; nothing is saved from a partial state. |
+| `FUSION_SOURCE_COMMIT_TIMEOUT_SECONDS` | `300` | How long a feature vector may wait for its source event and vector rows to become visible before it is quarantined to `adis.deadletter` (reason `SourceNotCommittedError`) instead of blocking its partition. |
 
-Strict mode deliberately refuses statistical warm-up; later observations cannot supply
-causal history to an older vector. Use the explicit degraded policy for cohorts without
-sufficient baseline history. Missing score fields are null, never fabricated zeros.
+Statistical warm-up is not a failure: later observations cannot supply causal history
+to an older vector, so the warm-up result fuses IF and AE and records the abstention.
+Missing score fields are null, never fabricated zeros. A statistical history outage is
+retried before any result is saved; it never produces a degraded result.
+Quarantines are counted by `adis_fusion_quarantined_total{reason}`, exhausted retry
+budgets by `adis_fusion_retry_exhausted_total{dependency}`.
 See [FUSION.md](FUSION.md) for durable publication, failure handling, migration/retention
 implications, reasons, identity and recovery semantics.
 
 AE startup uses the existing database, Supabase URL, private artifact bucket and backend
 key. It loads one version, then inference makes no database/Storage requests. Restart
 the worker after a registry deployment change. Scores remain independent; no Step 2.7.
+
+## Baseline response policy
+
+`packages/response` turns an assessed threat into an explainable recommendation
+(`no_action`, `monitor`, `alert`, `rate_limit`, `block`, `isolate`, `deploy_honeypot`).
+It only recommends: nothing is executed, the immune engine stores its output as the
+authoritative decision without publishing it, and `DRY_RUN` is untouched. See [RESPONSE_POLICY.md](RESPONSE_POLICY.md) for the rules
+and reason codes. `ResponsePolicySettings` holds every threshold; invalid or unordered
+values fail at start-up.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RESPONSE_POLICY_REVISION` | `v1` | Operator revision in the content-addressed policy version. |
+| `RESPONSE_POLICY_MONITOR_SCORE` | `0.3` | Anomaly score at which monitoring starts (inclusive), >0 and ≤1. |
+| `RESPONSE_POLICY_ALERT_SCORE` | `0.5` | Score at which alerting starts; must exceed the monitor score. |
+| `RESPONSE_POLICY_RATE_LIMIT_SCORE` | `0.7` | Score at which rate limiting starts; must exceed the alert score. |
+| `RESPONSE_POLICY_BLOCK_SCORE` | `0.8` | Score at which blocking starts; must exceed the rate-limit score. |
+| `RESPONSE_POLICY_ISOLATE_SCORE` | `0.9` | Score at which isolation starts; must exceed the block score. Escalation never reaches isolation. |
+| `RESPONSE_POLICY_CONTAINMENT_MIN_CONFIDENCE` | `0.5` | Minimum confidence for rate limiting and anything stronger; below it the recommendation is capped at `alert`. |
+| `RESPONSE_POLICY_BLOCK_MIN_CONFIDENCE` | `0.7` | Minimum confidence for `block` (otherwise `rate_limit`); not below the containment gate. |
+| `RESPONSE_POLICY_ISOLATE_MIN_CONFIDENCE` | `0.85` | Minimum confidence for `isolate` (otherwise `block`); not below the block gate. |
+| `RESPONSE_POLICY_REPEAT_ALERT_COUNT` | `3` | Recent alerts from which the recommendation is escalated one step. |
+| `RESPONSE_POLICY_ISOLATE_MIN_RECENT_ALERTS` | `5` | Recent alerts that corroborate isolation of an unknown threat (a known threat corroborates on its own). |
+| `RESPONSE_POLICY_ESCALATE_MIN_CRITICALITY` | `high` | Asset criticality (`low`, `medium`, `high`, `critical`) from which a monitored threat is escalated one step. |
+| `RESPONSE_POLICY_ISOLATE_MAX_CRITICALITY` | `high` | Most critical asset that may be recommended for isolation; more critical assets get `block`. |
+| `RESPONSE_POLICY_HONEYPOT_ENABLED` | `false` | Allow diverting unknown threats to `deploy_honeypot` instead of `rate_limit`/`block`. |
+| `RESPONSE_POLICY_HONEYPOT_MAX_CRITICALITY` | `low` | Most critical asset for which deception may be recommended. |
+| `RESPONSE_POLICY_HONEYPOT_MIN_CONFIDENCE` | `0.7` | Minimum confidence for recommending deception. |
+
+## Offline RL environment
+
+`ml/rl` is a library for offline experiments, not a service: it has no environment
+variables, needs no infrastructure and never touches Kafka, the database or the
+network. An experiment configures it with validated, JSON-serializable models
+(`EnvironmentConfig`, `RewardConfig`, `SimulationConfig`), whose values are fields, never
+constants in the logic. The reward's `version` fingerprint identifies an experiment's
+reward. Historical episodes are read from labelled JSONL files
+(`load_historical_jsonl`). Run its tests with
+`.venv/Scripts/python.exe -m pytest tests/unit/rl`. See
+[REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md).
+
+## Offline DQN training
+
+`python -m ml.training.dqn --model-version VERSION --report NEW.json` trains a DQN in the
+offline environment and seals its recommendation-only artifact in the model registry
+(status `training`). It becomes a candidate only through the acceptance gates of
+`python -m ml.evaluation.policies`. Like the Autoencoder CLI, it needs the registry settings (database,
+`SUPABASE_URL`, backend key, `MODEL_STORAGE_BUCKET`). Optional JSON files configure the
+parameters (`--parameters`), environment and reward (`--environment`), and simulation
+(`--simulation`); `--historical` trains on labelled JSONL instead. Checkpoints go to
+`MODEL_LOCAL_CACHE/dqn/<name>/<version>` (`--checkpoint-dir`, `--checkpoint-every`), and
+`--resume` continues a run still in training. It adds no environment variables. See
+[DQN.md](DQN.md).
+
+## Immune engine (Phase 3 runtime)
+
+`python -m apps.immune_engine run` is the Phase 3 worker. It consumes final fused
+anomalies from `adis.anomalies` (only `detector.anomaly_fused` v1; component scores and
+malformed records are dead-lettered), opens or joins threats, and stores the rule
+policy's authoritative recommendation and, optionally, a shadow DQN recommendation in
+`adis.policy_decisions`. Nothing is executed. It needs the database, Kafka and the rule
+policy (`RESPONSE_POLICY_*`); with `IMMUNE_DQN_ENABLED=true` it also needs the model
+registry settings (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MODEL_STORAGE_BUCKET`)
+and uses the registry's active `dqn` version. It serves `/health`, `/ready` and
+`/metrics` on `IMMUNE_HEALTH_PORT`. See [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `IMMUNE_CONSUMER_GROUP` | `adis-immune-engine` | Kafka consumer group on `adis.anomalies`. |
+| `IMMUNE_HEALTH_HOST` | `127.0.0.1` | Health and metrics bind address. |
+| `IMMUNE_HEALTH_PORT` | `9108` | Health, readiness and metrics listener; `0` disables it. |
+| `IMMUNE_POLL_TIMEOUT_MS` | `1000` | Longest wait of one Kafka poll. |
+| `IMMUNE_BATCH_MAX_RECORDS` | `100` | Records per batch; offsets are committed after the whole batch is stored or dead-lettered. |
+| `IMMUNE_THREAT_MIN_SCORE` | `0.5` | Final score from which an anomaly opens or joins a threat (the default alert threshold). Lower scores still get a recorded recommendation, without a threat. |
+| `IMMUNE_THREAT_JOIN_WINDOW_SECONDS` | `3600` | An anomaly joins the host's most recently seen open or investigating threat whose seen interval overlaps its observation time ± this window; otherwise it opens a new threat. |
+| `IMMUNE_THREAT_TYPE` | `anomaly` | `threat_type` of threats the worker opens. |
+| `IMMUNE_RECENT_ALERT_WINDOW_SECONDS` | `3600` | Window, before an anomaly's observation time, in which the host's alert-or-stronger rule decisions count as `recent_alert_count`. |
+| `IMMUNE_ASSET_CRITICALITY` | `{}` | JSON object of host id to `low`, `medium`, `high` or `critical`. |
+| `IMMUNE_DEFAULT_ASSET_CRITICALITY` | `medium` | Criticality of hosts not listed above; each decision records which source applied. |
+| `IMMUNE_DQN_ENABLED` | `false` | Also store shadow DQN recommendations (never authoritative, never executed). |
+| `IMMUNE_DQN_MODEL_NAME` | `dqn` | Registry model name of the shadow DQN; the family's active version is used. |
+| `IMMUNE_DQN_MODEL_VERSION` | (none) | Optional pin: startup falls back to rule-only if the active version differs. |
+| `IMMUNE_DQN_HISTORY_WINDOW_SECONDS` | `3600` | Window of the DQN's own earlier decisions used for its previous response and resource pressure. |
+| `IMMUNE_MAX_TRANSIENT_ATTEMPTS` | `30` | Attempts per database or dead-letter operation during an outage before the worker stops with the batch uncommitted. |
+| `IMMUNE_OPERATION_TIMEOUT_SECONDS` | `30` | Timeout of each attempt. |
+
+## Policy evaluation and acceptance gates
+
+`python -m ml.evaluation.policies --model-version VERSION --output-dir DIR` compares a
+sealed DQN with the configured rule policy (`RESPONSE_POLICY_*`) on identical simulated
+(`--episodes`, default 200, `--seed`) or historical (`--historical`) scenarios. It
+writes `<model>-<version>-evaluation.json` and `.md` (never overwritten) and applies the
+acceptance gates (`--gates` JSON, strict defaults). Passing makes the version a
+candidate; failing marks it failed. `--report-only` changes nothing. Exit codes: 0
+eligible, 1 not eligible, 2 error. Nothing is activated. It needs the registry settings
+and adds no environment variables. See [POLICY_EVALUATION.md](POLICY_EVALUATION.md).
+
+## Threat clustering
+
+`python -m apps.immune_engine cluster [--since ISO] [--until ISO] [--report FILE]` runs
+DBSCAN over the final anomalies detected in one window (default: the last
+`CLUSTER_WINDOW_HOURS`). It stores an immutable run with its clusters, memberships,
+explanations and quality measures, points threats at their dominant cluster, and prints
+a JSON summary without member identities. It needs the database only (`SUPABASE_DB_URL`,
+migrated to head). Times must carry a UTC offset. Exit codes: 0 success, 1 failed run
+(for example more than `CLUSTER_MAX_ITEMS` anomalies), 2 invalid configuration or
+arguments. Clustering never publishes to Kafka or triggers a response. See
+[CLUSTERING.md](CLUSTERING.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CLUSTER_EPS` | `1.0` | DBSCAN neighbourhood radius in the `cluster-features-v1` space, whose axes are `log10(1 + feature)`: about one order of magnitude overall. Inclusive. |
+| `CLUSTER_MIN_SAMPLES` | `3` | Anomalies (including the point itself) within `CLUSTER_EPS` that make a core point; also the smallest cluster. |
+| `CLUSTER_MIN_ANOMALY_SCORE` | `0.7` | Only final results scoring at least this are clustered (the latest result per feature vector). |
+| `CLUSTER_WINDOW_HOURS` | `24` | Default window length (detection time) when `--since` is omitted. |
+| `CLUSTER_MAX_ITEMS` | `20000` | Refuse a run with more qualifying anomalies (nothing is sampled or truncated). |
+| `CLUSTER_STABILITY_ROUNDS` | `10` | Bootstrap refits for clusterwise stability; 0 disables it. |
+| `CLUSTER_STABILITY_FRACTION` | `0.8` | Share of the anomalies in each bootstrap subsample. |
+| `CLUSTER_MIN_STABILITY` | `0.6` | Clusters with a lower mean Jaccard stability are explained as `UNSTABLE`. |
+| `CLUSTER_SILHOUETTE_SAMPLE_SIZE` | `5000` | Silhouette is computed on at most this many clustered anomalies (seeded sample). |
+| `CLUSTER_EXPLANATION_FEATURES` | `3` | Distinguishing features listed per cluster. |
+| `CLUSTER_SEED` | `42` | Seed of the bootstrap and silhouette sampling (runs are deterministic). |
+| `CLUSTER_ASSIGN_THREATS` | `true` | Point threats at the run's cluster holding most of their events (`threats.cluster_id` only). |
 
 ## Code standards
 

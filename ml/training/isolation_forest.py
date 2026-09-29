@@ -11,7 +11,7 @@ from sklearn.ensemble import IsolationForest
 
 from ml.datasets.features import FeatureSource
 from ml.evaluation.isolation_forest import EvaluationReport, evaluate
-from ml.training.split import SplitPlan, split_vectors
+from ml.training.split import SplitPlan, calendar_coverage, split_vectors
 from packages.detection.artifacts import runtime_versions, validate_model_version
 from packages.detection.model import (
     ForestParameters,
@@ -51,6 +51,7 @@ def train(
     validate_model_version(model_version)
     parameters = parameters or ForestParameters()
     splits = split_vectors(records, plan)
+    coverage = calendar_coverage(splits.training)
     preprocessing = PreprocessingMetadata()
     matrix = FeaturePreprocessor(preprocessing).transform([r.to_vector() for r in splits.training])
     if isinstance(parameters.max_samples, int) and parameters.max_samples > len(matrix):
@@ -81,6 +82,8 @@ def train(
         else anomaly_threshold,
         provenance=TrainingProvenance(
             **plan.model_dump(),
+            training_weekdays=coverage.weekdays,
+            training_hours=coverage.hours,
             training_count=len(splits.training),
             validation_count=len(splits.validation),
             test_count=len(splits.test),

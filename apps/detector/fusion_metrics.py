@@ -44,3 +44,14 @@ class FusionMetrics(DetectorMetrics):
             "Durable storage/provenance retries.",
             registry=self.registry,
         )
+        self.warmups = Counter(
+            "adis_fusion_statistical_warmup_total",
+            "Results fused while the statistical detector abstained during host warm-up.",
+            registry=self.registry,
+        )
+        self.retry_exhausted = Counter(
+            "adis_fusion_retry_exhausted_total",
+            "Transient retry budgets exhausted (worker stopped, input left uncommitted).",
+            ["dependency"],
+            registry=self.registry,
+        )

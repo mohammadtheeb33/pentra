@@ -209,7 +209,7 @@ services:
       retries: 10
 
   # --- ADIS services (profile "app"): docker compose --profile app up -d --build ------
-  # Both retry Kafka (and the database) on their own at startup; Docker restarts them
+  # Each retries Kafka (and the database) on its own at startup; Docker restarts them
   # if they ever exit. Topics must exist (make kafka-topics) and the database must be
   # migrated (make db-upgrade) first.
 
@@ -274,6 +274,52 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # Authoritative fusion: the only producer of final results on adis.anomalies. Needs
+  # approved active Isolation Forest and Autoencoder versions (FUSION_MODE=strict refuses
+  # to start without them) and their private artifacts: SUPABASE_URL and
+  # SUPABASE_SERVICE_ROLE_KEY come from .env (a stack on the host is reached through
+  # host.docker.internal). When a dependency stays down beyond the retry budget the
+  # worker exits with its input uncommitted and Docker restarts it.
+  fusion:
+    <<: *app
+    command: ["python", "-m", "apps.detector", "--fusion"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Reachable by Prometheus on the compose network only (no published port).
+      DETECTOR_HEALTH_HOST: 0.0.0.0
+      FUSION_HEALTH_PORT: 9107
+      # SUPABASE_DB_URL comes from .env; a database on the host is host.docker.internal.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:9107/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  immune-engine:
+    <<: *app
+    command: ["python", "-m", "apps.immune_engine", "run"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Reachable by Prometheus on the compose network only (no published port).
+      IMMUNE_HEALTH_HOST: 0.0.0.0
+      IMMUNE_HEALTH_PORT: 9108
+      # Recommendations only; shadow DQN off unless IMMUNE_DQN_ENABLED=true in .env.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:9108/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   kafka-data:

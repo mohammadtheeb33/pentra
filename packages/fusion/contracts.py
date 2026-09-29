@@ -19,6 +19,8 @@ from packages.statistical.result import StatisticalResult
 
 NAMESPACE = UUID("b83f71bf-738f-4d9a-9c74-8310084816c3")
 DetectorResult = InferenceResult | AEInferenceResult | StatisticalResult
+# "history_unavailable" is no longer produced (baseline outages are retried before any
+# result is saved); it remains readable in evidence stored by earlier versions.
 MissingReason = Literal[
     "not_loaded", "inference_failed", "history_unavailable", "insufficient_history"
 ]
@@ -28,7 +30,19 @@ ReasonCode = Literal[
     "HIGH_STATISTICAL_DEVIATION",
     "MULTI_MODEL_AGREEMENT",
     "DEGRADED_MODEL_SET",
+    "STATISTICAL_WARMUP",
 ]
+EXPECTED_ABSTENTIONS: frozenset[MissingReason] = frozenset({"insufficient_history"})
+"""Missing reasons that are normal operation (warm-up), not detector failures."""
+
+
+def refused_in_strict(policy: FusionPolicy, reason: MissingReason | None) -> bool:
+    """Whether strict mode must refuse a result because a detector is missing for ``reason``.
+
+    Under ``weighted-mean-v2`` only genuine failures are refused: statistical warm-up is
+    an expected abstention and fuses the remaining detectors. ``v1`` refused everything.
+    """
+    return policy.algorithm == "weighted-mean-v1" or reason not in EXPECTED_ABSTENTIONS
 
 
 def input_fingerprint(vector: EventFeatureVector) -> str:
@@ -154,7 +168,7 @@ class FusionResult(BaseModel):
     degraded: bool
     missing_detectors: Annotated[tuple[DetectorName, ...], Field(max_length=3)]
     effective_weights: dict[DetectorName, Score]
-    reason_codes: Annotated[tuple[ReasonCode, ...], Field(max_length=5)]
+    reason_codes: Annotated[tuple[ReasonCode, ...], Field(max_length=6)]
     model_versions: dict[DetectorName, ModelIdentity | None]
     detector_results: dict[DetectorName, Contribution]
     created_at: UtcDatetime
@@ -176,7 +190,11 @@ class FusionResult(BaseModel):
         if self.missing_detectors != missing or self.degraded != bool(missing):
             raise ValueError("fusion degradation disagrees with inputs")
         total = math.fsum(self.policy.weights[name] for name in DETECTORS if name not in missing)
-        if total <= 0 or (self.policy.mode == "strict" and missing):
+        refused = any(
+            refused_in_strict(self.policy, self.detector_results[name].missing_reason)
+            for name in missing
+        )
+        if total <= 0 or (self.policy.mode == "strict" and refused):
             raise ValueError("fusion evidence violates availability policy")
         for name, component_score in zip(
             DETECTORS, (self.if_score, self.ae_score, self.stat_score), strict=True
@@ -205,7 +223,7 @@ class FusionResult(BaseModel):
         return anomaly_id(self.feature_vector_id, self.fusion_version)
 
     def to_envelope(self, *, producer: str, trace_id: str) -> EventEnvelope:
-        """Distinguish final results from independent component events on the same topic."""
+        """The final ``detector.anomaly_fused`` event, the only kind on ``adis.anomalies``."""
         return EventEnvelope(
             event_id=self.id,
             event_type="detector.anomaly_fused",

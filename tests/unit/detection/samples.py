@@ -8,11 +8,13 @@ from ml.training.split import SplitPlan
 from packages.features import EventFeatureVector, FeatureVector
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
+# Three hours cannot cover the week: fixtures opt out of the calendar check explicitly.
 PLAN = SplitPlan(
     since=START,
     train_until=START + timedelta(minutes=90),
     validation_until=START + timedelta(minutes=135),
     test_until=START + timedelta(minutes=180),
+    require_calendar_coverage=False,
 )
 
 
@@ -41,6 +43,20 @@ def sample(index: int, *, attack: bool = False) -> EventFeatureVector:
         day_of_week=at.weekday(),
     )
     return EventFeatureVector.from_vector(uuid5(NAMESPACE_URL, f"adis-step23-test/{index}"), vector)
+
+
+# Nine days of hourly vectors: training covers every weekday and hour of day.
+WEEK_PLAN = SplitPlan(
+    since=START,
+    train_until=START + timedelta(days=7),
+    validation_until=START + timedelta(days=8),
+    test_until=START + timedelta(days=9),
+)
+
+
+def hourly(days: int = 9) -> list[EventFeatureVector]:
+    """One sample vector per hour for ``days`` days from ``START``."""
+    return [sample(hour * 60) for hour in range(days * 24)]
 
 
 def dataset() -> list[EventFeatureVector]:

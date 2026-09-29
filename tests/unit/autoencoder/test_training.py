@@ -1,5 +1,7 @@
 """Normal selection, train-only preprocessing, chronology, checkpointing and calibration."""
 
+import json
+from collections.abc import Sequence
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,18 +12,19 @@ from pydantic import ValidationError
 from torch import Tensor
 from torch.utils.data import DataLoader
 
-from ml.datasets.normal import select_normal
+from ml.datasets.normal import fingerprint, select_normal
 from ml.training.ae_checkpoint import BestCheckpoint
-from ml.training.autoencoder import AETrainingResult, _optimize, train
+from ml.training.autoencoder import AETrainingResult, _optimize, train, validation_subsets
 from ml.training.split import split_vectors
-from packages.autoencoder.metadata import AEParameters, NormalDataPolicy
+from packages.autoencoder.metadata import AEMetadata, AEParameters, NormalDataPolicy
 from packages.autoencoder.network import DenseAutoencoder, reconstruction_errors
 from packages.autoencoder.preprocessing import AEPreprocessor, ScalerMetadata, encoded_features
 from packages.autoencoder.weights import copy_state, load_weights
 from packages.detection.errors import ArtifactStorageError, InvalidScoreError
 from packages.detection.preprocessing import MATRIX_FEATURE_NAMES
+from packages.features import EventFeatureVector
 from tests.unit.autoencoder.conftest import PARAMETERS, POLICY
-from tests.unit.detection.samples import PLAN, dataset, sample
+from tests.unit.detection.samples import PLAN, WEEK_PLAN, dataset, hourly, sample
 
 
 def test_default_architecture_dimensions_and_local_seed() -> None:
@@ -83,25 +86,71 @@ def test_short_training_validation_and_calibration(trained_ae: AETrainingResult)
     assert meta.training.best_validation_loss == min(
         row.validation_loss for row in meta.training.history
     )
-    assert meta.training.best_validation_loss == pytest.approx(
-        trained_ae.normal_validation.reconstruction.mean
-    )
     assert meta.preprocessing.fitted_count == 90
-    assert meta.calibration.sample_count == 40
     assert trained_ae.validation.count == trained_ae.test.count == 40
     assert trained_ae.test.labeled is None
+    # ADIS-P2-011: the earlier half selects the checkpoint, the later half calibrates it.
     validation = split_vectors(dataset(), PLAN).validation
-    errors = [
-        row.reconstruction_error
-        for row in trained_ae.model.score_many([row.to_vector() for row in validation])
-    ]
-    assert meta.calibration.error_quantile == pytest.approx(np.quantile(errors, 0.99))
+    selection, calibration = validation[:20], validation[20:]
+    assert max(row.window_end for row in selection) < min(row.window_end for row in calibration)
+    assert (meta.training.normal_validation_count, meta.training.calibration_count) == (40, 20)
+    assert meta.calibration.sample_count == 20
+    assert meta.training.calibration_sha256 == fingerprint(calibration)
+
+    def errors(rows: Sequence[EventFeatureVector]) -> list[float]:
+        vectors = [row.to_vector() for row in rows]
+        return [row.reconstruction_error for row in trained_ae.model.score_many(vectors)]
+
+    assert meta.training.best_validation_loss == pytest.approx(np.mean(errors(selection)))
+    assert meta.calibration.error_quantile == pytest.approx(np.quantile(errors(calibration), 0.99))
     assert meta.calibration.normalize(meta.calibration.threshold) == 0.5
     assert meta.calibration.normalize(0) == 0
     assert meta.calibration.normalize(1e308) <= 1
     for invalid in (-1, float("nan"), float("inf")):
         with pytest.raises(InvalidScoreError):
             meta.calibration.normalize(invalid)
+
+
+def test_validation_subsets_are_chronological_and_disjoint() -> None:
+    rows = tuple(split_vectors(dataset(), PLAN).validation)
+
+    selection, calibration = validation_subsets(rows, 0.25)
+
+    assert (selection, calibration) == (rows[:30], rows[30:])
+    assert validation_subsets(rows, 0) == (rows, rows)
+    assert [len(part) for part in validation_subsets(rows, 0.9)] == [4, 36]
+    for too_few, fraction in ((rows[:3], 0.5), (rows[:4], 0.9), (rows[:5], 0.1)):
+        with pytest.raises(ValueError, match="model-selection and calibration"):
+            validation_subsets(too_few, fraction)
+
+
+def test_calibration_metadata_must_match_its_subset(trained_ae: AETrainingResult) -> None:
+    stored = json.loads(trained_ae.model.metadata.model_dump_json())
+    stored["training"]["calibration_count"] = 40  # claims every validation row
+
+    with pytest.raises(ValidationError, match="metadata disagree"):
+        AEMetadata.model_validate_json(json.dumps(stored))
+
+
+def test_artifacts_trained_before_the_calibration_split_still_load(
+    trained_ae: AETrainingResult,
+) -> None:
+    """A pre-ADIS-P2-011 manifest (no subset fields; calibrated on all rows) stays valid."""
+    legacy = json.loads(trained_ae.model.metadata.model_dump_json())
+    del legacy["parameters"]["calibration_fraction"]
+    del legacy["training"]["calibration_count"]
+    del legacy["training"]["calibration_sha256"]
+    for field in ("require_calendar_coverage", "training_weekdays", "training_hours"):
+        del legacy["provenance"][field]
+    legacy["calibration"]["sample_count"] = legacy["training"]["normal_validation_count"]
+
+    restored = AEMetadata.model_validate_json(json.dumps(legacy))
+
+    assert restored.training.calibration_count is None
+    assert restored.provenance.require_calendar_coverage is False
+    legacy["calibration"]["sample_count"] = 20  # but a subset was never recorded
+    with pytest.raises(ValidationError, match="metadata disagree"):
+        AEMetadata.model_validate_json(json.dumps(legacy))
 
 
 def test_scaler_statistics_are_training_only_and_serializable(trained_ae: AETrainingResult) -> None:
@@ -173,13 +222,29 @@ def test_labeled_attacks_are_excluded_from_fit_stopping_and_calibration() -> Non
     expected = AEPreprocessor.fit([row.to_vector() for row in selected.training])
     assert result.model.metadata.preprocessing == expected.metadata
     assert result.model.metadata.training.excluded_training_count == 2
-    assert result.model.metadata.calibration.sample_count == 38
+    assert result.model.metadata.training.normal_validation_count == 38
+    assert result.model.metadata.calibration.sample_count == 19
     assert result.model.metadata.training.labels_sha256 is not None
     assert result.test.labeled is not None
     assert result.test.labeled.roc_auc is not None
     assert 0 <= result.test.labeled.precision <= 1
     assert 0 <= result.test.labeled.recall <= 1
     assert 0 <= result.test.labeled.f1 <= 1
+
+
+def test_the_fitted_normal_cohort_must_cover_the_calendar() -> None:
+    """Coverage is checked on the rows actually fitted, not only on the whole split."""
+    records = hourly()
+    labels = {
+        row.id: int(row.features["day_of_week"] == 3 and row.window_end < WEEK_PLAN.train_until)
+        for row in records
+    }
+    policy = NormalDataPolicy(mode="labels", reason="Synthetic fixture ground truth")
+
+    all_normal = {row.id: 0 for row in records}
+    assert len(select_normal(records, WEEK_PLAN, policy, all_normal).training) == 168
+    with pytest.raises(ValueError, match=r"weekdays 6/7"):
+        select_normal(records, WEEK_PLAN, policy, labels)
 
 
 def test_normal_policy_is_explicit_and_labels_cannot_be_ignored() -> None:

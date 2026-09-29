@@ -5,7 +5,13 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from packages.features import EventFeatureVector
-from packages.fusion.contracts import Contribution, FusionResult, ReasonCode, input_fingerprint
+from packages.fusion.contracts import (
+    Contribution,
+    FusionResult,
+    ReasonCode,
+    input_fingerprint,
+    refused_in_strict,
+)
 from packages.fusion.errors import DetectorUnavailableError, InvalidDetectorResultError
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy
 
@@ -36,7 +42,12 @@ def fuse(
             raise InvalidDetectorResultError("scored detector lacks version traceability")
     missing = tuple(name for name in DETECTORS if signals[name].score is None)
     total = math.fsum(policy.weights[name] for name in DETECTORS if name not in missing)
-    if (policy.mode == "strict" and missing) or total <= 0:
+    refused = tuple(
+        name for name in missing if refused_in_strict(policy, signals[name].missing_reason)
+    )
+    if policy.mode == "strict" and refused:
+        raise DetectorUnavailableError("strict fusion refuses a genuinely unavailable detector")
+    if total <= 0:
         raise DetectorUnavailableError("fusion has insufficient available detector weight")
     effective = {
         name: 0.0 if name in missing else policy.weights[name] / total for name in DETECTORS
@@ -59,6 +70,10 @@ def fuse(
         reasons.append("MULTI_MODEL_AGREEMENT")
     if missing:
         reasons.append("DEGRADED_MODEL_SET")
+    if policy.algorithm != "weighted-mean-v1" and any(
+        signals[name].missing_reason == "insufficient_history" for name in missing
+    ):
+        reasons.append("STATISTICAL_WARMUP")
     return FusionResult(
         feature_vector_id=vector.id,
         event_id=vector.event_id,

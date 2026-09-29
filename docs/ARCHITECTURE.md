@@ -34,7 +34,7 @@ or is not explicitly authorized to test.
 | Normalizer | `apps/normalizer` | Consume accepted telemetry, normalize and deduplicate it, store it in PostgreSQL and publish it to `adis.security.events`; dead-letter invalid records. |
 | Feature generator | `apps/feature_generator` | Consume normalized events (`adis.security.events`), compute one behavioral feature vector per event with rolling per-host state (`packages/features`), store it in PostgreSQL and publish it to `adis.features`. |
 | Detector | `apps/detector` | Consume feature vectors (`adis.features`), run IF/AE/statistics, fuse their scores and persist/publish authoritative anomaly results. |
-| Immune engine | `apps/immune_engine` | Recognize previously observed threats (DBSCAN / K-Means clustering, signature matching) and maintain immune memory. |
+| Immune engine | `apps/immune_engine` | Turn final fused anomalies into threat context (open or join per-host threats, with lineage) and record the authoritative rule recommendation and an optional shadow DQN recommendation per anomaly. Recognize previously observed threats (DBSCAN clustering today; signature matching later) and maintain immune memory. |
 | Response engine | `apps/response_engine` | Learn defensive policies (Deep Q-Network), select responses, and execute them only when not in dry-run and only against the isolated lab. |
 | API | `apps/api` | FastAPI REST and WebSocket interface for the dashboard and operators: authentication, authorization, rate limiting. |
 | Frontend | `frontend` | Next.js realtime dashboard (React, TypeScript, Tailwind, shadcn/ui, Recharts, Cytoscape.js). |
@@ -68,6 +68,12 @@ flowchart LR
 Every edge labelled with a topic is Kafka (see §5, *Event transport*). Agents never hold
 Kafka credentials: they reach Kafka only through the ingestion API.
 
+The diagram is the target. As of Phase 3, the immune engine consumes `adis.anomalies`
+and writes threats, threat lineage and recommendations to PostgreSQL. It publishes
+nothing yet: no `adis.threats` records and no records on `adis.responses`. Which
+recommendations the Phase 4 response engine reads, and over which transport, is OD-33.
+Redis is not used by the immune engine yet.
+
 ### Objective-to-component mapping
 
 | # | Objective | Owner |
@@ -79,11 +85,11 @@ Kafka credentials: they reach Kafka only through the ingestion API.
 | 5 | Detect anomalies | `apps/detector`, models from `ml/training` |
 | 6 | Calculate threat scores | `apps/detector` |
 | 7 | Recognize previously observed threats | `apps/immune_engine` |
-| 8 | Learn defensive policies | `apps/response_engine`, `ml/training` |
+| 8 | Learn defensive policies | `apps/response_engine`, `ml/training`; offline environment `ml/rl` ([REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md)); recommendation-only DQN `packages/dqn`, `ml/training/dqn` ([DQN.md](DQN.md)) |
 | 9 | Select defensive responses | `apps/response_engine` |
 | 10 | Store immune memory | `packages/database` (truth), `packages/redis` (cache) |
 | 11 | Realtime dashboard | `apps/api`, `frontend` |
-| 12 | Measure decision quality and safety | `ml/evaluation`, decision records in `packages/database` |
+| 12 | Measure decision quality and safety | `ml/evaluation` (rule-versus-DQN policy evaluation and acceptance gates: `ml/evaluation/policies`, [POLICY_EVALUATION.md](POLICY_EVALUATION.md)), decision records in `packages/database` |
 
 ## 5. Sources of truth
 
@@ -337,8 +343,9 @@ The path from normalized events to detection; the full reference is
 ### Isolation Forest detection (Step 2.3)
 
 The implemented path is `adis.features` → `apps/detector` → per-model scores on
-`adis.anomalies` (`detector.isolation_forest_scored`, version 1). Every vector gets a
-score; this is not a fused threat assessment. Full reference: [ISOLATION_FOREST.md](ISOLATION_FOREST.md).
+`adis.detector.scores` (`detector.isolation_forest_scored`, version 1; until the
+pre-Phase-3 remediation they shared `adis.anomalies`). Every vector gets a score; this
+is not a fused threat assessment. Full reference: [ISOLATION_FOREST.md](ISOLATION_FOREST.md).
 
 - `packages/detection` holds shared preprocessing, inference, result models,
   normalization and artifact I/O. `ml/training` fits models and `ml/evaluation`
@@ -402,8 +409,8 @@ authoritative; no Redis state, new table, trained artifact or second model regis
 
 `apps.detector --statistical` shares the existing worker/pipeline lifecycle via an async
 runtime interface, with separate consumer group and health port. It emits
-`detector.statistical_scored` on `adis.anomalies`; Isolation Forest keeps its existing
-event contract and registry workflow. They do not combine scores. See
+`detector.statistical_scored` on `adis.detector.scores`; Isolation Forest keeps its
+existing event contract and registry workflow. They do not combine scores. See
 [STATISTICAL_DETECTOR.md](STATISTICAL_DETECTOR.md) for math, replay/retention limits,
 database failure behavior and bounded explanations. Step 2.7 consumes this same public result contract.
 
@@ -463,12 +470,42 @@ The row doubles as the outbox: bounded scans on normal/idle polls recover pendin
 publications across policy changes and input retention. Replays never replace the
 saved evidence. Kafka is at least once; duplicates retain identical envelopes/IDs.
 
-Final events are `detector.anomaly_fused` v1 on `adis.anomalies`, keyed by host.
-Independent component event types remain available; downstream final-result consumers
-filter by event type. Database/Kafka outages retry; model/integrity failures stop with
-uncommitted input. Port 9107 exposes health/readiness and bounded-label metrics.
-See [FUSION.md](FUSION.md) for strict warm-up implications, version/replay semantics,
-retention ordering, evidence schema and limits. Phase 3 remains unimplemented.
+Final events are `detector.anomaly_fused` v1 on `adis.anomalies`, keyed by host; it is
+the only event type published there, and the only detection output later stages may
+consume. Component events go to the diagnostic `adis.detector.scores`. Under the default
+strict policy (`weighted-mean-v2`) statistical warm-up is an expected abstention: a new
+host is fused from IF and AE and flagged `degraded` with `STATISTICAL_WARMUP`.
+Database/Kafka outages (including during the statistical history read) are retried with
+a bounded budget before anything is saved, never turned into degraded results; after the
+budget the worker exits uncommitted. Inputs that can never be scored (a source that never
+commits, integrity failures) are quarantined to `adis.deadletter`; genuine model/storage
+failures stop with uncommitted input. Port 9107 exposes health/readiness and
+bounded-label metrics; the compose `app` profile runs the worker as `fusion`.
+See [FUSION.md](FUSION.md) for the failure classification, version/replay semantics,
+retention ordering, evidence schema and limits.
+
+### Immune engine runtime (Phase 3)
+
+`python -m apps.immune_engine run` consumes `adis.anomalies` on its own group
+([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)). The intake (`packages/immune`) accepts only
+`detector.anomaly_fused` v1 whose identity matches its payload; component scores and
+malformed records are dead-lettered. Each accepted anomaly is verified against its
+stored `anomaly_results` row, or quarantined. Then, in one transaction under a per-host
+advisory lock:
+
+1. the anomaly opens or joins a threat, or relates to none below
+   `IMMUNE_THREAT_MIN_SCORE` (`threat_anomalies` records the relation);
+2. the rule policy (`packages/response`) records the authoritative recommendation, with
+   every input and its source;
+3. an explicitly activated DQN records a shadow recommendation with the operator gates it
+   would violate.
+
+Alembic `9c4e2b7a1d35` adds the append-only `threat_anomalies`, `policy_decisions` and
+`cluster_noise` tables. Delivery is at least once and idempotent: offsets are committed
+after the transaction or the dead letter, and unique keys make replays no-ops. Database
+and broker outages are retried within a budget, then the worker stops uncommitted.
+Port 9108 serves health, readiness and metrics; the compose `app` profile runs the
+worker as `immune-engine`. Nothing is executed.
 
 ### Event transport (`packages/events`, `packages/kafka`)
 
@@ -482,8 +519,10 @@ retention ordering, evidence schema and limits. Phase 3 remains unimplemented.
     `RAW_TELEMETRY_TOPICS`);
   - the normalized stream `adis.security.events` (`NORMALIZED_EVENTS_TOPIC`);
   - per-event feature vectors, `adis.features` (`FEATURE_VECTORS_TOPIC`);
-  - one topic per later pipeline stage (`adis.anomalies`, `adis.threats`,
-    `adis.responses`);
+  - diagnostic per-detector component scores, `adis.detector.scores`
+    (`DETECTOR_SCORES_TOPIC`), consumed by no decision-making stage;
+  - one topic per later pipeline stage (`adis.anomalies`, final fused results only,
+    `FINAL_ANOMALIES_TOPIC`; `adis.threats`, `adis.responses`);
   - `adis.deadletter`.
   - Broker auto-creation is disabled. `scripts/kafka_create_topics.py` creates missing
     topics from `KAFKA_TOPIC_*` settings and never alters existing ones.
@@ -522,6 +561,30 @@ retention ordering, evidence schema and limits. Phase 3 remains unimplemented.
   (see §11).
 - Every automated decision is persisted with its inputs, scores, selected action, dry-run
   flag and outcome, so its quality and safety can be measured (objective 12).
+- **Policy is separate from execution.** The deterministic baseline policy
+  (`packages/response`, [RESPONSE_POLICY.md](RESPONSE_POLICY.md)) is a pure library.
+  It returns recommendations (`execution="recommendation_only"`, disruptive decisions
+  flagged) and imports nothing that could act; a test enforces this. It was built ahead
+  of Phase 3 at the owner's request. The immune engine records its recommendations as
+  authoritative decisions (`adis.policy_decisions`, `execution = 'recommendation_only'`
+  by CHECK). Executing a recommendation is Phase 4 `apps/response_engine` work behind
+  `DRY_RUN` and the lab allowlist (OD-6).
+- **Learned policies only recommend, and only in shadow.** The DQN (`packages/dqn`,
+  [DQN.md](DQN.md)) returns recommendations with Q-values. Its artifact cannot declare
+  an execution mode other than `recommendation_only`, and it imports nothing that can
+  act. Training only seals it. It becomes a candidate only by passing configurable
+  acceptance gates against the rule policy
+  ([POLICY_EVALUATION.md](POLICY_EVALUATION.md)), and nothing under `ml/` activates a
+  model. Only the immune engine loads it, only with `IMMUNE_DQN_ENABLED=true`, and only
+  an explicitly activated version. Its decisions are stored with `role = 'shadow'` (a
+  CHECK forbids an authoritative DQN) and with the operator gates they would violate
+  (`packages/response/gates.py`). All of this is enforced by tests.
+- **Learning is offline.** The reinforcement-learning environment (`ml/rl`,
+  [REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md)) only accepts simulated or
+  historical episode sources and scores action labels; it cannot execute anything,
+  imports nothing that reaches Kafka, a database or the network, and no service imports
+  it (all enforced by tests). No agent is ever trained through actions on a real
+  system.
 
 ## 7. Security architecture
 
@@ -578,8 +641,10 @@ The full variable reference is in [DEVELOPMENT.md](DEVELOPMENT.md#configuration)
 - **Metrics.** Prometheus metrics (`PROMETHEUS_ENABLED`) from the API (`/metrics` on
   its port) and the normalizer (`/metrics` on its health listener), each in its own
   registry (`packages.observability.metrics`, no global state). The local Prometheus
-  scrapes the compose `app` profile's `api` and `normalizer`, and Grafana provisions the
-  *ADIS ingestion pipeline* dashboard. Alerting rules are still to come (Phase 6).
+  scrapes the compose `app` profile's `api`, `normalizer`, `feature-generator` and
+  `fusion`, and Grafana provisions the *ADIS ingestion pipeline* dashboard (ingestion,
+  normalizer, feature generator and fusion rows; a unit test checks every panel query
+  against the exported metrics). Alerting rules are still to come (Phase 6).
 - **Event lifecycle.** With `LOG_EVENT_LIFECYCLE=true`, each event is logged when the API
   accepts it and when the normalizer stores it (or suppresses it as a duplicate), with
   `event_id` and `trace_id`; dead letters carry them too when they can be read.
@@ -600,9 +665,14 @@ packages/        shared libraries (never import apps/*)
   statistical/   pure host deviation scoring and authoritative causal history (Step 2.5)
   autoencoder/   PyTorch network, fitted preprocessing, reconstruction/calibration and artifacts (Step 2.6)
   fusion/        validated weighted scoring, versioned evidence and durable result/outbox access (Step 2.7)
+  clustering/    threat clustering: cluster-features-v1, DBSCAN runs, explanations, quality (Phase 3; addition to CLAUDE.md structure: shared by the immune engine and offline evaluation)
+  threats/       threat contracts: statuses, severities, request/response schemas, cursors (Phase 3; addition to CLAUDE.md structure: shared by the repository, the immune engine and the API)
+  dqn/           DQN contract, observation encoding, Q network, artifact and recommendation-only inference (Phase 3; loaded in shadow by the immune engine without ml/)
+  immune/        Phase 2 → Phase 3 intake contract and policy-input context (Phase 3; addition to CLAUDE.md structure: pure, shared by the immune engine and its tests)
+  response/      deterministic baseline response policy and operator gate checks: explainable recommendations only, no I/O (addition to CLAUDE.md structure: shared by the immune engine, the future response engine and offline policy evaluation, which cannot import apps/*)
   observability/ JSON logging, correlation context, redaction, request middleware
   kafka/         topics, producer, consumer, retries, dead letters (depends on events)
-ml/              offline ML (may import packages/*; services load artifacts, not training code)
+ml/              offline ML (may import packages/*; services load artifacts, not training code); ml/rl: offline RL environment
 frontend/        Next.js dashboard
 infrastructure/  docker, kafka, prometheus, grafana configuration
 supabase/        Supabase-platform migrations (Supabase CLI)
@@ -646,4 +716,9 @@ libraries.
 | OD-25 | Missing telemetry versus inactivity | `zero_when_empty` features cannot tell an idle host from one without that telemetry. Today's agent emits no process events, so the process features are always 0. Proposed: per-host source-coverage indicators (which categories reported recently) next to the vector, and models trained only on hosts with the relevant sources. |
 | OD-26 | Host-relative direction | Flow fields are relative to the flow's source, not to the host. `bytes_sent_5m` mixes the host's uploads with its peers' uploads to it, and `unique_source_ips_5m` includes the host's own address for outbound flows. Host-relative features need an inventory of host addresses (e.g. reported at agent registration). |
 | OD-27 | Calendar time zone | `hour_of_day` and `day_of_week` use UTC. A site's working hours would need a per-host or per-site time zone, and the time zone would have to be recorded in the vector to keep it reproducible. |
+| OD-29 | Threat status transitions | `adis.threats` accepts any status change, including reopening `resolved`/`false_positive`. Who may move a threat between states (automation vs analysts), which transitions are allowed, and whether transitions are journaled (like `model_version_events`) belong to the investigation workflow, still to be designed. The immune engine only opens threats and joins `open` or `investigating` ones; it never changes a status. |
+| OD-30 | Threat clusters | **Resolved (2026-09-27):** a persisted cluster is an immutable per-run snapshot (`cluster_runs`, `clusters`, `cluster_members`; content-addressed ids); `threats.cluster_id` references `clusters.id` with `SET NULL` and an index, and clustering points threats at their dominant cluster unless they reference a newer run's. Still open: lineage linking a campaign's clusters across consecutive runs (for example by member overlap). See [CLUSTERING.md](CLUSTERING.md). |
 | OD-28 | Rolling feature state location | **Resolved (2026-09-26):** in process, rebuilt from `security_events`. Kafka keys the input by host, so no state needs sharing; exact windows need per-event records rather than bucketed Redis counters; and Redis content must be reconstructible from PostgreSQL anyway. Revisit if features span hosts (then Redis sorted sets per key). |
+| OD-31 | Historical RL episodes | `ml/rl` replays labelled `HistoricalStep` records, but ADIS has no exporter from stored events, anomaly results, threats and analyst verdicts (for example `false_positive`) to such records, and no labelled dataset. Replay is non-reactive, so a new policy's long-run value on recorded data needs off-policy evaluation (for example importance sampling over logged baseline decisions, which requires persisted decisions and their propensities). Decide the export contract, labelling authority and evaluation method before training on historical data. See [REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md). |
+| OD-32 | Serving learned recommendations | **Partly resolved (2026-09-27, Phase 3 remediation):** the immune engine builds the DQN observation from the feature vector and the DQN's own shadow history, with the encoding recorded in the artifact (`packages/dqn/observation.py`, parity-tested). `gate_violations` checks every DQN decision against the operator gates (confidence minimums, isolation corroboration and criticality limit, the honeypot opt-in and its limits, and disruption beyond the rule decision). Rule and DQN decisions are stored side by side with their inputs and sources. Still open: the reward's trade-off between missed attack steps and false alarms (the reference DQN fails the default gates on unsafe actions and missed attack steps; [POLICY_EVALUATION.md](POLICY_EVALUATION.md)); the response success rate, which is the training prior until responses execute; and whether a DQN may ever be authoritative. |
+| OD-33 | Recommendation hand-off to the response engine | The immune engine persists recommendations in `adis.policy_decisions` but publishes nothing. Phase 4 must decide whether the response engine reads authoritative decisions from the table (an outbox, as fusion does) or from a Kafka topic (`adis.responses` or a new recommendation topic), with which payload and version, and how its dry-run action records reference the decision. Recommended: an outbox on `policy_decisions` published as a versioned event, so PostgreSQL stays the source of truth. |

@@ -98,6 +98,15 @@ class FeatureGeneratorService:
             initial_backoff_seconds=settings.feature_generator_retry_initial_backoff_seconds,
             max_backoff_seconds=settings.feature_generator_retry_max_backoff_seconds,
         )
+        consumer = KafkaBatchConsumer.from_settings(
+            settings,
+            topics=(NORMALIZED_EVENTS_TOPIC,),
+            group_id=settings.feature_generator_consumer_group,
+            client_id=settings.app_name,
+            poll_timeout_ms=settings.feature_generator_poll_timeout_ms,
+            max_records=settings.feature_generator_batch_max_records,
+            idle_calls=True,
+        )
         pipeline = FeatureGenerationPipeline(
             store=DatabaseFeatureStore(database),
             publisher=KafkaFeatureVectorPublisher(
@@ -114,15 +123,7 @@ class FeatureGeneratorService:
             idle_host_seconds=settings.feature_generator_idle_host_seconds,
             log_events=settings.log_event_lifecycle,
             metrics=metrics,
-        )
-        consumer = KafkaBatchConsumer.from_settings(
-            settings,
-            topics=(NORMALIZED_EVENTS_TOPIC,),
-            group_id=settings.feature_generator_consumer_group,
-            client_id=settings.app_name,
-            poll_timeout_ms=settings.feature_generator_poll_timeout_ms,
-            max_records=settings.feature_generator_batch_max_records,
-            idle_calls=True,
+            caught_up=consumer.is_caught_up,
         )
         return cls(
             consumer=consumer,
