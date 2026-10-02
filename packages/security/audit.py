@@ -1,7 +1,8 @@
 """The audit trail's contract: event vocabulary, entries and safe metadata (no I/O).
 
-Audit records are the persistent accountability history of the response system: who did
-what to which response, from which state to which, under which configuration. They are
+Audit records are the persistent accountability history of the response system and of
+immune memory: who did what to which response or memory, from which state to which,
+under which configuration. They are
 not application logs (operational, ephemeral) and not defensive events (the per-host
 security journal). Persistence is ``adis.audit_log`` through
 ``packages.database.repositories.AuditRepository``, which can only append and read.
@@ -46,8 +47,15 @@ AuditEventType = Literal[
     "alert.acknowledged",
     "config.loaded",
     "config.changed",
+    "memory.created",
+    "memory.encounter_appended",
+    "memory.encounter_retracted",
+    "memory.false_positive_learned",
+    "memory.aggregate_updated",
+    "memory.best_action_changed",
+    "memory.rebuilt",
 ]
-"""Every event the response system audits."""
+"""Every event the response system and immune memory audit."""
 
 AUDIT_EVENT_TYPES: Final[tuple[AuditEventType, ...]] = (
     "response.requested",
@@ -74,9 +82,16 @@ AUDIT_EVENT_TYPES: Final[tuple[AuditEventType, ...]] = (
     "alert.acknowledged",
     "config.loaded",
     "config.changed",
+    "memory.created",
+    "memory.encounter_appended",
+    "memory.encounter_retracted",
+    "memory.false_positive_learned",
+    "memory.aggregate_updated",
+    "memory.best_action_changed",
+    "memory.rebuilt",
 )
 
-AuditResourceType = Literal["response", "approval", "alert", "configuration"]
+AuditResourceType = Literal["response", "approval", "alert", "configuration", "immune_memory"]
 
 MAX_AUDIT_JSON_BYTES: Final = 8_192
 """Upper bound of each JSON part (states, metadata) of one entry."""
@@ -106,8 +121,8 @@ class AuditEntry(BaseModel):
     """One audit record, ready to append.
 
     ``actor_id`` is ``system:<name>`` for a system principal, else an operator id.
-    ``resource_id`` identifies the changed resource (a response, approval or alert id, or
-    a configuration fingerprint). The other ids make the entry findable from any point of
+    ``resource_id`` identifies the changed resource (a response, approval, alert or memory
+    id, or a configuration fingerprint). The other ids make the entry findable from any point of
     the lineage (trace, threat, decision, response).
     """
 

@@ -18,6 +18,7 @@ from packages.database.models.immune import (
 )
 from packages.database.models.immune_memory import (
     ImmuneMemoryEncounterRecord,
+    ImmuneMemoryLearningRecord,
     ImmuneMemoryRecord,
     ThreatFingerprintRecord,
 )
@@ -53,6 +54,7 @@ __all__ = [
     "ExecutionEligibilityRecord",
     "FeatureVectorRecord",
     "ImmuneMemoryEncounterRecord",
+    "ImmuneMemoryLearningRecord",
     "ImmuneMemoryRecord",
     "ModelStatus",
     "ModelVersionEventRecord",

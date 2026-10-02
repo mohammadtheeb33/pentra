@@ -10,6 +10,10 @@
   locks the memory row and replaces the threat's old contribution by the new one,
   appending the encounter with the next sequence and the new revision. Equal evidence
   appends nothing. Encounters are never updated.
+- **Learning.** The authoritative facts learning reads (threat, responses), the learner's
+  bookkeeping (``immune_memory_learning``) and the candidates query: classified, settled
+  threats with no unfinished response that changed since they were learned, and learned
+  threats that were reopened.
 
 Like every repository, this one never commits.
 """
@@ -20,17 +24,20 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID, uuid5
 
-from sqlalchemy import Row, Table, func, select, update
+from sqlalchemy import Row, Table, and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
     AnomalyResultRecord,
     FeatureVectorRecord,
     ImmuneMemoryEncounterRecord,
+    ImmuneMemoryLearningRecord,
     ImmuneMemoryRecord,
+    ResponseActionRecord,
     SecurityEventRecord,
     ThreatAnomalyRecord,
     ThreatFingerprintRecord,
+    ThreatRecord,
 )
 from packages.database.repository import Repository
 from packages.immune_memory import (
@@ -54,11 +61,18 @@ from packages.immune_memory import (
     require_supported,
     sample_success,
 )
+from packages.immune_memory.learning import (
+    FINAL_STATUSES,
+    UNFINISHED_RESPONSE_STATUSES,
+    ResponseFacts,
+    ThreatFacts,
+)
 
 FINGERPRINT_NAMESPACE: Final = UUID("bb0bd42f-0b79-4532-9b66-bc51eccf66ac")
 MAX_TRACE: Final = 10_000
 _MEMORY: Final[Table] = ImmuneMemoryRecord.__table__  # type: ignore[assignment]
 _ENCOUNTERS: Final[Table] = ImmuneMemoryEncounterRecord.__table__  # type: ignore[assignment]
+_LEARNING: Final[Table] = ImmuneMemoryLearningRecord.__table__  # type: ignore[assignment]
 
 
 class MemoryConflictError(RuntimeError):
@@ -197,6 +211,19 @@ class AppendResult:
         """Whether the best action differs from before (a new memory counts from none)."""
         before = None if self.previous is None else self.previous.best_action
         return self.changed and before != self.memory.best_action
+
+
+@dataclass(frozen=True, slots=True)
+class LearningState:
+    """What the learner last concluded about a threat, and the watermarks it saw."""
+
+    threat_id: UUID
+    memory_id: UUID
+    encounter_id: UUID
+    classification: Classification
+    evidence_sha256: str
+    threat_updated_at: datetime
+    responses_updated_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -567,6 +594,248 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
             first_seen=span[0],
             last_seen=span[1],
         )
+
+    # --- learning (5.4) ---------------------------------------------------------------------
+
+    async def database_now(self) -> datetime:
+        """The database clock (``updated_at`` columns use it)."""
+        now: datetime = (await self.session.execute(select(func.now()))).scalar_one()
+        return now
+
+    async def threat_facts(self, threat_id: UUID) -> ThreatFacts | None:
+        """The threat as learning reads it, or ``None``."""
+        row = (
+            await self.session.execute(
+                select(
+                    ThreatRecord.id,
+                    ThreatRecord.host_id,
+                    ThreatRecord.status,
+                    ThreatRecord.severity,
+                    ThreatRecord.threat_type,
+                    ThreatRecord.first_seen,
+                    ThreatRecord.last_seen,
+                    ThreatRecord.updated_at,
+                ).where(ThreatRecord.id == threat_id)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return ThreatFacts(
+            id=row.id,
+            host_id=row.host_id,
+            status=row.status,
+            severity=row.severity,
+            threat_type=row.threat_type,
+            first_seen=row.first_seen,
+            last_seen=row.last_seen,
+            updated_at=row.updated_at,
+        )
+
+    async def response_facts(self, threat_id: UUID) -> list[ResponseFacts]:
+        """Every Phase 4 response of the threat, oldest first."""
+        rows = await self.session.execute(
+            select(
+                ResponseActionRecord.id,
+                ResponseActionRecord.action_type,
+                ResponseActionRecord.status,
+                ResponseActionRecord.status_reason,
+                ResponseActionRecord.dry_run,
+                ResponseActionRecord.started_at,
+                ResponseActionRecord.created_at,
+                ResponseActionRecord.updated_at,
+                ResponseActionRecord.rollback_requested_by,
+            )
+            .where(ResponseActionRecord.threat_id == threat_id)
+            .order_by(ResponseActionRecord.created_at, ResponseActionRecord.id)
+        )
+        return [
+            ResponseFacts(
+                id=row.id,
+                action_type=row.action_type,
+                status=row.status,
+                status_reason=row.status_reason,
+                dry_run=row.dry_run,
+                started_at=row.started_at,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+                rollback_requested_by=row.rollback_requested_by,
+            )
+            for row in rows.all()
+        ]
+
+    async def learning_state(
+        self, threat_id: UUID, *, fingerprint_version: int = CURRENT_BEHAVIOR_VERSION
+    ) -> LearningState | None:
+        """What the learner last concluded about the threat under the scheme, if anything."""
+        row = (
+            await self.session.execute(
+                select(_LEARNING).where(
+                    _LEARNING.c.threat_id == threat_id,
+                    _LEARNING.c.fingerprint_type == "behavior",
+                    _LEARNING.c.fingerprint_version == fingerprint_version,
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        mapping = row._mapping
+        return LearningState(
+            threat_id=mapping["threat_id"],
+            memory_id=mapping["memory_id"],
+            encounter_id=mapping["encounter_id"],
+            classification=mapping["classification"],
+            evidence_sha256=mapping["evidence_sha256"],
+            threat_updated_at=mapping["threat_updated_at"],
+            responses_updated_at=mapping["responses_updated_at"],
+        )
+
+    async def save_learning(
+        self,
+        fingerprint: Fingerprint,
+        encounter: EncounterRow,
+        *,
+        threat_updated_at: datetime,
+        responses_updated_at: datetime | None,
+    ) -> None:
+        """Record the threat's current encounter and the watermarks the learner saw."""
+        values = {
+            "memory_id": encounter.memory_id,
+            "encounter_id": encounter.id,
+            "classification": encounter.classification,
+            "evidence_sha256": encounter.evidence_sha256,
+            "threat_updated_at": threat_updated_at,
+            "responses_updated_at": responses_updated_at,
+            "evaluated_at": func.now(),
+        }
+        await self.session.execute(
+            insert(_LEARNING)
+            .values(
+                threat_id=encounter.threat_id,
+                fingerprint_type=fingerprint.fingerprint_type,
+                fingerprint_version=fingerprint.fingerprint_version,
+                **values,
+            )
+            .on_conflict_do_update(
+                index_elements=["threat_id", "fingerprint_type", "fingerprint_version"],
+                set_=values,
+            )
+        )
+
+    async def learning_candidates(
+        self,
+        *,
+        settle_seconds: float,
+        limit: int,
+        fingerprint_version: int = CURRENT_BEHAVIOR_VERSION,
+    ) -> list[UUID]:
+        """Threats the learner should evaluate now, least recently changed first.
+
+        - classified (``resolved``, ``false_positive``), settled, with an opening anomaly
+          and no unfinished response, and either never learned or changed (the threat or
+          one of its responses) since it was;
+        - or learned, not retracted, and no longer classified (reopened), once settled.
+        """
+        if not 1 <= limit <= MAX_TRACE:
+            raise ValueError(f"limit must be between 1 and {MAX_TRACE}")
+        threats = ThreatRecord.__table__
+        responses = ResponseActionRecord.__table__
+        learning = _LEARNING
+        settled = threats.c.updated_at <= func.now() - func.make_interval(
+            0, 0, 0, 0, 0, 0, float(settle_seconds)
+        )
+        latest_response = (
+            select(func.max(responses.c.updated_at))
+            .where(responses.c.threat_id == threats.c.id)
+            .scalar_subquery()
+        )
+        unfinished = (
+            select(responses.c.id)
+            .where(
+                responses.c.threat_id == threats.c.id,
+                responses.c.status.in_(UNFINISHED_RESPONSE_STATUSES),
+            )
+            .exists()
+        )
+        opened = (
+            select(ThreatAnomalyRecord.anomaly_result_id)
+            .where(
+                ThreatAnomalyRecord.threat_id == threats.c.id,
+                ThreatAnomalyRecord.relation == "opened",
+            )
+            .exists()
+        )
+        classified = threats.c.status.in_(FINAL_STATUSES)
+        to_learn = and_(
+            classified,
+            opened,
+            ~unfinished,
+            or_(
+                learning.c.threat_id.is_(None),
+                learning.c.threat_updated_at.is_distinct_from(threats.c.updated_at),
+                learning.c.responses_updated_at.is_distinct_from(latest_response),
+            ),
+        )
+        to_retract = and_(
+            ~classified,
+            learning.c.threat_id.is_not(None),
+            learning.c.classification != "retracted",
+        )
+        statement = (
+            select(threats.c.id)
+            .select_from(
+                threats.outerjoin(
+                    learning,
+                    and_(
+                        learning.c.threat_id == threats.c.id,
+                        learning.c.fingerprint_type == "behavior",
+                        learning.c.fingerprint_version == fingerprint_version,
+                    ),
+                )
+            )
+            .where(settled, or_(to_learn, to_retract))
+            .order_by(threats.c.updated_at, threats.c.id)
+            .limit(limit)
+        )
+        return list((await self.session.execute(statement)).scalars())
+
+    async def store_recomputed(
+        self, memory: MemorySnapshot, recomputed: Recomputed
+    ) -> MemorySnapshot:
+        """Write a recomputed aggregate (rebuild), one revision later; returns the result.
+
+        Raises:
+            MemoryConflictError: The memory changed since ``memory`` was read under lock.
+        """
+        first_seen = recomputed.first_seen or memory.first_seen
+        last_seen = recomputed.last_seen or memory.last_seen
+        changed = await self.session.execute(
+            update(_MEMORY)
+            .where(_MEMORY.c.id == memory.memory_id, _MEMORY.c.revision == memory.revision)
+            .values(
+                first_seen=min(first_seen, memory.first_seen),
+                last_seen=max(last_seen, memory.last_seen),
+                best_action=recomputed.aggregate.best_action,
+                revision=memory.revision + 1,
+                **_counters(recomputed.aggregate),
+            )
+        )
+        if getattr(changed, "rowcount", 0) != 1:
+            raise MemoryConflictError("the memory changed under its row lock")
+        stored = await self.memory(memory.fingerprint)
+        if stored is None:  # pragma: no cover - locked in this transaction
+            raise MemoryConflictError("the memory vanished under its row lock")
+        return stored
+
+    async def memories(
+        self, *, limit: int = 1_000, after: UUID | None = None
+    ) -> list[MemorySnapshot]:
+        """Every memory, by id (keyset pages), for rebuilds and inspection."""
+        if not 1 <= limit <= MAX_TRACE:
+            raise ValueError(f"limit must be between 1 and {MAX_TRACE}")
+        statement = select(_MEMORY).order_by(_MEMORY.c.id).limit(limit)
+        if after is not None:
+            statement = statement.where(_MEMORY.c.id > after)
+        return [_snapshot(row) for row in (await self.session.execute(statement)).all()]
 
 
 def _stored(row: ThreatFingerprintRecord, *, created: bool) -> StoredFingerprint:

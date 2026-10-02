@@ -19,7 +19,11 @@ from packages.database import ADIS_SCHEMA, Base, models
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _TABLE = re.compile(r"CREATE TABLE (?P<name>\S+) \((?P<body>.*?)\n\)", re.DOTALL)
-_ADDED = re.compile(r"^ALTER TABLE (?P<name>\S+) ADD (?P<clause>CONSTRAINT .*);$", re.MULTILINE)
+_ALTERED = re.compile(
+    r"^ALTER TABLE (?P<name>\S+) "
+    r"(?:ADD (?P<clause>CONSTRAINT .*)|DROP CONSTRAINT (?P<dropped>\S+));$",
+    re.MULTILINE,
+)
 _DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]
 
 
@@ -45,8 +49,13 @@ def _table_lines(sql: str) -> dict[str, set[str]]:
         match["name"]: {_normalize(line) for line in match["body"].splitlines() if line.strip()}
         for match in _TABLE.finditer(sql)
     }
-    for match in _ADDED.finditer(sql):  # schema evolution: ALTER TABLE ... ADD CONSTRAINT
-        tables[match["name"]].add(_normalize(match["clause"]))
+    # Schema evolution, in order: ALTER TABLE ... ADD CONSTRAINT / DROP CONSTRAINT.
+    for match in _ALTERED.finditer(sql):
+        lines = tables[match["name"]]
+        if match["clause"] is not None:
+            lines.add(_normalize(match["clause"]))
+        else:
+            lines -= {line for line in lines if line.startswith(f"CONSTRAINT {match['dropped']} ")}
     return tables
 
 
@@ -111,6 +120,7 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.threat_fingerprints",
         "adis.immune_memory",
         "adis.immune_memory_encounters",
+        "adis.immune_memory_learning",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -149,6 +159,7 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "threat_fingerprints",
         "immune_memory",
         "immune_memory_encounters",
+        "immune_memory_learning",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 

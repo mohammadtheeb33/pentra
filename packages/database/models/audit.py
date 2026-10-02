@@ -1,4 +1,4 @@
-"""The append-only audit trail of the response system (``adis.audit_log``).
+"""The append-only audit trail of responses and immune memory (``adis.audit_log``).
 
 Triggers refuse every ``UPDATE``, and refuse ``DELETE`` and ``TRUNCATE`` unless the
 session sets ``adis.audit_retention = 'on'`` (the retention hook). Rows carry the ids of
@@ -16,7 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from packages.database.base import Base
 
-RESOURCE_CHECK = "resource_type IN ('response', 'approval', 'alert', 'configuration')"
+RESOURCE_CHECK = (
+    "resource_type IN ('response', 'approval', 'alert', 'configuration', 'immune_memory')"
+)
 
 
 class AuditLogRecord(Base):

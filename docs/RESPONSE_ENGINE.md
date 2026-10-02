@@ -338,7 +338,8 @@ the final result, and the configuration version that governed it.
   `execution.succeeded`, `execution.failed`, `verification.succeeded`,
   `verification.failed`, `rollback.requested`, `rollback.started`, `rollback.succeeded`,
   `rollback.failed`, `authorization.denied`, `alert.acknowledged`, `config.loaded`,
-  `config.changed`.
+  `config.changed`. Immune memory writes its own events to the same log
+  (resource type `immune_memory`, [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §8).
 - Each row records the actor (type and id), the resource, the trace, threat, decision and
   response ids, the state before and after, bounded redacted metadata and the
   configuration version. Entries are written in the same transaction as the change they

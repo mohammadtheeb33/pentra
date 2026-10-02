@@ -357,6 +357,41 @@ changes nothing unless `--apply` is given (then it writes the recomputed aggrega
 bumps the revision and audits `memory.rebuilt`). Tests assert that the incrementally
 maintained aggregates equal the recomputed ones, including after concurrent learning.
 
+### 4.8 Runtime, code and tests
+
+- **Candidates** (`ImmuneMemoryRepository.learning_candidates`, one SQL query, oldest
+  change first, `IMMUNE_MEMORY_LEARN_BATCH_SIZE` per cycle): settled threats that are
+  classified, have an opening anomaly and no unfinished response, and were never learned
+  or changed since (their `updated_at`, or their responses' latest `updated_at`, differs
+  from the bookkeeping watermarks); and settled, learned, non-retracted threats that are
+  no longer classified. A threat that is re-evaluated without new evidence appends
+  nothing and only moves its watermarks, so it is not re-selected. Threats opened before
+  Phase 5 get their fingerprint on first learning.
+- **The worker** runs a cycle every `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS` beside the
+  consumer. A failed cycle is logged and counted and retried with backoff (at most 10
+  minutes); it never stops the consumer. Within a cycle, a transient database error ends
+  the cycle, and any other error on one threat is counted and the others are learned.
+- **Commands**: `memory learn` (one cycle), `memory rebuild [--apply]`, `memory show
+  (--fingerprint HEX | --threat UUID)`; JSON on stdout, logs on stderr.
+- Code: `packages/immune_memory/learning.py` (`blocker`, `outcome_of`,
+  `decisive_response`, `conclude`; no I/O), `apps/immune_engine/learning.py`
+  (`MemoryLearner.run_once`, `learn`, `rebuild`), migration `e6c1a4b8d392`
+  (`immune_memory_learning`, the `immune_memory` audit resource).
+- Tests: `tests/unit/immune_memory/test_learning.py` (the whole outcome table, executed is
+  not effective, the decisive response, every eligibility rule, order-independent and
+  watermark-independent evidence hashes, false positives and retractions);
+  `tests/integration/immune_memory/test_learning.py` (real immune processor and response
+  engine against the simulated lab: open, investigating and contained threats never
+  learned; a pending approval holds learning back; a verified success; a false positive
+  never sampled; failed verification never a success; a rollback after learning
+  supersedes the success and keeps the history; dry runs and rejections recorded, never
+  sampled; one resolution learned ten times → one encounter; four concurrent learners on
+  eight threats → exact counts; best action from evidence and its tie rule; reopening
+  retracts and reclassification relearns; the settle window; rebuild parity);
+  `tests/integration/immune_memory/test_cli.py` (the commands, drift reported then
+  repaired and audited); `tests/integration/immune_engine/test_worker.py` (the worker
+  learns in the background and leaves unclassified threats alone).
+
 ## 5. Redis hot memory (5.3)
 
 ### 5.1 Keys and values

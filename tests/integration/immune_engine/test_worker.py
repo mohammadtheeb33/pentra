@@ -18,14 +18,22 @@ from apps.immune_engine.service import ImmuneService
 from apps.immune_engine.settings import ImmuneServiceSettings
 from packages.config import KafkaSettings, load_settings
 from packages.database import Database
-from packages.database.models import AnomalyResultRecord, PolicyDecisionRecord, ThreatRecord
+from packages.database.models import (
+    AnomalyResultRecord,
+    ImmuneMemoryEncounterRecord,
+    PolicyDecisionRecord,
+    ThreatRecord,
+)
+from packages.database.repositories import ImmuneMemoryRepository, ThreatRepository
 from packages.events import EventEnvelope
 from packages.fusion.contracts import FusionResult
 from packages.immune.intake import FinalAnomaly
 from packages.kafka import KafkaProducer, Topic, deserialize_envelope
 from packages.model_registry.errors import IntegrityError, NoActiveModelError
 from packages.response import ResponsePolicy
+from packages.threats import ThreatStatus
 from tests.integration.immune_engine.support import count, stored
+from tests.integration.immune_memory.support import open_threat
 from tests.integration.kafka.helpers import (
     commit_group_offsets,
     committed_offsets,
@@ -385,6 +393,8 @@ async def test_health_readiness_and_metrics_are_served(
         "status": "ready",
         "rule_policy_version": ResponsePolicy.from_settings(settings).version,
         "dqn_policy_version": None,  # no shadow DQN configured
+        "immune_memory": True,  # enabled by default, Supabase only
+        "immune_memory_cache": False,
         "database": True,
     }
     assert page[0] == 200
@@ -392,3 +402,41 @@ async def test_health_readiness_and_metrics_are_served(
     assert missing[0] == 404
     with pytest.raises(ConnectionRefusedError):  # the listener closes with the worker
         await _get(port, "/health")
+
+
+async def test_the_worker_learns_classified_threats_in_the_background(
+    migrated_database: Database,
+    kafka_settings: KafkaSettings,
+    unique_group: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Phase 5: the learner runs beside the consumer and leaves unclassified threats alone."""
+    settings = worker_settings(
+        monkeypatch,
+        unique_group,
+        IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS="0.2",
+        IMMUNE_MEMORY_SETTLE_SECONDS="0",
+    )
+    resolved = await open_threat(migrated_database, host="web-41")
+    still_open = await open_threat(migrated_database, host="web-42")
+    async with migrated_database.transaction() as session:
+        await ThreatRepository(session).update_status(resolved.threat_id, ThreatStatus.RESOLVED)
+    await prepare(kafka_settings, unique_group)
+    service = ImmuneService.from_settings(settings, migrated_database)
+    assert service.learner is not None
+    stop = asyncio.Event()
+    task = asyncio.create_task(service.run(stop))
+    try:
+        async with asyncio.timeout(WAIT_SECONDS):
+            while await count(migrated_database, ImmuneMemoryEncounterRecord) < 1:
+                assert not task.done(), "the immune worker stopped"
+                await asyncio.sleep(0.1)
+    finally:
+        stop.set()
+        await asyncio.wait_for(task, timeout=WAIT_SECONDS)
+    async with migrated_database.session() as session:
+        repo = ImmuneMemoryRepository(session)
+        learned = await repo.threat_encounters(resolved.threat_id)
+        untouched = await repo.threat_encounters(still_open.threat_id)
+    assert [row.classification for row in learned] == ["verified_threat"]
+    assert untouched == []

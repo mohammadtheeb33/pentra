@@ -1,9 +1,14 @@
-"""The immune worker's lifecycle: shadow-DQN loading, Kafka, readiness and cleanup.
+"""The immune worker's lifecycle: shadow-DQN loading, Kafka, memory learning, readiness.
 
 The rule policy is always available. A shadow DQN is loaded once at startup, only when
 configured, from the model registry's *active* ``dqn`` version. If it is unavailable,
 invalid or incompatible, the worker logs it, exposes ``adis_immune_dqn_available 0``
 and runs rule-only. The DQN is never loaded per event.
+
+With ``IMMUNE_MEMORY_ENABLED``, the immune memory learner runs beside the consumer every
+``IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS`` (``0``: never in the worker). A learning cycle
+that fails is logged and retried at the next interval with backoff; it never stops the
+consumer, which keeps recording decisions.
 """
 
 import asyncio
@@ -15,11 +20,15 @@ from typing import Self
 
 from aiokafka.errors import KafkaError
 
+from apps.immune_engine.learning import MemoryLearner
+from apps.immune_engine.memory import MemoryStore, cache_from_settings
 from apps.immune_engine.metrics import ImmuneMetrics
 from apps.immune_engine.pipeline import ImmunePipeline
 from apps.immune_engine.processor import ImmuneProcessor, LoadedDQN
 from apps.immune_engine.settings import ImmuneServiceSettings
+from packages.config import RedisSettings
 from packages.database import Database
+from packages.database.errors import is_transient_database_error
 from packages.dqn.artifacts import deserialize_policy
 from packages.dqn.errors import DQNError
 from packages.kafka import FINAL_ANOMALIES_TOPIC, KafkaBatchConsumer, KafkaProducer, RetryPolicy
@@ -32,6 +41,7 @@ from packages.response import ResponsePolicy
 logger = logging.getLogger(__name__)
 
 DQNLoader = Callable[[], Awaitable[LoadedDQN]]
+_MAX_LEARNING_BACKOFF_SECONDS = 600.0
 
 
 def registry_dqn_loader(
@@ -63,6 +73,7 @@ class ImmuneService:
         producer: KafkaProducer,
         metrics: ImmuneMetrics | None = None,
         dqn_loader: DQNLoader | None = None,
+        memory: MemoryStore | None = None,
     ) -> None:
         self._settings = settings
         self._database = database
@@ -70,6 +81,12 @@ class ImmuneService:
         self._producer = producer
         self._metrics = metrics or ImmuneMetrics()
         self._dqn_loader = dqn_loader
+        self._memory = memory
+        self._learner = (
+            None
+            if memory is None
+            else MemoryLearner(memory, settings=settings, metrics=self._metrics)
+        )
         self._policy = ResponsePolicy.from_settings(settings)
         self._processor: ImmuneProcessor | None = None
         self._stopping = asyncio.Event()
@@ -99,12 +116,29 @@ class ImmuneService:
         database: Database,
         *,
         dqn_loader: DQNLoader | None = None,
+        redis_settings: RedisSettings | None = None,
     ) -> Self:
-        """Wire Kafka from the settings, without connecting."""
+        """Wire Kafka and immune memory from the settings, without connecting.
+
+        Raises:
+            ValueError: The memory cache is enabled without Redis settings.
+        """
+        metrics = ImmuneMetrics()
+        memory = (
+            MemoryStore(
+                database,
+                cache=cache_from_settings(settings, redis_settings),
+                metrics=metrics,
+            )
+            if settings.immune_memory_enabled
+            else None
+        )
         return cls(
             settings=settings,
             database=database,
             dqn_loader=dqn_loader,
+            metrics=metrics,
+            memory=memory,
             producer=KafkaProducer.from_settings(settings, client_id=settings.app_name),
             consumer=KafkaBatchConsumer.from_settings(
                 settings,
@@ -125,6 +159,47 @@ class ImmuneService:
     def processor(self) -> ImmuneProcessor | None:
         """The processor, once started."""
         return self._processor
+
+    @property
+    def learner(self) -> MemoryLearner | None:
+        """The immune memory learner (``None`` with memory disabled)."""
+        return self._learner
+
+    async def _learn_forever(self) -> None:
+        """Run learning cycles until stopped; failures are logged and retried later."""
+        if self._learner is None:
+            return
+        interval = self._settings.immune_memory_learn_interval_seconds
+        failures = 0
+        while not self._stopping.is_set():
+            delay = interval
+            try:
+                summary = await self._learner.run_once()
+            except Exception as error:
+                failures += 1
+                transient = is_transient_database_error(error) or isinstance(
+                    error, OSError | TimeoutError
+                )
+                self._metrics.memory_learning_errors.labels(type(error).__name__).inc()
+                log = logger.warning if transient else logger.error
+                log(
+                    "immune memory learning cycle failed; retrying later",
+                    extra={
+                        "action": "memory_learning_cycle_failed",
+                        "error_type": type(error).__name__,
+                        "attempt": failures,
+                    },
+                )
+                delay = min(_MAX_LEARNING_BACKOFF_SECONDS, interval * 2 ** min(failures, 6))
+            else:
+                failures = 0
+                if summary.did_work:
+                    logger.info(
+                        "immune memory learning cycle",
+                        extra={"action": "memory_learning_cycle", **summary.to_json()},
+                    )
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stopping.wait(), timeout=delay)
 
     async def _load_dqn(self) -> LoadedDQN | None:
         if self._dqn_loader is None:
@@ -159,6 +234,7 @@ class ImmuneService:
         self._stopping.clear()
         consuming: asyncio.Task[None] | None = None
         stopped: asyncio.Task[bool] | None = None
+        learning: asyncio.Task[None] | None = None
         try:
             if stop.is_set():
                 return
@@ -192,6 +268,8 @@ class ImmuneService:
             )
             consuming = asyncio.create_task(self._consumer.run(pipeline))
             stopped = asyncio.create_task(stop.wait())
+            if self._learner is not None and self._settings.immune_memory_learn_interval_seconds:
+                learning = asyncio.create_task(self._learn_forever())
             await asyncio.wait({consuming, stopped}, return_when=asyncio.FIRST_COMPLETED)
             if not consuming.done():
                 self._stopping.set()
@@ -200,7 +278,7 @@ class ImmuneService:
         finally:
             self._stopping.set()
             self._consumer.request_stop()
-            tasks = [task for task in (consuming, stopped) if task is not None]
+            tasks = [task for task in (consuming, stopped, learning) if task is not None]
             for task in tasks:
                 if not task.done():
                     task.cancel()
@@ -209,6 +287,9 @@ class ImmuneService:
             try:
                 await self._producer.stop()
             finally:
+                cache = None if self._memory is None else self._memory.cache
+                if cache is not None:
+                    await cache.client.close()
                 if self.health is not None:
                     await self.health.stop()
                 self._processor = None
@@ -253,6 +334,9 @@ class ImmuneService:
                     "status": "ready" if ready else "not_ready",
                     "rule_policy_version": self._policy.version,
                     "dqn_policy_version": None if dqn is None else dqn.policy.policy_version,
+                    "immune_memory": self._memory is not None,
+                    "immune_memory_cache": self._memory is not None
+                    and self._memory.cache is not None,
                     "database": database.healthy,
                 }
             ).encode(),

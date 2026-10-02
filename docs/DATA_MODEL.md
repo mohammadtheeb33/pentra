@@ -21,6 +21,7 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `b8e1f4c2d7a9` | Phase 4: `response_actions`, `response_approvals`, `defensive_events`, `alerts`, `operator_notifications`, `monitoring_requests`, the append-only `audit_log` and its guard triggers, the intake index `ix_policy_decisions_actionable`, RLS ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)) |
 | `c4a8e2f61b07` | Phase 5.1: `threat_fingerprints` (one behavior fingerprint per threat and scheme, append-only), its lookup index, RLS ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 | `d5b9f3a27c18` | Phase 5.2: `immune_memory` (one aggregate per fingerprint; counter CHECKs; identity, monotonic seen interval and +1 revision guard) and `immune_memory_encounters` (append-only evidence, one sequence per threat, one encounter per memory revision), RLS |
+| `e6c1a4b8d392` | Phase 5.4: `immune_memory_learning` (the learner's per-threat bookkeeping: current encounter and watermarks; mutable, rebuildable), `audit_log` resource type `immune_memory`, RLS |
 
 ## Model registry tables
 
@@ -388,7 +389,8 @@ The records of the safe effects, each UNIQUE per response (ids derived from it):
 `operator_notifications` (UNIQUE per response, kind and provider; only the delivery
 status changes) and `monitoring_requests`.
 
-`adis.audit_log`: the append-only accountability record.
+`adis.audit_log`: the append-only accountability record (responses and, from Phase 5,
+immune memory).
 
 - `seq` (identity) orders entries; actor type and id (`system:` exactly for system
   actors, CHECK), event type, resource, request, trace, threat, decision, response and
@@ -448,6 +450,14 @@ fingerprint_version, fingerprint)`, `id = uuid5(type/version/fingerprint)`).
   an outcome come together; a retraction carries none; `action_success` is exactly
   `outcome = 'verified_success'` for a verified threat's real-execution outcome and
   `NULL` otherwise; `outcome_rule`, hash format and JSON object.
+
+`adis.immune_memory_learning` (revision `e6c1a4b8d392`): the learner's bookkeeping, one
+row per learned threat and scheme (primary key `(threat_id, fingerprint_type,
+fingerprint_version)`): the memory, the current encounter, its classification and
+evidence hash, and the watermarks the learner saw (`threat_updated_at`,
+`responses_updated_at`). It is mutable and can be rebuilt from the encounters; it is not
+evidence. References `threats` (`CASCADE`) and the memory and encounter (`RESTRICT`).
+The same revision lets `audit_log` record `immune_memory` resources (memory events).
 
 ## Access control
 

@@ -8,6 +8,8 @@
 - ``immune_memory_encounters``: the evidence, append-only. One row per conclusion about
   one threat; a threat's current encounter is its highest ``sequence``, and every
   encounter records the memory revision it produced.
+- ``immune_memory_learning``: the learner's bookkeeping per threat and scheme (current
+  encounter and the watermarks it saw); mutable and rebuildable, never evidence.
 """
 
 from datetime import datetime
@@ -247,3 +249,40 @@ class ImmuneMemoryEncounterRecord(Base):
     evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
     evidence_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ImmuneMemoryLearningRecord(Base):
+    """The learner's bookkeeping for one threat and scheme (mutable, rebuildable).
+
+    The memory and current encounter it concluded, their classification and evidence
+    hash, and the watermarks it saw (the threat's ``updated_at``, the latest
+    ``updated_at`` of its responses): a threat whose watermarks moved is re-evaluated.
+    Not evidence: the encounters are.
+    """
+
+    __tablename__ = "immune_memory_learning"
+    __table_args__ = (
+        CheckConstraint(
+            "classification IN ('verified_threat', 'false_positive', 'retracted')",
+            name="classification",
+        ),
+        CheckConstraint("evidence_sha256 ~ '^[0-9a-f]{64}$'", name="evidence_sha256_format"),
+    )
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
+
+    threat_id: Mapped[UUID] = mapped_column(
+        ForeignKey("adis.threats.id", ondelete="CASCADE"), primary_key=True
+    )
+    fingerprint_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    fingerprint_version: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    memory_id: Mapped[UUID] = mapped_column(
+        ForeignKey("adis.immune_memory.id", ondelete="RESTRICT")
+    )
+    encounter_id: Mapped[UUID] = mapped_column(
+        ForeignKey("adis.immune_memory_encounters.id", ondelete="RESTRICT")
+    )
+    classification: Mapped[str] = mapped_column(String(16))
+    evidence_sha256: Mapped[str] = mapped_column(String(64))
+    threat_updated_at: Mapped[datetime]
+    responses_updated_at: Mapped[datetime | None]
+    evaluated_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -123,3 +123,34 @@ class ImmuneMetrics:
             "Immune memory reads from Supabase (concurrent misses share one).",
             registry=self.registry,
         )
+        self.memory_learning = Counter(
+            "adis_immune_memory_learning_total",
+            "Threats evaluated by the learner, by outcome (learned, false_positive, "
+            "retracted, unchanged, skipped).",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self.memory_learning_skips = Counter(
+            "adis_immune_memory_learning_skips_total",
+            "Threats not learned yet, by reason (not_classified, responses_unfinished, "
+            "not_settled, no_behavior_evidence).",
+            ["reason"],
+            registry=self.registry,
+        )
+        self.memory_best_action_changes = Counter(
+            "adis_immune_memory_best_action_changes_total",
+            "Learned encounters that changed a memory's best action.",
+            registry=self.registry,
+        )
+        self.memory_learning_errors = Counter(
+            "adis_immune_memory_learning_errors_total",
+            "Threats the learner could not learn, by error type.",
+            ["error"],
+            registry=self.registry,
+        )
+        self.memory_learning_seconds = Histogram(
+            "adis_immune_memory_learning_seconds",
+            "Duration of one learning cycle.",
+            buckets=LATENCY_BUCKETS,
+            registry=self.registry,
+        )
