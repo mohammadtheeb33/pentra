@@ -8,6 +8,7 @@
 - ``ack-alert ALERT_ID --actor NAME``: acknowledge an alert.
 
 Exit codes: 0 success, 1 refused (authorization, state) or failed run, 2 bad configuration.
+A command writes its JSON result alone on stdout and its log lines on stderr.
 """
 
 import argparse
@@ -153,7 +154,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         logging.basicConfig(level=logging.ERROR, format="%(message)s")
         logger.error("%s", error)
         return 2
-    configure_logging(settings)
+    # The worker logs to stdout like every service. A command's stdout is its JSON result
+    # alone, so it can be piped (jq, scripts); its log lines go to stderr.
+    configure_logging(settings, stream=None if args.command == "run" else sys.stderr)
     if args.command == "run":
         try:
             asyncio.run(_serve(settings))
