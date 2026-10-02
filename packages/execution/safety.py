@@ -13,6 +13,9 @@ Only :func:`issue_permit` can create a :class:`MutationPermit`, and only from an
 ``execute`` report. Lab controllers refuse to mutate without a permit that names the same
 response, action, target, execution id and purpose. ``DRY_RUN`` is therefore enforced
 here, once, and not by each action remembering to check it.
+
+The approval mode the gate applies is :func:`governing_approval_mode`: the stricter of
+the mode a response was created under and the one configured now.
 """
 
 from dataclasses import dataclass
@@ -153,6 +156,7 @@ class GateReport(BaseModel):
     failed: tuple[Gate, ...]
     preconditions: tuple[Precondition, ...]
     approval: ApprovalState
+    approval_mode: ApprovalMode
     dry_run: bool
 
     def to_json(self) -> dict[str, JsonValue]:
@@ -204,8 +208,35 @@ def evaluate(facts: GateFacts) -> GateReport:
         failed=failed,
         preconditions=facts.precondition_failures,
         approval=facts.approval,
+        approval_mode=facts.approval_mode,
         dry_run=facts.dry_run,
     )
+
+
+def governing_approval_mode(
+    recorded: ApprovalMode, configured: ApprovalMode, *, impact: Impact
+) -> ApprovalMode:
+    """The approval mode that governs a response now (ADIS-P4-002).
+
+    A response records the mode configured when it was created; the engine may since have
+    been restarted with another configuration. The stricter one governs, so a tightened
+    configuration applies at once to responses already admitted or approved (an action
+    disabled is the operator's kill switch; an action no longer automatic needs a human),
+    while a loosened one never removes a requirement a response was created under.
+
+    - ``disabled`` in either: ``disabled``;
+    - a safe action otherwise: ``automatic`` (it only writes ADIS's own records and never
+      waits for a human; the configuration refuses anything else);
+    - ``human_required`` in either: ``human_required``;
+    - else ``automatic``.
+    """
+    if "disabled" in (recorded, configured):
+        return "disabled"
+    if impact == "safe":
+        return "automatic"
+    if "human_required" in (recorded, configured):
+        return "human_required"
+    return "automatic"
 
 
 PermitPurpose = Literal["apply", "rollback"]

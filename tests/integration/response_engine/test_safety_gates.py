@@ -328,6 +328,77 @@ async def test_an_invalid_target_is_refused_at_intake(
     assert await untouched(lab)
 
 
+# ------------------------------------------- the configuration in force governs (P4-002)
+
+
+async def test_disabling_an_action_stops_responses_already_approved(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """The kill switch: an action disabled after its approval never reaches the lab."""
+    decision = await make_decision(migrated_database, action="block")
+    lab = FaultyLab()
+    await build_engine(migrated_database, lab_settings(tmp_path), lab=lab).run_once()
+    response = await response_for(migrated_database, decision.decision_id)
+    await operations(migrated_database).approve(response.id, actor="alice", reason=REASON)
+
+    # The operator disables block and restarts the engine before it runs.
+    disabled = lab_settings(tmp_path, response_enabled_actions="monitor,alert")
+    for _ in range(3):
+        await build_engine(migrated_database, disabled, lab=lab).run_once()
+
+    response = await response_for(migrated_database, decision.decision_id)
+    assert (response.status, response.status_reason) == ("cancelled", "action_disabled")
+    assert response.approval_mode == "disabled"
+    gate = json_of(response.gate_report)
+    assert (gate["purpose"], gate["approval_mode"]) == ("execution", "disabled")
+    assert "action_enabled" in gate["failed"]
+    assert await untouched(lab)
+    events = await audit_events(migrated_database, response.id)
+    assert events[-2:] == ["safety_gate.denied", "response.cancelled"]
+
+
+async def test_an_action_no_longer_automatic_never_runs_without_a_human(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """Withdrawing automatic approval applies to a response approved automatically."""
+    decision = await make_decision(migrated_database, action="rate_limit")
+    lab = FaultyLab()
+    lab.unavailable_describes = 1  # admitted and approved, but not executed in that cycle
+    automatic = lab_settings(tmp_path, response_automatic_actions="monitor,alert,rate_limit")
+    await build_engine(migrated_database, automatic, lab=lab).run_once()
+    response = await response_for(migrated_database, decision.decision_id)
+    assert (response.status, response.approval_mode) == ("approved", "automatic")
+
+    for _ in range(3):
+        await build_engine(migrated_database, lab_settings(tmp_path), lab=lab).run_once()
+
+    response = await response_for(migrated_database, decision.decision_id)
+    assert (response.status, response.status_reason) == ("cancelled", "approval_required")
+    assert response.approval_mode == "human_required"
+    assert json_of(response.gate_report)["approval"] == "missing"
+    assert await untouched(lab)
+
+
+async def test_a_looser_configuration_never_removes_a_requirement(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """A rate limit created under human approval still needs one once it is automatic."""
+    decision = await make_decision(migrated_database, action="rate_limit")
+    lab = FaultyLab()
+    await build_engine(migrated_database, lab_settings(tmp_path), lab=lab).run_once()
+    assert (await response_for(migrated_database, decision.decision_id)).status == (
+        "pending_approval"
+    )
+
+    automatic = lab_settings(tmp_path, response_automatic_actions="monitor,alert,rate_limit")
+    for _ in range(3):
+        await build_engine(migrated_database, automatic, lab=lab).run_once()
+
+    response = await response_for(migrated_database, decision.decision_id)
+    assert (response.status, response.approval_mode) == ("pending_approval", "human_required")
+    assert await untouched(lab)
+
+
 # --------------------------------------------------------------------------- approval
 
 

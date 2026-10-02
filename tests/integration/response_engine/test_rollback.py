@@ -482,6 +482,26 @@ async def test_a_lab_that_never_answers_fails_after_the_attempt_budget(
     assert await control_ids(lab) == []
 
 
+async def test_an_action_disabled_while_executing_is_not_retried(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """Reconciliation re-applies the gate with the configuration in force (ADIS-P4-002)."""
+    lab = FaultyLab()
+    lab.transient_applies = 1  # the first apply never reached the lab
+    _, decision = await executed(migrated_database, tmp_path, lab)
+    response = await response_for(migrated_database, decision)
+    assert response.status == "executing"
+
+    await stale(migrated_database, response.id)
+    disabled = lab_settings(tmp_path, response_enabled_actions="monitor,alert")
+    await build_engine(migrated_database, disabled, lab=lab).run_once()
+
+    response = await response_for(migrated_database, decision)
+    assert (response.status, response.status_reason) == ("failed", "action_disabled")
+    assert lab.applies == [execution_id(response.id)]  # only the attempt that failed
+    assert await control_ids(lab) == []
+
+
 async def _only_response(database: Database) -> Any:  # noqa: ANN401
     from sqlalchemy import select
 

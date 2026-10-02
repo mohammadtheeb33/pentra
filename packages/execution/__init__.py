@@ -61,6 +61,7 @@ from packages.execution.safety import (
     GateReport,
     MutationPermit,
     evaluate,
+    governing_approval_mode,
     issue_permit,
 )
 from packages.execution.states import TRANSITIONS, can_transition, ensure_transition
@@ -106,6 +107,7 @@ __all__ = [
     "classify",
     "ensure_transition",
     "evaluate",
+    "governing_approval_mode",
     "issue_permit",
     "resolve_action",
 ]

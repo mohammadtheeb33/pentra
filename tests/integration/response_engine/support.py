@@ -13,7 +13,7 @@ nothing outside the test database changes.
 
 import hashlib
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,7 +24,13 @@ from pydantic import JsonValue
 from sqlalchemy import func, select, text
 
 from apps.response_engine.engine import EngineConfig, ResponseEngine
-from apps.response_engine.lab import ControlAction, LabControl, SimulatedLabController
+from apps.response_engine.lab import (
+    ControlAction,
+    LabControl,
+    LabUnavailableError,
+    SimulatedLabController,
+    TargetState,
+)
 from apps.response_engine.notifications import DeliveryReceipt, OutgoingNotification
 from apps.response_engine.settings import ResponseEngineServiceSettings
 from packages.calibration import (
@@ -353,23 +359,38 @@ class FaultyLab(SimulatedLabController):
     removes: list[str] = field(default_factory=list)
     transient_applies: int = 0
     transient_removes: int = 0
+    unavailable_describes: int = 0
     partial: bool = False
     lie: bool = False
     fail_remove: bool = False
     keep_after_remove: bool = False
 
     def __init__(
-        self, targets: Sequence[str] = (LAB_HOST,), *, state_path: Path | None = None
+        self,
+        targets: Sequence[str] = (LAB_HOST,),
+        *,
+        state_path: Path | None = None,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
-        super().__init__(targets, state_path=state_path)
+        if clock is None:
+            super().__init__(targets, state_path=state_path)
+        else:
+            super().__init__(targets, state_path=state_path, clock=clock)
         self.applies = []
         self.removes = []
         self.transient_applies = 0
         self.transient_removes = 0
+        self.unavailable_describes = 0
         self.partial = False
         self.lie = False
         self.fail_remove = False
         self.keep_after_remove = False
+
+    async def describe(self, target_id: str) -> TargetState:
+        if self.unavailable_describes:
+            self.unavailable_describes -= 1
+            raise LabUnavailableError("injected: lab unreachable")
+        return await super().describe(target_id)
 
     async def apply(
         self,

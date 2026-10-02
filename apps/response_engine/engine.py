@@ -89,6 +89,7 @@ from packages.execution.safety import (
     GateReport,
     Precondition,
     evaluate,
+    governing_approval_mode,
     issue_permit,
 )
 from packages.execution.states import ensure_transition
@@ -215,6 +216,7 @@ _GATE_REASONS: dict[str, StatusReason] = {
     "lab_mode": "safety_gate_denied",
     "target_allowlisted": "safety_gate_denied",
     "authorized": "safety_gate_denied",
+    "approval": "approval_required",
     "idempotency": "safety_gate_denied",
 }
 
@@ -320,7 +322,8 @@ class ResponseEngine:
         if decision is None:  # pragma: no cover - the foreign key keeps it
             raise IntegrityError("the response's decision is missing")
         inputs = decision.state.get("inputs", {})
-        action = resolve_action(row.action_type).action
+        spec = resolve_action(row.action_type)
+        action = spec.action
         return ResponseContext(
             response_id=row.id,
             decision_id=row.decision_id,
@@ -332,7 +335,10 @@ class ResponseEngine:
             parameters=ActionParameters.model_validate(row.parameters),
             requested_by=row.requested_by,
             approved_by=row.approved_by,
-            approval_mode=cast(ApprovalMode, row.approval_mode),
+            # The stricter of the recorded and the configured mode governs (ADIS-P4-002).
+            approval_mode=governing_approval_mode(
+                cast(ApprovalMode, row.approval_mode), self._mode(action), impact=spec.impact
+            ),
             dry_run=row.dry_run or self._config.dry_run,
             lab_mode=self._config.lab_mode,
             policy_version=row.policy_version,
@@ -615,15 +621,18 @@ class ResponseEngine:
                 dry_run=ctx.dry_run,
             )
         )
+        governing = {"approval_mode": ctx.approval_mode}
         if report.outcome == "deny":
-            return await self._deny(session, row, "recommended", report, blockers=[])
+            return await self._deny(
+                session, row, "recommended", report, blockers=[], extra=governing
+            )
         await self._move(
             session,
             row,
             "recommended",
             "executing",
             attempts=row.attempts,
-            values={"started_at": now, "gate_report": report.to_json()},
+            values={"started_at": now, "gate_report": report.to_json(), **governing},
         )
         await self._audit(
             session, "execution.started", row, before="recommended", after="executing"
@@ -724,6 +733,7 @@ class ResponseEngine:
             "execution_result": {"effects": [r.model_dump(mode="json") for r in results]},
             "verification_result": {"effects": [v.model_dump(mode="json") for v in verifications]},
             "gate_report": {**report.to_json(), "blockers": cast(JsonValue, blockers)},
+            "approval_mode": ctx.approval_mode,
         }
         self._record_effect_metrics(results, verifications)
         if not all(v.verified for v in verifications):
@@ -802,8 +812,9 @@ class ResponseEngine:
         extra: Mapping[str, Any] | None = None,
         now: datetime | None = None,
         attempts: int | None = None,
+        reason: StatusReason | None = None,
     ) -> str:
-        reason = denial_reason(report)
+        reason = reason or denial_reason(report)
         completed = now or await _database_now(session)
         gate = {**report.to_json(), "blockers": blockers}
         await self._move(
@@ -828,6 +839,8 @@ class ResponseEngine:
                 "blockers": blockers,
                 "preconditions": list(report.preconditions),
                 "purpose": report.purpose,
+                "approval_mode": report.approval_mode,
+                "recorded_approval_mode": row.approval_mode,
             },
         )
         await self._audit(
@@ -994,14 +1007,16 @@ class ResponseEngine:
                 approval_state = "expired"
             else:
                 approval_state = "approved"
-            approver_ok = (
-                approval is not None
-                and spec.approve_permission is not None
-                and operator_principal(approval.actor_id, self._config.roles).can(
-                    spec.approve_permission
+            if approval is not None:
+                # The approver must still hold the permission: a revoked role no longer
+                # counts. A missing approval is the approval gate's to report.
+                authorized = (
+                    authorized
+                    and spec.approve_permission is not None
+                    and operator_principal(approval.actor_id, self._config.roles).can(
+                        spec.approve_permission
+                    )
                 )
-            )
-            authorized = authorized and approver_ok
         eligibility = await repo.eligibility(row.decision_id)
         blockers = ["NO_ELIGIBILITY_RECORD"] if eligibility is None else list(eligibility.blockers)
         preconditions = await self._preconditions(repo, row)
@@ -1081,11 +1096,25 @@ class ResponseEngine:
             repo, row, spec, ctx, now, claimed=True
         )
         report = evaluate(facts)
+        governing = {"approval_mode": ctx.approval_mode}
         if report.outcome == "await_approval":
-            raise IntegrityError("an approved response has no recorded approval")
+            if row.approval_mode != "automatic":
+                raise IntegrityError("an approved response has no recorded approval")
+            # Approved automatically, but the action now needs a human (ADIS-P4-002). An
+            # approved response cannot wait again: it is cancelled, never executed.
+            return None, await self._deny(
+                session,
+                row,
+                "approved",
+                report,
+                blockers=blockers,
+                now=now,
+                extra=governing,
+                reason="approval_required",
+            )
         if report.outcome == "deny":
             return None, await self._deny(
-                session, row, "approved", report, blockers=blockers, now=now
+                session, row, "approved", report, blockers=blockers, now=now, extra=governing
             )
         if report.outcome == "simulate":
             return None, await self._simulate(session, row, spec, ctx, report, now)
@@ -1105,6 +1134,7 @@ class ResponseEngine:
                 "attempts": attempts,
                 "started_at": now,
                 "gate_report": {**report.to_json(), "blockers": blockers},
+                "approval_mode": ctx.approval_mode,
                 "execution_result": execution,
                 "rollback_metadata": {
                     "execution_id": identity,
@@ -1174,7 +1204,12 @@ class ResponseEngine:
             "approved",
             "executing",
             attempts=row.attempts,
-            values={"started_at": now, "dry_run": True, "gate_report": report.to_json()},
+            values={
+                "started_at": now,
+                "dry_run": True,
+                "gate_report": report.to_json(),
+                "approval_mode": ctx.approval_mode,
+            },
         )
         await self._audit(
             session,
@@ -1694,7 +1729,7 @@ class ResponseEngine:
         if report.outcome != "execute":
             self._metrics.reconciled.labels("gate_denied").inc()
             await self._finish(
-                claim, "failed", "safety_gate_denied", {"gate": report.to_json()}, summary
+                claim, "failed", denial_reason(report), {"gate": report.to_json()}, summary
             )
             return
         self._metrics.reconciled.labels("retried").inc()

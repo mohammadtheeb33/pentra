@@ -109,6 +109,7 @@ StatusReason = Literal[
     "conflicting_response",
     "unknown_target",
     "safety_gate_denied",
+    "approval_required",
     "approval_rejected",
     "approval_expired",
     "operator_cancelled",

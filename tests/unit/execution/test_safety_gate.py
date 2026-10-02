@@ -19,6 +19,7 @@ from packages.execution.safety import (
     GATES,
     MutationPermit,
     external_delivery_allowed,
+    governing_approval_mode,
 )
 
 ROOT: Final = Path(__file__).resolve().parents[3]
@@ -154,6 +155,34 @@ def test_a_rollback_passes_the_lab_gates_too() -> None:
     assert evaluate(facts(**rollback, dry_run=True)).outcome == "simulate"
     with pytest.raises(IntegrityError, match="nothing to roll back"):
         evaluate(facts(purpose="rollback", impact="safe"))
+
+
+@pytest.mark.parametrize(
+    ("recorded", "configured", "impact", "governing"),
+    [
+        ("automatic", "automatic", "high", "automatic"),
+        ("automatic", "human_required", "high", "human_required"),
+        ("human_required", "automatic", "high", "human_required"),
+        ("human_required", "human_required", "high", "human_required"),
+        ("automatic", "disabled", "high", "disabled"),
+        ("human_required", "disabled", "high", "disabled"),
+        ("disabled", "automatic", "high", "disabled"),
+        ("disabled", "human_required", "high", "disabled"),
+        ("automatic", "automatic", "safe", "automatic"),
+        ("human_required", "automatic", "safe", "automatic"),
+        ("automatic", "disabled", "safe", "disabled"),
+        ("disabled", "automatic", "safe", "disabled"),
+    ],
+)
+def test_the_stricter_approval_mode_governs(
+    recorded: str, configured: str, impact: str, governing: str
+) -> None:
+    """A tightened configuration applies at once; a loosened one removes nothing."""
+    assert governing_approval_mode(recorded, configured, impact=impact) == governing  # type: ignore[arg-type]
+
+
+def test_the_report_states_the_mode_it_applied() -> None:
+    assert evaluate(facts(approval_mode="disabled")).approval_mode == "disabled"
 
 
 def test_admission_never_mints_a_permit() -> None:
