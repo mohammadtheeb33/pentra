@@ -1092,6 +1092,9 @@ class ResponseEngine:
         spec = resolve_action(row.action_type)
         if spec.impact != "high":
             raise IntegrityError("a safe action never waits for execution")
+        # One claim at a time per target and action, so the conflict precondition sees
+        # every other worker's claim (ADIS-P4-004).
+        await repo.lock_target(row.target_id, row.action_type)
         facts, blockers, pre_facet, observed = await self._execution_facts(
             repo, row, spec, ctx, now, claimed=True
         )
@@ -1710,6 +1713,7 @@ class ResponseEngine:
                 return
             now = await _database_now(session)
             spec = resolve_action(row.action_type)
+            await repo.lock_target(row.target_id, row.action_type)
             facts, blockers, _, _ = await self._execution_facts(
                 repo, row, spec, claim.ctx, now, claimed=True
             )

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
@@ -218,6 +218,19 @@ class ResponseRepository(Repository[ResponseActionRecord]):
                 select(ThreatRecord.status).where(ThreatRecord.id == threat_id)
             )
         ).scalar_one_or_none()
+
+    async def lock_target(self, target_id: str, action: str) -> None:
+        """Serialize execution claims of ``action`` on ``target_id`` until the transaction ends.
+
+        Two workers claiming two responses of the same action on the same target would
+        otherwise both find no conflicting control, each reading before the other commits
+        its claim (ADIS-P4-004). Holding this transaction-scoped advisory lock while the
+        claim reads its preconditions makes the second claim see the first one.
+        """
+        await self.session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"adis.response.target:{target_id}:{action}"},
+        )
 
     async def live_controls(self, target_id: str, action: str, *, excluding: UUID) -> int:
         """Other real responses of ``action`` on ``target_id`` that are changing it now."""

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
+from apps.response_engine.lab import TargetState
 from packages.database import Database
 from packages.database.models import AlertRecord, ResponseApprovalRecord
 from packages.execution.errors import InvalidRequestError
@@ -618,6 +619,50 @@ async def test_a_second_control_of_the_same_kind_is_a_conflict(
     b = await response_for(migrated_database, second.decision_id)
     assert (b.status, b.status_reason) == ("cancelled", "conflicting_response")
     assert lab.applies == [execution_id(a.id)]
+
+
+class LaggingLab(FaultyLab):
+    """Answers ``describe`` with the state it read, a moment later (network latency)."""
+
+    async def describe(self, target_id: str) -> TargetState:
+        state = await super().describe(target_id)
+        await asyncio.sleep(0.3)
+        return state
+
+
+async def test_concurrent_workers_never_place_two_controls_of_one_kind(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """Two approved blocks on one host, two workers at once: one runs, one conflicts.
+
+    Without serialization each claim reads its preconditions before the other commits,
+    and both pass (ADIS-P4-004).
+    """
+    first = await make_decision(migrated_database, action="block", seed=1)
+    second = await make_decision(migrated_database, action="block", seed=2)
+    lab = LaggingLab()
+    settings = lab_settings(tmp_path)
+    await build_engine(migrated_database, settings, lab=lab).run_once()
+    for decision in (first, second):
+        response = await response_for(migrated_database, decision.decision_id)
+        await operations(migrated_database).approve(response.id, actor="alice", reason=REASON)
+
+    engines = [build_engine(migrated_database, settings, lab=lab) for _ in range(2)]
+    await asyncio.gather(*(engine.run_once() for engine in engines))
+
+    outcomes = sorted(
+        [
+            (row.status, row.status_reason)
+            for row in [
+                await response_for(migrated_database, decision.decision_id)
+                for decision in (first, second)
+            ]
+        ],
+        key=str,
+    )
+    assert outcomes == [("cancelled", "conflicting_response"), ("successful", None)]
+    assert len(lab.applies) == 1
+    assert len((await lab.describe(LAB_HOST)).controls) == 1
 
 
 async def test_a_restarted_engine_replays_nothing(
