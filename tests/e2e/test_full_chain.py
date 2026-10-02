@@ -1,8 +1,8 @@
-"""The three layers in one run: ingestion, detection and the immune engine.
+"""The layers in one run: ingestion, detection, the immune engine and the response engine.
 
 HTTP → API → Kafka → normalizer → PostgreSQL → feature generator → fusion (Isolation
 Forest, Autoencoder, statistical) → ``adis.anomalies`` → immune engine → threats and
-recommendations.
+recommendations → (optionally) response engine → dry-run responses and their audit trail.
 
 The other end-to-end tests each start from a stand-in for the previous stage (the Phase 2
 test stores its event directly and the Phase 3 test publishes feature vectors), so nothing
@@ -36,16 +36,22 @@ from apps.immune_engine.service import ImmuneService
 from apps.immune_engine.settings import ImmuneServiceSettings
 from apps.normalizer.service import NormalizerService
 from apps.normalizer.settings import NormalizerServiceSettings
+from apps.response_engine.service import ResponseService
+from apps.response_engine.settings import ResponseEngineServiceSettings
 from packages.config import KafkaSettings, load_settings
 from packages.database import Database
 from packages.database.models import (
+    AlertRecord,
     AnomalyResultRecord,
     FeatureVectorRecord,
     PolicyDecisionRecord,
+    ResponseActionRecord,
     SecurityEventRecord,
     ThreatAnomalyRecord,
     ThreatRecord,
 )
+from packages.database.repositories import AuditRepository, ResponseRepository
+from packages.execution.identity import effect_record_id
 from packages.kafka import Topic
 from tests.integration.detector.fusion_support import Approved, approved_models, worker_environment
 from tests.integration.kafka.helpers import commit_group_offsets, end_offsets
@@ -130,9 +136,14 @@ async def running_chain(
     approved: Approved,
     group: str,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    respond: bool = False,
     **environment: str,
 ) -> AsyncIterator[Chain]:
-    """Start every service of the three layers; stop them and require clean exits."""
+    """Start every service of the layers; stop them and require clean exits.
+
+    ``respond`` adds the Phase 4 response engine, with its default (dry-run) settings.
+    """
     worker_environment(monkeypatch, group)
     for name, value in {
         "APP_NAME": "adis-full-chain",
@@ -173,6 +184,12 @@ async def running_chain(
             load_settings(ImmuneServiceSettings), database
         ),
     }
+    if respond:
+        monkeypatch.setenv("RESPONSE_ENGINE_HEALTH_PORT", "0")
+        monkeypatch.setenv("RESPONSE_ENGINE_POLL_INTERVAL_SECONDS", "0.1")
+        workers["response engine"] = ResponseService.from_settings(
+            load_settings(ResponseEngineServiceSettings), database
+        )
     tasks = {name: asyncio.create_task(worker.run(stop)) for name, worker in workers.items()}
     try:
         async with (
@@ -332,3 +349,114 @@ async def test_a_host_bound_token_cannot_drive_another_hosts_recommendations(
         await count(db, SecurityEventRecord, victim_events),
         await count(db, FeatureVectorRecord, victim_vectors),
     ) == victim_history
+
+
+FINAL_STATUSES = ("successful", "failed", "cancelled")
+
+
+async def test_http_events_become_audited_dry_run_responses(
+    migrated_database: Database,
+    kafka_settings: KafkaSettings,
+    topics: None,
+    unique_group: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Phase 4 behind the real chain: every actionable decision gets one response.
+
+    The response engine runs with its defaults (``DRY_RUN=true``, lab mode off, only
+    ``monitor`` and ``alert`` enabled): safe responses complete with their records, any
+    containment is denied by the gates, nothing is executed or published, and the HTTP
+    request's trace id reaches every response and audit entry.
+    """
+    approved = await approved_models(migrated_database)
+    events = failed_logins(ESTABLISHED_HOST)
+    later_topics = await end_offsets(kafka_settings, [Topic.THREATS, Topic.RESPONSES])
+    # Every anomaly is at least an alert, so the responses have something to do.
+    policy = {
+        "RESPONSE_POLICY_MONITOR_SCORE": "0.000001",
+        "RESPONSE_POLICY_ALERT_SCORE": "0.000002",
+    }
+
+    async with running_chain(
+        migrated_database,
+        kafka_settings,
+        approved,
+        unique_group,
+        monkeypatch,
+        respond=True,
+        **policy,
+    ) as chain:
+        assert (await post_batch(chain, events)).status_code == 202
+        await chain.wait_for(PolicyDecisionRecord, len(events))
+
+        async def actionable() -> int:
+            return await count(
+                migrated_database,
+                PolicyDecisionRecord,
+                PolicyDecisionRecord.decision != "no_action",
+            )
+
+        expected = await actionable()
+        assert expected >= 1
+        await chain.wait_for(ResponseActionRecord, expected)
+        async with asyncio.timeout(WAIT_SECONDS):
+            while (
+                await count(
+                    migrated_database,
+                    ResponseActionRecord,
+                    ResponseActionRecord.status.in_(FINAL_STATUSES),
+                )
+                < expected
+            ):
+                for name, task in chain.workers.items():
+                    if task.done():
+                        task.result()
+                        pytest.fail(f"the {name} stopped")
+                await asyncio.sleep(0.25)
+        await asyncio.sleep(2)  # a duplicated response would have appeared by now
+
+    db = migrated_database
+    sent = {UUID(event["event_id"]) for event in events}
+    async with db.session() as session:
+        decisions = {
+            row.id: row for row in (await session.execute(select(PolicyDecisionRecord))).scalars()
+        }
+        responses = list((await session.execute(select(ResponseActionRecord))).scalars())
+        trails = {row.id: await AuditRepository(session).for_response(row.id) for row in responses}
+        lineages = {row.id: await ResponseRepository(session).lineage(row.id) for row in responses}
+        alerts = {
+            row.id: await session.get(AlertRecord, effect_record_id(row.id, "create_alert"))
+            for row in responses
+        }
+    # One response per actionable rule decision, none for no_action.
+    assert len(responses) == expected
+    assert {row.decision_id for row in responses} == {
+        decision.id for decision in decisions.values() if decision.decision != "no_action"
+    }
+    for row in responses:
+        decision = decisions[row.decision_id]
+        assert row.action_type == decision.decision
+        assert (row.dry_run, row.lab_mode, row.trace_id) == (True, False, TRACE)
+        assert row.rollback_metadata is None  # nothing was ever executed
+        if row.impact == "safe":
+            assert row.status == "successful"
+        else:  # denied by the defaults: never executed, operators told why
+            assert (row.status, row.status_reason) == ("cancelled", "action_disabled")
+            failed = set(row.gate_report["failed"]) if row.gate_report else set()
+            assert {"action_enabled", "lab_mode", "target_allowlisted"} <= failed
+        alert = alerts[row.id]
+        if row.action_type != "monitor":
+            assert alert is not None
+            assert alert.trace_id == TRACE
+        trail = trails[row.id]
+        assert [entry.event_type for entry in trail][:2] == [
+            "response.requested",
+            "response.validated",
+        ]
+        assert {entry.trace_id for entry in trail} == {TRACE}
+        assert {entry.decision_id for entry in trail} == {row.decision_id}
+        lineage = lineages[row.id]
+        assert lineage is not None
+        assert UUID(str(lineage["security_event_id"])) in sent
+    # Nothing is published by Phase 3 or Phase 4 (OD-33, OD-35).
+    assert await end_offsets(kafka_settings, [Topic.THREATS, Topic.RESPONSES]) == later_topics
