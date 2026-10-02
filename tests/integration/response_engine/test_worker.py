@@ -3,7 +3,9 @@
 import asyncio
 import contextlib
 import json
+import logging
 import socket
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +15,7 @@ from sqlalchemy import select
 from apps.response_engine.service import ResponseService, default_lab
 from packages.database import Database
 from packages.database.models import AuditLogRecord
+from packages.observability import JsonFormatter
 from tests.integration.response_engine.support import (
     RecordingNotifier,
     engine_settings,
@@ -20,6 +23,7 @@ from tests.integration.response_engine.support import (
     make_decision,
     response_for,
 )
+from tests.unit.log_capture import JsonLogCapture
 
 pytestmark = pytest.mark.integration
 WAIT_SECONDS = 30.0
@@ -45,8 +49,30 @@ async def _get(port: int, path: str) -> tuple[int, bytes]:
     return int(head.split(b" ")[1]), body
 
 
+@pytest.fixture
+def info_logs() -> Iterator[JsonLogCapture]:
+    """Production logging: JSON lines at INFO (the default ``LOG_LEVEL``).
+
+    pytest leaves the root logger at WARNING, so a log call that fails only when its level
+    is enabled (an ``extra`` key that clashes with a ``LogRecord`` attribute raises
+    ``KeyError``) would pass unnoticed without this (ADIS-P4-001).
+    """
+    capture = JsonLogCapture()
+    handler = logging.StreamHandler(capture.stream)
+    handler.setFormatter(JsonFormatter(service="adis-test", environment="test"))
+    root = logging.getLogger()
+    previous = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    try:
+        yield capture
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(previous)
+
+
 async def test_the_worker_serves_health_readiness_and_metrics(
-    migrated_database: Database,
+    migrated_database: Database, info_logs: JsonLogCapture
 ) -> None:
     decision = await make_decision(migrated_database, action="alert")
     port = _free_port()
@@ -68,10 +94,18 @@ async def test_the_worker_serves_health_readiness_and_metrics(
                     if ready[0] == 200:
                         break
                 await asyncio.sleep(0.05)
-            while (await response_for(migrated_database, decision.decision_id)).status != (
-                "successful"
-            ):
+            while True:
+                assert not task.done(), "the response engine stopped"
+                response = await response_for(migrated_database, decision.decision_id)
+                if response.status == "successful":
+                    break
                 await asyncio.sleep(0.05)
+            # The cycle that did the work logs its summary once it returns.
+            while not info_logs.with_message("response engine cycle"):
+                assert not task.done(), "the response engine stopped after a productive cycle"
+                await asyncio.sleep(0.05)
+        await asyncio.sleep(0.2)  # a few more (idle) cycles
+        assert not task.done(), "the response engine stopped after a productive cycle"
         health = await _get(port, "/health")
         page = await _get(port, "/metrics")
     finally:
@@ -100,6 +134,8 @@ async def test_the_worker_serves_health_readiness_and_metrics(
         )
     assert len(configuration) == 1
     assert configuration[0].resource_id == body["config_version"]
+    cycle = info_logs.with_message("response engine cycle")[0]
+    assert (cycle["responses_created"], cycle["succeeded"]) == (1, 1)
     with pytest.raises(ConnectionRefusedError):  # the listener closes with the worker
         await _get(port, "/health")
 
