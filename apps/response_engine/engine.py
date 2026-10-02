@@ -548,6 +548,10 @@ class ResponseEngine:
                 if claimed is not None:
                     await self._fail_integrity(claimed, "recommended", error, summary)
                 continue
+            except ResponseError as error:
+                if claimed is not None:
+                    await self._fail_permanent(claimed, "recommended", error, summary)
+                continue
             self._count(summary, outcome)
 
     def _count(self, summary: CycleSummary, outcome: str) -> None:
@@ -906,11 +910,41 @@ class ResponseEngine:
         self, response: UUID, expected: ResponseStatus, error: BaseException, summary: CycleSummary
     ) -> None:
         """A broken contract: the response fails and nothing else happens to it."""
+        await self._fail_response(
+            response, expected, error, summary, reason="integrity_failure", category="integrity"
+        )
+
+    async def _fail_permanent(
+        self, response: UUID, expected: ResponseStatus, error: ResponseError, summary: CycleSummary
+    ) -> None:
+        """A permanent failure of this response only (ADIS-P4-010).
+
+        For example a notification provider refusing a message, or a lab controller
+        refusing to describe a target. The response fails, audited with the error's
+        category; the worker goes on with the others instead of stopping on it again and
+        again.
+        """
+        await self._fail_response(
+            response, expected, error, summary, reason="execution_failed", category=classify(error)
+        )
+
+    async def _fail_response(
+        self,
+        response: UUID,
+        expected: ResponseStatus,
+        error: BaseException,
+        summary: CycleSummary,
+        *,
+        reason: StatusReason,
+        category: str,
+    ) -> None:
         logger.error(
-            "response integrity failure",
+            "response failed",
             extra={
-                "action": "response_integrity_failure",
+                "action": "response_failed",
                 "response_id": str(response),
+                "status_reason": reason,
+                "error_category": category,
                 "error_type": type(error).__name__,
             },
         )
@@ -927,9 +961,9 @@ class ResponseEngine:
                 "failed",
                 attempts=row.attempts,
                 values={
-                    "status_reason": "integrity_failure",
+                    "status_reason": reason,
                     "completed_at": now,
-                    "last_error": {"category": "integrity", "type": type(error).__name__},
+                    "last_error": {"category": category, "type": type(error).__name__},
                 },
             )
             await self._audit(
@@ -938,8 +972,9 @@ class ResponseEngine:
                 row,
                 before=expected,
                 after="failed",
-                metadata={"status_reason": "integrity_failure"},
+                metadata={"status_reason": reason, "category": category},
             )
+        self._metrics.transitions.labels(row.action_type, "failed").inc()
         summary.failed += 1
 
     # --- 3. expiry --------------------------------------------------------------------
@@ -1077,6 +1112,10 @@ class ResponseEngine:
             except (IntegrityError, ValidationError) as error:
                 if claimed is not None:
                     await self._fail_integrity(claimed, "approved", error, summary)
+                continue
+            except ResponseError as error:
+                if claimed is not None:
+                    await self._fail_permanent(claimed, "approved", error, summary)
                 continue
             self._count(summary, outcome)
             if claim is not None:

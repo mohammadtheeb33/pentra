@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
 from apps.response_engine.effects import CreateAlert
+from apps.response_engine.notifications import DeliveryReceipt, OutgoingNotification
 from packages.database import Database
 from packages.database.models import (
     AlertRecord,
@@ -18,6 +19,7 @@ from packages.database.models import (
 )
 from packages.database.repositories import ResponseRepository
 from packages.execution.contracts import VerificationResult
+from packages.execution.errors import PermanentActionError
 from packages.execution.operations import OperatorPolicy, ResponseOperations
 from packages.security.authorization import AuthorizationError
 from tests.integration.response_engine.support import (
@@ -196,6 +198,41 @@ async def test_a_provider_that_never_recovers_fails_the_response(
     assert (response.status, response.status_reason) == ("failed", "attempts_exhausted")
     assert await count(migrated_database, AlertRecord) == 0
     assert "execution.failed" in await audit_events(migrated_database, response.id)
+
+
+class RefusingNotifier(RecordingNotifier):
+    """Refuses its first notification for good (not transient), then delivers."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.refused = 0
+
+    async def deliver(self, notification: OutgoingNotification) -> DeliveryReceipt:
+        if not self.refused:
+            self.refused += 1
+            raise PermanentActionError("injected: the provider refused this message")
+        return await super().deliver(notification)
+
+
+async def test_a_permanent_provider_refusal_fails_that_response_only(
+    migrated_database: Database,
+) -> None:
+    """One response failing for good never stops the worker (ADIS-P4-010)."""
+    refused = await make_decision(migrated_database, action="alert", seed=1)
+    other = await make_decision(migrated_database, action="alert", seed=2)
+    notifier = RefusingNotifier()
+
+    summary = await build_engine(migrated_database, notifier=notifier).run_once()
+
+    failed = await response_for(migrated_database, refused.decision_id)
+    assert (failed.status, failed.status_reason) == ("failed", "execution_failed")
+    assert failed.last_error == {"category": "permanent", "type": "PermanentActionError"}
+    rows = await audit_rows(migrated_database, failed.id)
+    assert rows[-1].event_type == "execution.failed"
+    assert rows[-1].event_metadata == {"status_reason": "execution_failed", "category": "permanent"}
+    assert (await response_for(migrated_database, other.decision_id)).status == "successful"
+    assert (summary.failed, summary.succeeded) == (1, 1)
+    assert len(notifier.delivered) == 1
 
 
 async def test_a_persistence_failure_leaves_nothing_half_done(

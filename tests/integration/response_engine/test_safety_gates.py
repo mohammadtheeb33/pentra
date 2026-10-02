@@ -14,7 +14,7 @@ from sqlalchemy import text
 from apps.response_engine.lab import TargetState
 from packages.database import Database
 from packages.database.models import AlertRecord, ResponseApprovalRecord
-from packages.execution.errors import InvalidRequestError
+from packages.execution.errors import InvalidRequestError, PermanentActionError
 from packages.execution.identity import execution_id
 from packages.execution.operations import (
     ApprovalExpiredError,
@@ -307,6 +307,33 @@ async def test_a_target_unknown_to_the_lab_is_refused(
     response = await response_for(migrated_database, decision.decision_id)
     assert (response.status, response.status_reason) == ("cancelled", "unknown_target")
     assert lab.applies == []
+
+
+class RefusingLab(FaultyLab):
+    """A lab controller that refuses to describe the target, for good."""
+
+    async def describe(self, target_id: str) -> TargetState:
+        raise PermanentActionError("injected: the controller refused the request")
+
+
+async def test_a_lab_refusing_a_target_fails_that_response_without_mutation(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """A permanent lab error fails the response; the worker carries on (ADIS-P4-010)."""
+    decision = await make_decision(migrated_database, action="block")
+    lab = RefusingLab()
+    engine = build_engine(migrated_database, lab_settings(tmp_path), lab=lab)
+    await engine.run_once()
+    response = await response_for(migrated_database, decision.decision_id)
+    await operations(migrated_database).approve(response.id, actor="alice", reason=REASON)
+
+    summary = await engine.run_once()
+
+    response = await response_for(migrated_database, decision.decision_id)
+    assert (response.status, response.status_reason) == ("failed", "execution_failed")
+    assert summary.failed == 1
+    assert lab.applies == []
+    assert response.rollback_metadata is None  # never claimed for execution
 
 
 async def test_an_invalid_target_is_refused_at_intake(
