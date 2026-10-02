@@ -40,3 +40,8 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["immune-engine:9108"]
+
+  - job_name: adis-response-engine
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["response-engine:9109"]

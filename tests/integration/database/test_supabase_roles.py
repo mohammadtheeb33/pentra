@@ -36,6 +36,16 @@ TABLES: Final = (
     "adis.threat_anomalies",
     "adis.policy_decisions",
     "adis.cluster_noise",
+    "adis.detection_calibrations",
+    "adis.event_labels",
+    "adis.execution_eligibility",
+    "adis.response_actions",
+    "adis.response_approvals",
+    "adis.defensive_events",
+    "adis.alerts",
+    "adis.operator_notifications",
+    "adis.monitoring_requests",
+    "adis.audit_log",
 )
 PRIVILEGES: Final = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"
 
@@ -107,6 +117,16 @@ async def test_row_level_security_backs_up_the_missing_grants(
         "threat_anomalies": True,
         "policy_decisions": True,
         "cluster_noise": True,
+        "detection_calibrations": True,
+        "event_labels": True,
+        "execution_eligibility": True,
+        "response_actions": True,
+        "response_approvals": True,
+        "defensive_events": True,
+        "alerts": True,
+        "operator_notifications": True,
+        "monitoring_requests": True,
+        "audit_log": True,
     }
 
 

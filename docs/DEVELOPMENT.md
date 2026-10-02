@@ -1110,6 +1110,9 @@ It needs the database only (`SUPABASE_DB_URL`, migrated to head) and serves `/he
 (`list`, `show`, `approve`, `reject`, `cancel`, `rollback`, `ack-alert`) use the same
 settings. `DRY_RUN` (default `true`) is the global switch: while it is set nothing outside
 ADIS's database can change. See [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
+`make response-engine` runs it locally; compose runs it as `response-engine` (profile
+`app`, health and metrics on 9109, scraped by Prometheus as `adis-response-engine`):
+`docker compose --profile app up -d --build response-engine`.
 
 | Variable | Default | Meaning |
 |---|---|---|

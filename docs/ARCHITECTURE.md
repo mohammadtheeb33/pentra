@@ -68,11 +68,12 @@ flowchart LR
 Every edge labelled with a topic is Kafka (see §5, *Event transport*). Agents never hold
 Kafka credentials: they reach Kafka only through the ingestion API.
 
-The diagram is the target. As of Phase 3, the immune engine consumes `adis.anomalies`
-and writes threats, threat lineage and recommendations to PostgreSQL. It publishes
-nothing yet: no `adis.threats` records and no records on `adis.responses`. Which
-recommendations the Phase 4 response engine reads, and over which transport, is OD-33.
-Redis is not used by the immune engine yet.
+The diagram is the target. As of Phase 4, the immune engine consumes `adis.anomalies`
+and writes threats, threat lineage, recommendations and their execution eligibility to
+PostgreSQL. It publishes nothing yet: no `adis.threats` records. The response engine
+reads authoritative recommendations from PostgreSQL, not Kafka (OD-33), and publishes
+nothing on `adis.responses` until Phase 5 (OD-35); see
+[RESPONSE_ENGINE.md](RESPONSE_ENGINE.md). Redis is not used by the immune engine yet.
 
 ### Objective-to-component mapping
 
@@ -562,8 +563,9 @@ worker as `immune-engine`. Nothing is executed.
   records the action it *would* take, together with its inputs, and executes nothing.
 - Network- or host-changing actions (blocking addresses, isolating machines, firewall
   changes, honeypot orchestration) may only target an explicitly configured, isolated
-  laboratory environment. The configuration for that allowlist is not yet defined
-  (see §11).
+  laboratory environment: `RESPONSE_LAB_MODE` (refused in production) and the exact
+  host ids in `RESPONSE_LAB_TARGETS`, checked by the response engine's central safety
+  gate (OD-6, [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md) §5).
 - Every automated decision is persisted with its inputs, scores, selected action, dry-run
   flag and outcome, so its quality and safety can be measured (objective 12).
 - **Policy is separate from execution.** The deterministic baseline policy
@@ -699,7 +701,7 @@ libraries.
 | OD-3 | Kafka topics and wire format | **Partly resolved:** canonical telemetry, `EventFeatureVector`, independent detector results and final `detector.anomaly_fused` v1 are defined. Feature/anomaly streams use host keys. Still open: Phase 3/4 threats and response payloads, and whether to adopt a schema registry. |
 | OD-4 | Kafka version | Local broker pinned to 3.9.1 until aiokafka compatibility with Kafka 4.x is verified. |
 | OD-5 | Kafka authentication | **Resolved (2026-09-26, Phase 0–1 remediation):** SASL (PLAIN, SCRAM-SHA-256/512) credentials are settings (`KAFKA_SASL_*`, password secret). Still open: client certificates (mTLS) and a custom CA bundle. |
-| OD-6 | Lab allowlist configuration | How the isolated laboratory environment is declared and verified before `DRY_RUN=false` can take effect. |
+| OD-6 | Lab allowlist configuration | **Partly resolved (2026-10-02, Phase 4):** a deployment declares itself the lab with `RESPONSE_LAB_MODE=true` (refused in production) and lists exact target host ids in `RESPONSE_LAB_TARGETS` (no wildcard, pattern or subnet); the central safety gate checks both before any high-impact effect, and `DRY_RUN=false` is a separate gate. Open: verifying that the network really is isolated — only the simulated lab controller exists and no lab network has been provisioned ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md) §5.5, §11). |
 | OD-7 | Model artifact storage | MLflow artifact store backed by Supabase Storage (S3-compatible) vs direct uploads to `MODEL_STORAGE_BUCKET`. |
 | OD-8 | E2E test location | Python Playwright in `tests/e2e` vs TypeScript Playwright inside `frontend`. |
 | OD-9 | Local Supabase | Supabase CLI locally vs a shared hosted development project. For tests, a disposable plain PostgreSQL (`postgres-test`, profile `test`) runs the suites, and the Supabase Postgres image (`supabase-db-test`, profile `supabase-test`) checks Supabase's roles, grants and RLS, also through the transaction-pooler code path. Still unverified: a hosted project (Supavisor, `sslmode=require`). |
@@ -726,5 +728,6 @@ libraries.
 | OD-28 | Rolling feature state location | **Resolved (2026-09-26):** in process, rebuilt from `security_events`. Kafka keys the input by host, so no state needs sharing; exact windows need per-event records rather than bucketed Redis counters; and Redis content must be reconstructible from PostgreSQL anyway. Revisit if features span hosts (then Redis sorted sets per key). |
 | OD-31 | Historical RL episodes | `ml/rl` replays labelled `HistoricalStep` records, but ADIS has no exporter from stored events, anomaly results, threats and analyst verdicts (for example `false_positive`) to such records, and no labelled dataset. Replay is non-reactive, so a new policy's long-run value on recorded data needs off-policy evaluation (for example importance sampling over logged baseline decisions, which requires persisted decisions and their propensities). Decide the export contract, labelling authority and evaluation method before training on historical data. See [REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md). |
 | OD-32 | Serving learned recommendations | **Partly resolved (2026-09-27, Phase 3 remediation):** the immune engine builds the DQN observation from the feature vector and the DQN's own shadow history, with the encoding recorded in the artifact (`packages/dqn/observation.py`, parity-tested). `gate_violations` checks every DQN decision against the operator gates (confidence minimums, isolation corroboration and criticality limit, the honeypot opt-in and its limits, and disruption beyond the rule decision). Rule and DQN decisions are stored side by side with their inputs and sources. Still open: the reward's trade-off between missed attack steps and false alarms (the reference DQN fails the default gates on unsafe actions and missed attack steps; [POLICY_EVALUATION.md](POLICY_EVALUATION.md)); the response success rate, which is the training prior until responses execute; and whether a DQN may ever be authoritative. |
-| OD-33 | Recommendation hand-off to the response engine | The immune engine persists recommendations in `adis.policy_decisions` but publishes nothing. Phase 4 must decide whether the response engine reads authoritative decisions from the table (an outbox, as fusion does) or from a Kafka topic (`adis.responses` or a new recommendation topic), with which payload and version, and how its dry-run action records reference the decision. Recommended: an outbox on `policy_decisions` published as a versioned event, so PostgreSQL stays the source of truth. |
+| OD-33 | Recommendation hand-off to the response engine | **Resolved (2026-10-02, Phase 4):** the response engine polls PostgreSQL for authoritative rule decisions without a response (anti-join on `policy_decisions` with the `execution_eligibility` verdict written in the same transaction); no Kafka topic and no outbox. A response is keyed by `(decision_id, generation)`, so rescans and restarts are idempotent, and every response record carries the decision id and its trace id. Cost: up to one poll interval of latency ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md) §2). |
 | OD-34 | Host binding of ingestion tokens | **Resolved (2026-09-30, audit follow-up):** an agent-bound token pinned `agent_id` but not `host_id`, so a stolen token could write any host's telemetry and thereby drive detection, threats and (from Phase 4) responses against that host (demonstrated end to end). `API_INGEST_CLIENT_HOSTS` (`client=host[|host...]`) now restricts a client to its hosts (`422 host_mismatch`, per event in a batch, events without a host included); unknown clients and malformed entries fail at start-up, and staging and production refuse an `agent-<uuid>` client with no hosts. **Decision:** operator-provisioned binding, enforced at the API. Registry-based binding (trust on first use in the normalizer) was rejected: an agent's first registration is itself client-controlled, it needs a schema change (`agents` stores the host name, not the `host_id`) and renames would conflict. **Still open:** unlisted clients (connectors) may name any host and must be treated as trusted; the mapping is static configuration (no rotation, renames need an edit); verifying hosts against an inventory belongs with OD-26; Phase 4 should not execute a disruptive action on the strength of one client's telemetry alone. |
+| OD-35 | Response events on Kafka | `adis.responses` stays empty in Phase 4. Publishing response lifecycle events (an outbox over `audit_log` or `response_actions`) belongs to Phase 5 together with its consumer, the API's WebSocket. |

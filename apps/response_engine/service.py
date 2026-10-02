@@ -156,7 +156,7 @@ class ResponseService:
                             "response engine cycle",
                             extra={
                                 "action": "response_cycle",
-                                "created": summary.created,
+                                "responses_created": summary.created,
                                 "succeeded": summary.succeeded,
                                 "simulated": summary.simulated,
                                 "awaiting_approval": summary.awaiting_approval,

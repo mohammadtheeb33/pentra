@@ -68,9 +68,10 @@ async def test_the_worker_serves_health_readiness_and_metrics(
                     if ready[0] == 200:
                         break
                 await asyncio.sleep(0.05)
-            while (await response_for(migrated_database, decision.decision_id)).status != (
-                "successful"
-            ):
+            while True:
+                row = await response_for(migrated_database, decision.decision_id)
+                if row.status == "successful":
+                    break
                 await asyncio.sleep(0.05)
         health = await _get(port, "/health")
         page = await _get(port, "/metrics")

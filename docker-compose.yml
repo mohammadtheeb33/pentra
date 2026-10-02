@@ -321,6 +321,29 @@ services:
       retries: 5
       start_period: 30s
 
+  # Phase 4: authoritative recommendations (PostgreSQL intake, OD-33) to audited responses.
+  # Database only: no broker, no Storage credential. Runs on the safe defaults (DRY_RUN=true,
+  # no lab mode, monitor and alert only, no operator); high-impact lab actions need every
+  # RESPONSE_* gate opened explicitly in .env (docs/RESPONSE_ENGINE.md §5).
+  response-engine:
+    <<: *app
+    command: ["python", "-m", "apps.response_engine", "run"]
+    environment:
+      # Reachable by Prometheus on the compose network only (no published port).
+      RESPONSE_ENGINE_HEALTH_HOST: 0.0.0.0
+      RESPONSE_ENGINE_HEALTH_PORT: 9109
+      # SUPABASE_DB_URL comes from .env; a database on the host is host.docker.internal.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:9109/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
 volumes:
   kafka-data:
   postgres-test-data:

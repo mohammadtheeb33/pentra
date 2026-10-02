@@ -326,11 +326,43 @@ decision and state change of the response system, with its actor.
 
 ## 9. Tests
 
-Listed in §11 of this document once implemented.
+| Suite | Tests | What it proves |
+|---|---:|---|
+| `tests/unit/execution` | 223 | Contracts and errors, the state machine (every allowed and refused transition), fixed plans, the central gate: each gate denies on its own, only `execute` mints a permit, adapters refuse a missing or mismatching permit (static check) |
+| `tests/unit/response_engine` | 31 | Simulated lab controller (idempotent apply/remove, atomic state), settings validation (no wildcard targets, lab mode refused in production, `block`/`isolate`/`deploy_honeypot` never automatic) |
+| `tests/unit/security` | 21 | Role permissions, audit redaction |
+| `tests/unit/response/test_eligibility.py` | 17 | The eligibility verdict ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)) |
+| `tests/integration/response_engine/test_intake.py` (4.1) | 9 | Phase 3 → Phase 4 contract on PostgreSQL; one response per decision, idempotent rescans |
+| `tests/integration/response_engine/test_safe_actions.py` (4.2) | 14 | Safe effects run once, verified, in every mode |
+| `tests/integration/response_engine/test_safety_gates.py` (4.3) | 24 | No high-impact mutation unless every gate passes; approvals, expiry, revoked operators |
+| `tests/integration/response_engine/test_rollback.py` (4.4) | 22 | Explicit, verified, authorized and idempotent rollback; crash reconciliation |
+| `tests/integration/response_engine/test_audit.py` (4.5) | 8 | Append-only, redacted, complete audit trail |
+| `tests/integration/response_engine/test_worker.py` | 3 | The worker's lifecycle, health, readiness and metrics |
+| `tests/e2e/test_full_chain.py::test_recommendations_become_audited_dry_run_responses_without_any_mutation` | 1 | HTTP → API → Kafka → normalizer → features → fusion → immune engine → response engine: one response per actionable recommendation, safe effects with the request's trace id, every active action cancelled under the defaults (`action_disabled`, ineligible: `DETECTION_NOT_CALIBRATED`), every response audited, nothing on `adis.responses` |
+| `tests/unit/observability/test_monitoring_config.py` | — | The Grafana response-engine row uses exported metrics; Prometheus scrapes `response-engine:9109` |
+
+Run them as described in [DEVELOPMENT.md](DEVELOPMENT.md#testing); the integration suites
+need `TEST_DATABASE_URL`, the end-to-end test also Kafka and `TEST_E2E=1`.
 
 ## 10. Configuration and operation
 
-Listed in §12 once implemented.
+- **Run.** `python -m apps.response_engine run` (`make response-engine`); compose runs it
+  as `response-engine` in the `app` profile, with the database as its only dependency.
+  Every variable is listed in [DEVELOPMENT.md](DEVELOPMENT.md#response-engine-phase-4).
+- **Health.** `/health` (process), `/ready` (database reachable; reports `dry_run`,
+  `lab_mode` and `config_version`) and `/metrics` on `RESPONSE_ENGINE_HEALTH_PORT` (9109).
+  Prometheus job `adis-response-engine`; Grafana row "Response engine" (responses created
+  and transitions, responses by status, the dry-run and lab-mode gauges, gate denials and
+  effects, verification and reconciliation, latency).
+- **Operator commands.** `list`, `show`, `approve`, `reject`, `cancel`, `rollback`,
+  `ack-alert` (see `python -m apps.response_engine --help`). They record decisions; the
+  worker performs every change after the gate.
+- **Opening the lab (never in production).** All of `DRY_RUN=false`,
+  `RESPONSE_LAB_MODE=true`, `RESPONSE_LAB_STATE_PATH`, the exact host ids in
+  `RESPONSE_LAB_TARGETS`, the action in `RESPONSE_ENABLED_ACTIONS`, an operator in
+  `RESPONSE_OPERATORS` (unless the action is automatic) and an *eligible* decision (an
+  approved calibration, [EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)) are needed.
+  Each start-up audits its safety configuration (`config.loaded`, with `config_version`).
 
 ## 11. Open decisions
 

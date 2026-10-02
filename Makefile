@@ -144,5 +144,13 @@ autoencoder-detector: ## Run the approved registry Autoencoder in its independen
 fusion-detector: ## Persist and publish authoritative three-detector anomaly results
 	$(PY) -m apps.detector --fusion
 
+.PHONY: immune-engine
+immune-engine: ## Turn final anomalies into threats and persisted recommendations (never executed)
+	$(PY) -m apps.immune_engine run
+
+.PHONY: response-engine
+response-engine: ## Turn authoritative recommendations into gated, audited responses (DRY_RUN by default)
+	$(PY) -m apps.response_engine run
+
 clean: ## Remove caches and build artifacts
 	$(PYTHON) -c "import pathlib, shutil; root = pathlib.Path('.'); [shutil.rmtree(p, ignore_errors=True) for pat in ('.pytest_cache', '.mypy_cache', '.ruff_cache', 'htmlcov', 'build', 'dist', '*.egg-info', '**/__pycache__') for p in root.glob(pat) if '.venv' not in p.parts]; (root / '.coverage').unlink(missing_ok=True)"

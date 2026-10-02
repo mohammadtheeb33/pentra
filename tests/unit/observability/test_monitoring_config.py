@@ -12,11 +12,13 @@ from apps.detector.fusion_metrics import FusionMetrics
 from apps.feature_generator.metrics import FeatureGeneratorMetrics
 from apps.immune_engine.metrics import ImmuneMetrics
 from apps.normalizer.metrics import NormalizerMetrics
+from apps.response_engine.metrics import ResponseMetrics
 from packages.config import (
     FeatureGeneratorSettings,
     FusionSettings,
     ImmuneSettings,
     NormalizerSettings,
+    ResponseEngineSettings,
 )
 
 ROOT: Final = Path(__file__).resolve().parents[3]
@@ -56,6 +58,7 @@ def test_every_dashboard_query_uses_an_exported_metric() -> None:
         | _exported(FeatureGeneratorMetrics().registry)
         | _exported(FusionMetrics().registry)
         | _exported(ImmuneMetrics().registry)
+        | _exported(ResponseMetrics().registry)
     )
 
     assert _dashboard_metrics() - exported == set()
@@ -75,6 +78,9 @@ def test_every_phase_worker_is_scraped_on_its_default_port() -> None:
         ].default,
         "fusion": FusionSettings.model_fields["fusion_health_port"].default,
         "immune-engine": ImmuneSettings.model_fields["immune_health_port"].default,
+        "response-engine": ResponseEngineSettings.model_fields[
+            "response_engine_health_port"
+        ].default,
     }
     for service, port in ports.items():
         assert f'"{service}:{port}"' in config
