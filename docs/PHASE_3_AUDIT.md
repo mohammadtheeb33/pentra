@@ -8,6 +8,22 @@ This document is **historical evidence of the state before remediation**. No pro
 code was changed while collecting it. The fixes are reported separately in
 [PHASE_3_REMEDIATION_REPORT.md](PHASE_3_REMEDIATION_REPORT.md).
 
+> **Status update (2026-09-30).** All fourteen findings were fixed in the
+> [remediation](PHASE_3_REMEDIATION_REPORT.md), including the one this audit called the
+> critical gap: Phase 3 now exists as a running stage (`python -m apps.immune_engine run`).
+> The failing path named in §2 (Security Event → … → persisted recommendation) now runs as
+> one chain in a new end-to-end test, `tests/e2e/test_full_chain.py`, which sends events
+> over HTTP through the real API, normalizer, feature generator, fusion worker and immune
+> engine ([AUDIT_FOLLOW_UP_REPORT.md](AUDIT_FOLLOW_UP_REPORT.md)): one row per event at
+> every stage, one threat, one recommendation per anomaly, the request's trace id intact,
+> and nothing executed or published to `adis.responses`. A new host arrives in statistical
+> warm-up with confidence 0.8 (fusion evidence coverage), so `isolate`, which needs 0.85,
+> cannot be recommended for it until the baseline exists. The follow-up also closed a gap
+> this audit did not cover: an agent-bound token could write any host's telemetry, the key
+> every recommendation is built on (ARCHITECTURE.md OD-34).
+>
+> The verdict below (**FAIL, not ready for Phase 4**) is the verdict at audit time.
+
 ## 1. Executive Summary
 
 **Overall: FAIL. Ready for Phase 4: NO.**

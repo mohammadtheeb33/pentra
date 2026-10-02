@@ -10,8 +10,9 @@ from enum import StrEnum
 from ipaddress import ip_address
 from itertools import pairwise
 from pathlib import Path
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, Self
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -355,6 +356,24 @@ _HOSTNAME: Final = re.compile(
 _INGEST_TOKEN_ENTRY: Final = re.compile(
     r"^(?P<client>[A-Za-z0-9][A-Za-z0-9._-]{0,63}):(?P<token>[A-Za-z0-9._~+/=-]{32,256})$"
 )
+_CLIENT_ID: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_HOST_PATTERN: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/+=-]{0,254}$")
+CalibrationEnvironmentLevel = Literal["lab", "staging", "production"]
+"""Where labelled traffic was observed; the immune engine honors one environment's calibrations."""
+"""A canonical ``host_id`` (the same pattern as ``packages.events.canonical``)."""
+_MAX_HOSTS_PER_CLIENT: Final = 1_000
+AGENT_CLIENT_PREFIX: Final = "agent-"
+"""Client ids of this form (``agent-<uuid>``) are bound to that agent's events."""
+
+
+def bound_agent_id(client_id: str) -> UUID | None:
+    """The agent a client id is bound to (``agent-<uuid>``), or ``None`` for other clients."""
+    if not client_id.startswith(AGENT_CLIENT_PREFIX):
+        return None
+    try:
+        return UUID(client_id.removeprefix(AGENT_CLIENT_PREFIX))
+    except ValueError:
+        return None
 
 
 def _bind_host(value: str) -> str:
@@ -403,6 +422,47 @@ IngestTokensSecret = Annotated[
 ]
 
 
+def parse_ingest_client_hosts(raw: str) -> dict[str, frozenset[str]]:
+    """Parse ``client=host[|host...][,client=host[|host...]...]`` into ``{client: hosts}``.
+
+    A blank value means no client is restricted to hosts.
+
+    Raises:
+        ValueError: If an entry is malformed, a client repeats, or a host is not a valid
+            ``host_id`` or repeats within its client. The message never contains more than
+            the position of the entry.
+    """
+    if not raw.strip():
+        return {}
+    hosts_by_client: dict[str, frozenset[str]] = {}
+    for position, entry in enumerate(raw.split(","), start=1):
+        client, separator, listed = entry.strip().partition("=")
+        names = [name.strip() for name in listed.split("|")]
+        if (
+            not separator
+            or _CLIENT_ID.fullmatch(client) is None
+            or any(_HOST_PATTERN.fullmatch(name) is None for name in names)
+        ):
+            raise ValueError(
+                f"entry {position} must be client=host[|host...], with a client id of "
+                "[A-Za-z0-9._-] and hosts of 1-255 [A-Za-z0-9._:@/+=-] characters"
+            )
+        if client in hosts_by_client or len(set(names)) != len(names):
+            raise ValueError(f"entry {position} repeats a client id or a host")
+        if len(names) > _MAX_HOSTS_PER_CLIENT:
+            raise ValueError(f"entry {position} lists more than {_MAX_HOSTS_PER_CLIENT} hosts")
+        hosts_by_client[client] = frozenset(names)
+    return hosts_by_client
+
+
+def _ingest_client_hosts(value: str) -> str:
+    try:
+        parse_ingest_client_hosts(value)
+    except ValueError as error:
+        raise PydanticCustomError("invalid_ingest_client_hosts", str(error)) from None
+    return value
+
+
 class ApiSettings(ADISSettings):
     """Ingestion API: listener, request limits, rate limit and client credentials."""
 
@@ -416,6 +476,7 @@ class ApiSettings(ADISSettings):
     api_max_concurrent_requests: Annotated[int, Field(ge=1, le=100_000)] = 256
     api_rate_limit_backend: RateLimitBackend = RateLimitBackend.MEMORY
     api_ingest_tokens: IngestTokensSecret
+    api_ingest_client_hosts: Annotated[str, AfterValidator(_ingest_client_hosts)] = ""
 
     @field_validator("api_rate_limit_backend", mode="before")
     @classmethod
@@ -436,6 +497,34 @@ class ApiSettings(ADISSettings):
     def ingest_credentials(self) -> dict[str, str]:
         """``{client_id: token}`` from ``API_INGEST_TOKENS``. Never log the result."""
         return parse_ingest_tokens(self.api_ingest_tokens.get_secret_value())
+
+    def ingest_client_hosts(self) -> dict[str, frozenset[str]]:
+        """``{client_id: hosts}`` from ``API_INGEST_CLIENT_HOSTS``; unlisted clients are free."""
+        return parse_ingest_client_hosts(self.api_ingest_client_hosts)
+
+    @model_validator(mode="after")
+    def _client_hosts_match_the_clients(self) -> Self:
+        hosts = self.ingest_client_hosts()
+        clients = set(self.ingest_credentials())
+        unknown = sorted(set(hosts) - clients)
+        if unknown:
+            raise ValueError(
+                "API_INGEST_CLIENT_HOSTS names clients that are not in API_INGEST_TOKENS: "
+                + ", ".join(unknown)
+            )
+        if not self.app_env.allows_development_defaults:
+            unrestricted = sorted(
+                client
+                for client in clients
+                if bound_agent_id(client) is not None and client not in hosts
+            )
+            if unrestricted:
+                raise ValueError(
+                    "API_INGEST_CLIENT_HOSTS must list the hosts of every agent-bound client "
+                    "in staging and production, or its token could write any host's "
+                    "telemetry: " + ", ".join(unrestricted)
+                )
+        return self
 
 
 def _default_agent_name() -> str:
@@ -814,9 +903,6 @@ class ClusteringSettings(ADISSettings):
         return value
 
 
-_HOST_PATTERN: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/+=-]{0,254}$")
-
-
 class ImmuneSettings(ADISSettings):
     """The Phase 3 immune engine: final anomalies to threats and recommendations.
 
@@ -843,6 +929,29 @@ class ImmuneSettings(ADISSettings):
     immune_dqn_history_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
     immune_max_transient_attempts: Annotated[int, Field(ge=1, le=1_000)] = 30
     immune_operation_timeout_seconds: Annotated[float, Field(gt=0, le=600)] = 30.0
+    immune_calibration_environment: Annotated[CalibrationEnvironmentLevel, DEV_DEFAULT] = "lab"
+    immune_action_trusted_clients: str = ""
+    immune_calibration_cache_seconds: Annotated[float, Field(ge=0, le=3_600)] = 30.0
+
+    @field_validator("immune_action_trusted_clients")
+    @classmethod
+    def _trusted_clients_are_client_ids(cls, value: str) -> str:
+        clients = [entry.strip() for entry in value.split(",")] if value.strip() else []
+        if any(_CLIENT_ID.fullmatch(client) is None for client in clients):
+            raise PydanticCustomError(
+                "invalid_trusted_clients",
+                "must be comma-separated client ids of [A-Za-z0-9._-]",
+            )
+        if len(set(clients)) != len(clients):
+            raise PydanticCustomError("invalid_trusted_clients", "repeats a client id")
+        return value
+
+    def action_trusted_clients(self) -> frozenset[str]:
+        """Multi-host clients whose events count as trusted evidence for actions."""
+        value = self.immune_action_trusted_clients
+        if not value.strip():
+            return frozenset()
+        return frozenset(entry.strip() for entry in value.split(","))
 
     @field_validator("immune_threat_min_score", mode="before")
     @classmethod
@@ -870,6 +979,144 @@ class ImmuneSettings(ADISSettings):
         return level, "configured_host"
 
 
+ResponseActionName = Literal[
+    "monitor", "alert", "rate_limit", "deploy_honeypot", "block", "isolate"
+]
+"""Phase 3 decisions a response can be made of (``packages.execution.ActionType``)."""
+_RESPONSE_ACTIONS: Final[tuple[ResponseActionName, ...]] = (
+    "monitor",
+    "alert",
+    "rate_limit",
+    "deploy_honeypot",
+    "block",
+    "isolate",
+)
+_NEVER_AUTOMATIC: Final = frozenset({"block", "isolate", "deploy_honeypot"})
+OperatorRole = Literal["viewer", "analyst", "admin"]
+"""Roles of response operators (``packages.security.Role``)."""
+HoneypotTemplateName = Literal["ssh-decoy", "http-decoy"]
+_OPERATOR_ID: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$")
+_WILDCARD: Final = re.compile(r"[*?\[\]]")
+_MAX_LAB_TARGETS: Final = 1_000
+
+
+def _action_list(value: str) -> tuple[str, ...]:
+    """Parse a comma-separated action list; ``none`` is the empty list."""
+    if value.strip().lower() == "none":
+        return ()
+    return tuple(entry.strip() for entry in value.split(","))
+
+
+def _known_actions(value: str) -> str:
+    actions = _action_list(value)
+    if any(action not in _RESPONSE_ACTIONS for action in actions):
+        raise PydanticCustomError(
+            "unknown_response_action",
+            "must be 'none' or comma-separated actions among monitor, alert, rate_limit, "
+            "deploy_honeypot, block, isolate",
+        )
+    if len(set(actions)) != len(actions):
+        raise PydanticCustomError("unknown_response_action", "repeats an action")
+    return value
+
+
+def _lab_target_list(value: str) -> str:
+    targets = [entry.strip() for entry in value.split(",")] if value.strip() else []
+    for target in targets:
+        if _WILDCARD.search(target) or "/" in target:
+            raise PydanticCustomError(
+                "invalid_lab_target",
+                "lab targets are exact host ids: no wildcard, pattern or subnet",
+            )
+        if _HOST_PATTERN.fullmatch(target) is None:
+            raise PydanticCustomError("invalid_lab_target", "lab targets must be host ids")
+    if len(set(targets)) != len(targets):
+        raise PydanticCustomError("invalid_lab_target", "repeats a lab target")
+    if len(targets) > _MAX_LAB_TARGETS:
+        raise PydanticCustomError(
+            "invalid_lab_target", f"at most {_MAX_LAB_TARGETS} lab targets may be listed"
+        )
+    return value
+
+
+class ResponseEngineSettings(ADISSettings):
+    """The Phase 4 response engine: intake, safety gates, lab controls and operators.
+
+    Safe defaults: with ``DRY_RUN`` (``AppSettings``) true, lab mode off, an empty lab
+    allowlist, only ``monitor`` and ``alert`` enabled and no operator, nothing outside
+    ADIS's own database can change (docs/RESPONSE_ENGINE.md §5).
+    """
+
+    response_engine_health_host: str = "127.0.0.1"
+    response_engine_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9109
+    response_engine_poll_interval_seconds: Annotated[float, Field(gt=0, le=60)] = 1.0
+    response_engine_batch_size: Annotated[int, Field(ge=1, le=1_000)] = 50
+    response_engine_max_transient_attempts: Annotated[int, Field(ge=1, le=1_000)] = 30
+    response_lab_mode: bool = False
+    response_lab_targets: Annotated[str, AfterValidator(_lab_target_list)] = ""
+    response_lab_state_path: Path | None = None
+    response_enabled_actions: Annotated[str, AfterValidator(_known_actions)] = "monitor,alert"
+    response_automatic_actions: Annotated[str, AfterValidator(_known_actions)] = "monitor,alert"
+    response_operators: dict[str, OperatorRole] = Field(default_factory=dict)
+    response_approval_ttl_seconds: Annotated[int, Field(ge=60, le=7 * 86_400)] = 3_600
+    response_decision_max_age_seconds: Annotated[int, Field(ge=10, le=7 * 86_400)] = 900
+    response_execution_timeout_seconds: Annotated[float, Field(ge=1, le=3_600)] = 60.0
+    response_max_attempts: Annotated[int, Field(ge=1, le=20)] = 3
+    response_adapter_timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 10.0
+    response_rate_limit_per_minute: Annotated[int, Field(ge=1, le=1_000_000)] = 60
+    response_block_duration_seconds: Annotated[int, Field(ge=60, le=86_400)] = 3_600
+    response_monitoring_duration_seconds: Annotated[int, Field(ge=60, le=30 * 86_400)] = 3_600
+    response_honeypot_template: HoneypotTemplateName = "ssh-decoy"
+    response_audit_retention_days: Annotated[int, Field(ge=1, le=36_500)] = 365
+
+    @field_validator("response_operators")
+    @classmethod
+    def _operators_are_ids(cls, value: dict[str, OperatorRole]) -> dict[str, OperatorRole]:
+        if len(value) > 1_000:
+            raise ValueError("at most 1000 operators may be listed")
+        if any(_OPERATOR_ID.fullmatch(actor) is None for actor in value):
+            raise ValueError("operator ids must be 1-128 characters of [A-Za-z0-9._@-]")
+        return value
+
+    @model_validator(mode="after")
+    def _safe_combination(self) -> Self:
+        enabled = set(_action_list(self.response_enabled_actions))
+        automatic = set(_action_list(self.response_automatic_actions))
+        if automatic - enabled:
+            raise ValueError("RESPONSE_AUTOMATIC_ACTIONS may only list enabled actions")
+        if automatic & _NEVER_AUTOMATIC:
+            raise ValueError(
+                "block, isolate and deploy_honeypot always need a human approval and "
+                "cannot be listed in RESPONSE_AUTOMATIC_ACTIONS"
+            )
+        if self.response_lab_mode and self.app_env is Environment.PRODUCTION:
+            raise ValueError("RESPONSE_LAB_MODE is refused in production: the lab is isolated")
+        if self.response_lab_mode and self.response_lab_state_path is None:
+            raise ValueError("RESPONSE_LAB_MODE needs RESPONSE_LAB_STATE_PATH (the lab's state)")
+        return self
+
+    def lab_targets(self) -> frozenset[str]:
+        """The allowlisted lab targets (exact host ids)."""
+        value = self.response_lab_targets
+        if not value.strip():
+            return frozenset()
+        return frozenset(entry.strip() for entry in value.split(","))
+
+    def enabled_actions(self) -> frozenset[str]:
+        """The actions that may run at all."""
+        return frozenset(_action_list(self.response_enabled_actions))
+
+    def automatic_actions(self) -> frozenset[str]:
+        """The enabled actions that run without a human approval."""
+        return frozenset(_action_list(self.response_automatic_actions))
+
+    def approval_mode_of(self, action: str) -> Literal["automatic", "human_required", "disabled"]:
+        """``disabled`` unless enabled; ``human_required`` unless listed as automatic."""
+        if action not in self.enabled_actions():
+            return "disabled"
+        return "automatic" if action in self.automatic_actions() else "human_required"
+
+
 SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     AppSettings,
     SupabaseSettings,
@@ -890,5 +1137,6 @@ SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     ResponsePolicySettings,
     ClusteringSettings,
     ImmuneSettings,
+    ResponseEngineSettings,
 )
 """Every configuration section, in documentation order."""

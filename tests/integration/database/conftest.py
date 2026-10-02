@@ -71,9 +71,16 @@ async def migrated_database(database: Database) -> Database:
     # env.py drives its own event loop, so Alembic runs in a worker thread.
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
     async with database.transaction() as session:
+        # The audit log refuses TRUNCATE unless the retention hook is on (this transaction).
+        await session.execute(text("SET LOCAL adis.audit_retention = 'on'"))
         await session.execute(
             text(
-                "TRUNCATE adis.policy_decisions, adis.threat_anomalies, adis.cluster_noise, "
+                "TRUNCATE adis.audit_log, adis.operator_notifications, adis.alerts, "
+                "adis.defensive_events, adis.monitoring_requests, adis.response_approvals, "
+                "adis.response_actions, "
+                "adis.execution_eligibility, adis.detection_calibrations, "
+                "adis.event_labels, "
+                "adis.policy_decisions, adis.threat_anomalies, adis.cluster_noise, "
                 "adis.threat_events, adis.threats, adis.cluster_members, "
                 "adis.clusters, adis.cluster_runs, adis.anomaly_results, "
                 "adis.model_version_events, adis.model_versions, "

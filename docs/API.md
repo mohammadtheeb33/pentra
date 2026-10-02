@@ -48,8 +48,11 @@ broker outage at start-up.
     `index`, `code` and `issues`, and the status is `partially_accepted`.
   - If **no** event is valid, the response is `422`.
 - Events repeated within one batch (same `event_id`) are published once.
-- **Retries are safe.** After a `503` or a timeout, resend the whole batch. Storage is
-  idempotent on `event_id`, so events that were already enqueued are not duplicated.
+- **Retries are safe if every event carries its own `event_id`.** After a `503` or a
+  timeout, resend the whole batch. Storage is idempotent on `event_id`, so events that were
+  already enqueued are not duplicated. The id is optional in the schema and generated when
+  absent, so a client that omits it gets a new event, not a duplicate, on every resend: give
+  each event a stable id (the ADIS agent does).
 
 ```json
 {
@@ -80,6 +83,15 @@ broker outage at start-up.
   `422 agent_mismatch` (in a batch, per event), so a stolen agent token cannot inject
   telemetry in another agent's name. Give each agent its own token this way; other
   client ids (connectors, tests) stay unbound.
+- **Host-bound tokens.** The agent binding pins `agent_id`, not `host_id`, and everything
+  downstream (features, baselines, threats, recommendations) is keyed by `host_id`. A
+  client listed in `API_INGEST_CLIENT_HOSTS` (`client=host[|host...]`) may submit only
+  events naming one of those hosts (an event without a host is refused too). Others are
+  rejected with `422 host_mismatch` (in a batch, per event), so a stolen token cannot
+  drive detection or responses against another host. In staging and production every
+  `agent-<uuid>` client must be listed, or the API refuses to start (ARCHITECTURE.md
+  OD-34). Unlisted clients, such as connectors, may still name any host: treat their
+  tokens as trusted and, where a connector covers known hosts, list it as well.
 
 This scheme is intentionally simple and replaceable. mTLS or JWTs are the planned next
 step (ARCHITECTURE.md OD-16).
@@ -139,6 +151,7 @@ values.
 | 413 | `payload_too_large` | Body or single event too large | No, split or trim |
 | 413 | `batch_too_large` | More than `API_MAX_BATCH_SIZE` events | No, split |
 | 422 | `agent_mismatch` | An agent-bound client sent an event of another agent (or none) | No |
+| 422 | `host_mismatch` | A client restricted by `API_INGEST_CLIENT_HOSTS` sent an event for another host (or none) | No |
 | 415 | `unsupported_media_type` | Content-Type is not `application/json` | No |
 | 422 | `validation_failed` | Not a canonical event, wrong batch shape, or no valid event | No, fix the events |
 | 422 | `unsupported_schema_version` | Unknown `schema_version` | No, upgrade or downgrade the producer |
@@ -179,6 +192,13 @@ through the normalizer.
    API_INGEST_TOKENS=agent-dev:<token from python -c "import secrets; print(secrets.token_urlsafe(32))">
    ```
 
+   Optionally restrict a client to its hosts (required for `agent-<uuid>` clients outside
+   development and test):
+
+   ```dotenv
+   API_INGEST_CLIENT_HOSTS=agent-dev=web-1
+   ```
+
 3. Run `make api` (or `python -m apps.api`). This serves on `API_HOST:API_PORT`
    (default `127.0.0.1:8000`) with JSON logs only.
 4. Send an event:
@@ -196,7 +216,7 @@ through the normalizer.
   - validation and error codes;
   - body, event and batch limits;
   - rate limiting, in memory and in Redis (with the fallback);
-  - agent-bound tokens;
+  - agent-bound and host-bound tokens;
   - metrics, readiness with Redis, and the background Kafka connection;
   - provenance;
   - OpenAPI completeness, including that every `$ref` resolves.

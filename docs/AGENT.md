@@ -171,6 +171,11 @@ API echoes in its logs.
   ([API.md](API.md#authentication)). The API then accepts from that token only events
   carrying that `agent_id`. To know the id before the first start, create
   `<AGENT_DATA_DIR>/agent_id` yourself with a UUID (one line).
+- **Host-bound token.** List the agent's `host_id` for that client in the API's
+  `API_INGEST_CLIENT_HOSTS` (`agent-<its agent_id>=<host_id>`). The agent derives its
+  `host_id` from the host name (lower-cased, see `build_identity`), so renaming a host
+  means updating the entry. Required in staging and production
+  ([API.md](API.md#authentication)).
 
 ## Collectors
 
@@ -317,6 +322,7 @@ The token is never logged, and raw log lines appear only after redaction.
 | Exit code 2 naming `AGENT_TOKEN` | Token unset or blank. |
 | `agent_send_refused` with status `401` | `AGENT_TOKEN` is not in the API's `API_INGEST_TOKENS`. |
 | Events quarantined with `agent_mismatch` | The token is bound to another agent (`agent-<uuid>` client id) than this data directory's `agent_id`. |
+| Events quarantined with `host_mismatch`, or exit code 1 on registration | The API restricts this token to other hosts (`API_INGEST_CLIENT_HOSTS`), for example after the host was renamed: its `host_id` is no longer listed. |
 | `queued` keeps growing | The server is unreachable or refusing; see `agent_send_retry` / `agent_send_refused`. Events are safe until the queue is full, then collection pauses. |
 | `quarantined` > 0 | See `status` → `recent_quarantine` for the server's reasons, usually a schema mismatch between agent and API versions. |
 | Exit code 2: "…agent_id … restore it" | The identity file is corrupt; see [Identity and registration](#identity-and-registration). |

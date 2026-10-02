@@ -12,7 +12,9 @@ from apps.api.settings import ApiServiceSettings
 from packages.events.canonical import AnyCanonicalEvent, to_envelope
 from packages.kafka import (
     HEADER_INGEST_CLIENT,
+    HEADER_INGEST_HOST_SCOPE,
     HEADER_REQUEST_ID,
+    HostScope,
     KafkaProducer,
     PublishError,
     RetryPolicy,
@@ -21,6 +23,7 @@ from packages.kafka import (
 
 __all__ = [
     "HEADER_INGEST_CLIENT",
+    "HEADER_INGEST_HOST_SCOPE",
     "HEADER_REQUEST_ID",
     "EventPublisher",
     "IngestContext",
@@ -41,6 +44,7 @@ class IngestContext:
 
     client_id: str
     request_id: str | None
+    host_scope: HostScope = "unbound"
 
 
 class PublishUnavailableError(Exception):
@@ -160,7 +164,10 @@ class KafkaEventPublisher:
         """Enqueue ``events`` and wait for the broker acknowledgements."""
         if not self._producer.started:
             raise PublishUnavailableError("not connected to Kafka yet")
-        headers = [(HEADER_INGEST_CLIENT, context.client_id.encode())]
+        headers = [
+            (HEADER_INGEST_CLIENT, context.client_id.encode()),
+            (HEADER_INGEST_HOST_SCOPE, context.host_scope.encode()),
+        ]
         if context.request_id is not None:
             headers.append((HEADER_REQUEST_ID, context.request_id.encode()))
         try:

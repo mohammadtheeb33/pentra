@@ -32,6 +32,7 @@ ALLOWED_IMPORTS: Final = frozenset(
         "packages.response",
         "pydantic",
         "typing",
+        "uuid",
     }
 )
 # Clients and project I/O packages must not even be loaded. (``subprocess`` is loaded by

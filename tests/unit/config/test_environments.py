@@ -61,7 +61,12 @@ def _variables(names: frozenset[str]) -> set[str]:
 def test_explicit_values_fixture_covers_every_development_default(
     explicit_values: dict[str, str],
 ) -> None:
-    assert set(explicit_values) == _variables(AllSettings.development_default_fields())
+    # Every section, including those not composed into AllSettings (for example the
+    # immune engine's), so a new development default cannot go untested.
+    fields = frozenset().union(
+        *(section.development_default_fields() for section in SETTINGS_SECTIONS)
+    )
+    assert set(explicit_values) == _variables(fields)
 
 
 @pytest.mark.parametrize("app_env", LENIENT_ENVIRONMENTS)

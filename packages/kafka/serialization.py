@@ -1,7 +1,7 @@
 """JSON serialization of event envelopes and Kafka headers."""
 
 from collections.abc import Sequence
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import ValidationError
 
@@ -21,6 +21,17 @@ HEADER_INGEST_CLIENT: Final = "adis-ingest-client"
 """Ingestion client (API token owner) that submitted the event; set by the ingestion API."""
 HEADER_REQUEST_ID: Final = "adis-request-id"
 """Ingestion API request that carried the event."""
+HEADER_INGEST_HOST_SCOPE: Final = "adis-ingest-host-scope"
+"""How far the submitting client is trusted for the event's host; set by the ingestion API."""
+
+HostScope = Literal["exclusive", "shared", "unbound"]
+"""The submitting client's binding to the event's host (``API_INGEST_CLIENT_HOSTS``).
+
+- ``exclusive``: the client may write this host only (typically the host's own agent);
+- ``shared``: the client may write this host and others (for example a network sensor);
+- ``unbound``: the client may write any host. Missing provenance counts as ``unbound``.
+"""
+HOST_SCOPES: Final[tuple[HostScope, ...]] = ("exclusive", "shared", "unbound")
 
 _MAX_REPORTED_ISSUES: Final = 3
 

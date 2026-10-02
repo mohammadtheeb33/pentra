@@ -95,7 +95,9 @@ def create_app(
         settings=settings,
         publisher=publisher or KafkaEventPublisher.from_settings(settings),
         rate_limiter=rate_limiter,
-        authenticator=TokenAuthenticator(settings.ingest_credentials()),
+        authenticator=TokenAuthenticator(
+            settings.ingest_credentials(), settings.ingest_client_hosts()
+        ),
         metrics=metrics,
         redis=redis,
     )

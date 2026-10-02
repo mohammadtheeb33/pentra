@@ -1,6 +1,15 @@
 """Repositories over the ADIS schema. They never commit; the caller's unit of work does."""
 
 from packages.database.repositories.agents import AgentRegistration, AgentRepository
+from packages.database.repositories.audit import AuditRepository
+from packages.database.repositories.calibration import (
+    CalibrationRepository,
+    CalibrationStateError,
+    LabelImportError,
+    LabelImportResult,
+    LabelledAnomaly,
+    LabelRepository,
+)
 from packages.database.repositories.clusters import ClusterRepository
 from packages.database.repositories.feature_vectors import (
     FeatureVectorRepository,
@@ -10,8 +19,14 @@ from packages.database.repositories.feature_vectors import (
 from packages.database.repositories.immune import (
     DecisionRow,
     ImmuneRepository,
+    SourceCount,
     StoredAnomaly,
     decision_id,
+)
+from packages.database.repositories.responses import (
+    LIVE_CONTROL_STATUSES,
+    PendingDecision,
+    ResponseRepository,
 )
 from packages.database.repositories.security_events import (
     DEFAULT_QUERY_LIMIT,
@@ -30,16 +45,27 @@ from packages.database.repositories.threats import (
 
 __all__ = [
     "DEFAULT_QUERY_LIMIT",
+    "LIVE_CONTROL_STATUSES",
     "MAX_QUERY_LIMIT",
     "AgentRegistration",
     "AgentRepository",
+    "AuditRepository",
     "BatchStoreResult",
+    "CalibrationRepository",
+    "CalibrationStateError",
     "ClusterRepository",
     "DecisionRow",
     "EventCursor",
     "FeatureVectorRepository",
     "ImmuneRepository",
+    "LabelImportError",
+    "LabelImportResult",
+    "LabelRepository",
+    "LabelledAnomaly",
+    "PendingDecision",
+    "ResponseRepository",
     "SecurityEventRepository",
+    "SourceCount",
     "StoredAnomaly",
     "ThreatEventsAdded",
     "ThreatRepository",

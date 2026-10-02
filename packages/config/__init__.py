@@ -15,6 +15,7 @@ Each service composes the sections it needs and loads them once at start-up::
 from packages.config.base import DEV_DEFAULT, ADISSettings, DevelopmentDefault, Environment
 from packages.config.loader import ConfigurationError, ConfigurationIssue, load_settings
 from packages.config.sections import (
+    AGENT_CLIENT_PREFIX,
     SETTINGS_SECTIONS,
     AgentSettings,
     ApiSettings,
@@ -37,15 +38,19 @@ from packages.config.sections import (
     NormalizerSettings,
     RateLimitBackend,
     RedisSettings,
+    ResponseEngineSettings,
     ResponsePolicySettings,
     StatisticalGroupSettings,
     StatisticalSettings,
     SupabaseSettings,
     SupabaseStorageSettings,
+    bound_agent_id,
+    parse_ingest_client_hosts,
     parse_ingest_tokens,
 )
 
 __all__ = [
+    "AGENT_CLIENT_PREFIX",
     "DEV_DEFAULT",
     "SETTINGS_SECTIONS",
     "ADISSettings",
@@ -74,11 +79,14 @@ __all__ = [
     "NormalizerSettings",
     "RateLimitBackend",
     "RedisSettings",
+    "ResponseEngineSettings",
     "ResponsePolicySettings",
     "StatisticalGroupSettings",
     "StatisticalSettings",
     "SupabaseSettings",
     "SupabaseStorageSettings",
+    "bound_agent_id",
     "load_settings",
+    "parse_ingest_client_hosts",
     "parse_ingest_tokens",
 ]

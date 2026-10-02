@@ -20,8 +20,10 @@ from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
     AnomalyResultRecord,
+    ExecutionEligibilityRecord,
     FeatureVectorRecord,
     PolicyDecisionRecord,
+    SecurityEventRecord,
     ThreatAnomalyRecord,
     ThreatRecord,
 )
@@ -50,6 +52,18 @@ class StoredAnomaly:
     final_score: float
     observed_at: datetime
     features: dict[str, Any]
+    window_start: datetime | None = None
+    degraded: bool = False
+    model_versions: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCount:
+    """Events of an evidence window submitted by one client under one host scope."""
+
+    host_scope: str | None
+    ingest_client: str | None
+    events: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +93,9 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
                     AnomalyResultRecord.host_id,
                     AnomalyResultRecord.fusion_version,
                     AnomalyResultRecord.final_score,
+                    AnomalyResultRecord.degraded,
+                    AnomalyResultRecord.model_versions,
+                    FeatureVectorRecord.window_start,
                     FeatureVectorRecord.window_end,
                     FeatureVectorRecord.features,
                 )
@@ -100,7 +117,60 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
             final_score=row.final_score,
             observed_at=row.window_end,
             features=dict(row.features),
+            window_start=row.window_start,
+            degraded=bool(row.degraded),
+            model_versions=dict(row.model_versions),
         )
+
+    async def evidence_sources(
+        self, host_id: str, event_id: UUID, *, window_start: datetime, window_end: datetime
+    ) -> list[SourceCount]:
+        """Who submitted the events a feature window of ``host_id`` aggregated.
+
+        The window is the vector's: event time ``min(timestamp, received_at)`` in
+        ``(window_start, window_end]``, received no later than the scored event. Each
+        event's submitting client and host scope come from the normalizer's
+        ``metadata.adis_ingestion`` block, which producers cannot supply.
+        """
+        ingestion = SecurityEventRecord.payload["metadata"]["adis_ingestion"]
+        scope = ingestion["host_scope"].astext
+        client = ingestion["ingest_client"].astext
+        event_time = func.least(SecurityEventRecord.timestamp, SecurityEventRecord.received_at)
+        known_at = (
+            select(SecurityEventRecord.received_at)
+            .where(SecurityEventRecord.event_id == event_id)
+            .scalar_subquery()
+        )
+        rows = (
+            await self.session.execute(
+                select(scope, client, func.count())
+                .where(
+                    SecurityEventRecord.host_id == host_id,
+                    SecurityEventRecord.timestamp > window_start,  # least() > start implies it
+                    event_time > window_start,
+                    event_time <= window_end,
+                    SecurityEventRecord.received_at <= known_at,
+                )
+                .group_by(scope, client)
+            )
+        ).all()
+        return [SourceCount(row[0], row[1], int(row[2])) for row in rows]
+
+    async def record_eligibility(self, values: dict[str, Any]) -> bool:
+        """Record the interlock's verdict on a decision once; ``False`` if already recorded."""
+        inserted = (
+            await self.session.execute(
+                insert(ExecutionEligibilityRecord)
+                .values(**values)
+                .on_conflict_do_nothing(index_elements=["decision_id"])
+                .returning(ExecutionEligibilityRecord.decision_id)
+            )
+        ).scalar_one_or_none()
+        return inserted is not None
+
+    async def eligibility(self, decision_id: UUID) -> ExecutionEligibilityRecord | None:
+        """The recorded verdict on a decision, if any."""
+        return await self.session.get(ExecutionEligibilityRecord, decision_id)
 
     async def lock_host(self, host_id: str) -> None:
         """Serialize this transaction with every other one holding the host's lock."""

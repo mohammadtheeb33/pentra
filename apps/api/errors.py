@@ -36,6 +36,7 @@ class ErrorCode(StrEnum):
     HTTP_ERROR = "http_error"
     SERVICE_UNAVAILABLE = "service_unavailable"
     AGENT_MISMATCH = "agent_mismatch"
+    HOST_MISMATCH = "host_mismatch"
     INTERNAL_ERROR = "internal_error"
 
 

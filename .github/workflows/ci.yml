@@ -65,14 +65,18 @@ jobs:
           python -m pip install --upgrade "pip>=25.1"
           python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --editable . --group dev
+      # The mask command goes to stdout (the runner parses it there); the variables go to
+      # the $GITHUB_ENV file. Writing "::add-mask::" into that file is an invalid format.
       - name: Generate throwaway secrets
         run: |
-          python - <<'EOF' >> "$GITHUB_ENV"
+          python - <<'EOF'
+          import os
           import secrets
-          for name in ("TEST_POSTGRES_PASSWORD", "REDIS_PASSWORD"):
-              value = secrets.token_urlsafe(24)
-              print(f"::add-mask::{value}")
-              print(f"{name}={value}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for name in ("TEST_POSTGRES_PASSWORD", "REDIS_PASSWORD"):
+                  value = secrets.token_urlsafe(24)
+                  print(f"::add-mask::{value}")
+                  env.write(f"{name}={value}" + chr(10))
           EOF
       - name: Start test infrastructure
         run: docker compose --profile test up -d --wait kafka postgres-test redis
@@ -89,6 +93,7 @@ jobs:
           TEST_KAFKA_BOOTSTRAP_SERVERS: 127.0.0.1:9092
         run: |
           export TEST_DATABASE_URL="postgresql://adis_test:${TEST_POSTGRES_PASSWORD}@127.0.0.1:55432/adis_test"
+          export TEST_REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:6379/15"
           python -m pytest tests/e2e -q
       - name: Service logs on failure
         if: failure()
@@ -121,11 +126,13 @@ jobs:
           python -m pip install --editable . --group dev
       - name: Generate a throwaway secret
         run: |
-          python - <<'EOF' >> "$GITHUB_ENV"
+          python - <<'EOF'
+          import os
           import secrets
           value = secrets.token_urlsafe(24)
           print(f"::add-mask::{value}")
-          print(f"TEST_SUPABASE_DB_PASSWORD={value}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"TEST_SUPABASE_DB_PASSWORD={value}" + chr(10))
           EOF
       - name: Start Supabase Postgres
         run: docker compose --profile supabase-test up -d --wait supabase-db-test

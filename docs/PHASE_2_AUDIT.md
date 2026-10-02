@@ -1,5 +1,24 @@
 # ADIS Phase 2 Audit
 
+> **Status update (2026-09-30).** Every finding below was addressed in the
+> [pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md): ADIS-P2-001 (critical)
+> and -002, -003 (high) are fixed with real-service regression tests, and so are -004,
+> -006, -008, -009, -010, -011 and -012. -013 is prepared as far as possible without
+> labels; -005 (needs labelled data) and -007 (throughput) stay documented debt.
+> The project was re-verified end to end on 2026-09-30, after Phase 3 and this follow-up
+> ([AUDIT_FOLLOW_UP_REPORT.md](AUDIT_FOLLOW_UP_REPORT.md)): a new end-to-end test sends
+> events over HTTP through ingestion, all three detectors with fusion, and the immune
+> engine; a new host is fused under the default configuration and flagged
+> `STATISTICAL_WARMUP`, as ADIS-P2-001 requires. ADIS-P2-007 is now measured, not just
+> documented: the fusion stage is the slowest stage. On the hosted Supabase project, from
+> the development machine, 40 events took 257 s (about 0.16 events per second) against
+> 14 events per second on a local database, with the same number of SQL statements per
+> event. That is consistent with a limit set by database round trips (about 214 ms each),
+> not by computation.
+>
+> The verdict below (**PARTIAL, not ready for Phase 3**) is the verdict at audit time. It is
+> kept as written because this report is evidence of the state before the fixes.
+
 Date: 2026-09-27. Scope: Steps 2.1–2.7 (feature model, feature pipeline, Isolation Forest,
 model registry, statistical detector, Autoencoder, fusion). Audit mode: read, run, probe;
 **no production code or test was modified.** The only repository file added is this

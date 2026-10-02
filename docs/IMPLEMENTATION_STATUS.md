@@ -13,10 +13,10 @@ streaming) are now Phase 1, and detection is Phase 2.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Repository foundation: structure, tooling, local infrastructure, git, CI | ✅ Complete (audited 2026-09-25, remediated 2026-09-26; CI defined, first run pending the first commit) |
+| 0 | Repository foundation: structure, tooling, local infrastructure, git, CI | ✅ Complete (audited 2026-09-25, remediated 2026-09-26). CI: the first GitHub run (2026-09-29) passed `checks` but failed both service jobs in the secrets step; fixed on 2026-09-30, a green run needs a push (see *Known gaps*) |
 | 1 | Foundations and ingestion pipeline: configuration, structured logging and metrics, event envelope and canonical schema, database and migrations, Redis, Kafka transport, ingestion API, endpoint agent, agent registry, normalization and storage | ✅ Passing on PostgreSQL 17 and the Supabase Postgres image, verified end to end on 2026-09-26 ([report](PHASE1_VERIFICATION_REPORT.md), [audit](PHASE_0_1_AUDIT.md), [remediation](PHASE_0_1_REMEDIATION.md)). Also verified on the owner's hosted Supabase project (migrations at head, database suite in session and transaction pooler modes, normalizer suite). |
-| 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data), hosted Supabase for Phase 2 and production throughput remain unverified. |
-| 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) and hosted Supabase for Phase 3 remain unverified. The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
+| 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data) and production throughput remain unverified. The pipeline was exercised on the hosted Supabase project on 2026-09-30 (functionally correct, but about 0.16 events per second from the development machine; [follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). |
+| 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
 | 4 | Response execution: recommendation hand-off (OD-33), response engine, dry-run executor, lab allowlist (OD-6), action audit | ⬜ Not started |
 | 5 | API and dashboard: REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
 | 6 | Evaluation and hardening: decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
@@ -31,7 +31,7 @@ streaming) are now Phase 1, and detection is Phase 2.
 | Strict type check passes (`mypy`) | ✅ |
 | Test suite runs and passes | ✅ |
 | `docker-compose.yml` validates; no service starts without its own secret | ✅ `docker compose config` (with and without `.env`); runtime checks per service |
-| Version control and CI | ✅ git initialized (no commit yet), `.gitattributes`, `.github/workflows/ci.yml`; `ADIS_REQUIRE_SERVICES=1` makes missing services fail in CI |
+| Version control and CI | ✅ git with a GitHub remote, `.gitattributes`, `.github/workflows/ci.yml`; `ADIS_REQUIRE_SERVICES=1` makes missing services fail in CI. The service jobs had never run a test: fixed 2026-09-30 (*Known gaps*) |
 | README, CLAUDE.md, ARCHITECTURE, DEVELOPMENT, IMPLEMENTATION_STATUS present | ✅ |
 
 The compose infrastructure first ran during the Phase 1 verification (Kafka and the
@@ -50,7 +50,7 @@ machine, so `make` targets were run through their direct commands.
 | The same on the Supabase Postgres image (`supabase/postgres:17.6.1.177`) | ✅ 59 passed, 0 skipped; database suite through the transaction-pooler code path: 40 passed |
 | End-to-end verification: single, batch, invalid and duplicate events, a real agent (registration, API outage, crash), database outage, Kafka outage | ✅ PASS, 42 of 42 checks ([report](PHASE1_VERIFICATION_REPORT.md), [method](VERIFICATION.md)) |
 | Lint (`ruff check`, `ruff format --check`) and strict type checks (`mypy`) | ✅ |
-| Hosted Supabase project (Supavisor pooler, TLS) | ✅ Migrations applied (head `5b8e2c4f1a93`); database suite passing in session (5432) and transaction (6543) modes; normalizer suite passing; Supabase security advisor shows only the intended "RLS without policies" notices |
+| Hosted Supabase project (Supavisor pooler, TLS) | ✅ Migrations applied (head `5b8e2c4f1a93`); database suite passing in session (5432) and transaction (6543) modes; normalizer suite passing; Supabase security advisor shows only the intended "RLS without policies" notices. On 2026-09-30 the project was migrated to head `9c4e2b7a1d35` and the whole pipeline ran on it; synthetic test data was left there ([report §5.4](AUDIT_FOLLOW_UP_REPORT.md#54-what-was-left-on-the-hosted-project)) |
 
 ### Deliverables
 
@@ -803,11 +803,23 @@ document is kept unchanged as evidence of the state before the fixes.
 
 ## Known gaps and debt
 
-- **CI has not run yet.** `.github/workflows/ci.yml` exists, but the repository has no
-  commit and no remote (the owner makes the first commit).
+- **CI: fixed, not yet seen green.** The first GitHub run (2026-09-29, commit `8adba9f`)
+  passed `checks`, but `integration` and `supabase-fidelity` failed in the secrets step
+  before any test ran (the mask command was written into `$GITHUB_ENV`), and the end-to-end
+  step lacked `TEST_REDIS_URL`. Both are fixed in the workflow (2026-09-30); a green run
+  needs a push.
+- **Throughput and growth on a remote database (measured 2026-09-30).** On the hosted
+  Supabase project, from the development machine (about 210 ms per round trip), the
+  pipeline processed about 0.16 events per second against 14 locally, with the same number
+  of SQL statements per event; fusion is the slowest stage. Data grows by about 13-20 KB per
+  event and no retention job exists. Run the workers near the database, reduce round trips,
+  and build retention before real data ([AUDIT_FOLLOW_UP_REPORT.md](AUDIT_FOLLOW_UP_REPORT.md)).
+- **Host binding (OD-34).** Clients listed in `API_INGEST_CLIENT_HOSTS` can only write their
+  hosts. Unlisted clients (connectors) may still name any host, and Phase 4 should not act
+  on one client's telemetry alone.
 - Open architectural decisions: see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt).
   Resolved: OD-1, OD-2, OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23,
-  OD-24, OD-28 and OD-30. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
+  OD-24, OD-28, OD-30 and OD-34. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
   OD-32 (the reward trade-off and DQN authority remain). New: OD-33 (recommendation
   hand-off to Phase 4).
 - Grafana alerting rules do not exist yet (Phase 6); the dashboard does.
@@ -893,7 +905,7 @@ document is kept unchanged as evidence of the state before the fixes.
 | Python 3.12.0, pip 26 | ✅ |
 | Docker Desktop 4.66.1 (engine 29.3.1) + Compose v5.1 | ✅ Needed a repair on 2026-09-25. Start-up failed on a stale `%LOCALAPPDATA%\Docker\run\dockerInference` socket that could not be deleted, so the `run` directory was renamed to `run.stale-20260925123140` (safe to delete). Images pulled: `apache/kafka:3.9.1`, `postgres:17-alpine`, and (2026-09-26) `redis:7.4-alpine`, `supabase/postgres:17.6.1.177`, `python:3.12-slim`; built: `adis-python:local`. |
 | Node.js 20.11.1, npm 10.2 | ✅ (frontend not yet scaffolded) |
-| Git 2.53 | ✅ Repository initialized on 2026-09-26 (`core.autocrlf=false`), no commit yet |
+| Git 2.53 | ✅ Repository initialized on 2026-09-26 (`core.autocrlf=false`); two commits and the `origin` remote on GitHub by 2026-09-29 |
 | GNU make | ❌ missing: use the direct commands in DEVELOPMENT.md |
 | Supabase CLI | ❌ missing: optional, needed only for local Supabase |
 | uv | ❌ missing: not required |
@@ -905,6 +917,7 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-09-30 | Audit follow-up ([report](AUDIT_FOLLOW_UP_REPORT.md)) after a cross-layer review of Phases 1-3. **CI:** the service jobs had never run a test (mask command written into `$GITHUB_ENV`); fixed, plus a missing `TEST_REDIS_URL` in the end-to-end step. **Host binding (OD-34):** `API_INGEST_CLIENT_HOSTS` restricts a client to its hosts (`422 host_mismatch`); start-up fails on unknown clients and, in staging and production, on an unlisted `agent-<uuid>` client. **Tests:** `tests/e2e/test_full_chain.py` runs API, normalizer, feature generator, fusion and immune engine together from HTTP; 34 unit tests for host binding. **Measured on the hosted Supabase project:** migrated to head; about 0.16 events per second from the development machine; data growth and the only working retention order documented (OD-15). **Documentation:** dated status updates on the three audit documents (findings and verdicts unchanged), API, agent, architecture, data model and development guides. Unit tests 3,764; 223 integration passed (3 skipped: Supabase roles) and 10 end-to-end passed on PostgreSQL 17, Kafka 3.9.1 and Redis 7.4 with `ADIS_REQUIRE_SERVICES=1`; lint, format and strict mypy clean. |
 | 2026-09-27 | Phase 3 audit and remediation. The [audit](PHASE_3_AUDIT.md) (kept as pre-fix evidence) found FAIL: 1 critical, 4 high, 5 medium, 4 low. Fixes ([report](PHASE_3_REMEDIATION_REPORT.md)): immune engine worker `python -m apps.immune_engine run` (strict `detector.anomaly_fused` v1 intake, verification against `anomaly_results`, per-host join-or-open threats with `threat_anomalies` lineage, authoritative rule and shadow DQN decisions in append-only `policy_decisions` with input sources and gate violations, at-least-once offsets, bounded retries, quarantine, health/metrics on 9108, compose, Prometheus, Grafana); migration `9c4e2b7a1d35` (also `cluster_noise`); `ImmuneSettings` (`IMMUNE_*`); `packages/immune`; `packages/response/gates.py`; `packages/dqn/observation.py` and the encoding in DQN artifacts. **Behavior changes:** RL episode ends are truncations (`terminated` always false, reason in `info["truncation"]`); the simulator draws false immune-memory matches on benign bursts and takes its signals and severity weights from `SimulationConfig`. New toy DQN learning test. Reference DQN and evaluation regenerated (still rejected by the default gates). Docs: IMMUNE_ENGINE.md; THREATS, CLUSTERING, REINFORCEMENT_LEARNING, DQN, POLICY_EVALUATION, ARCHITECTURE (OD-32 updated, OD-33), DATA_MODEL, DEVELOPMENT and this file restructured by the Phase 3 scope. Verification: 3,730 unit, 223 PostgreSQL 17, 226 Supabase image, 10 Storage and 7 E2E tests pass (5 environment skips); 18/18 remediation mutations caught. |
 | 2026-09-27 | Phase 4 (owner's request): rule-versus-DQN policy evaluation `ml/evaluation/policies`. Both policies play identical scenarios; the six requested measures plus unsafe actions and missed attack steps; a paired bootstrap bound on reward. Configurable, fingerprinted acceptance gates with strict defaults. JSON and Markdown reports (create-only). `gate_version` and the CLI `python -m ml.evaluation.policies`. **Behavior change:** DQN `train_registered` now stops at a sealed artifact in `training`; only passing the gates makes a candidate, and failing marks the version failed. Nothing activates a model. 103 unit, 7 gating and 2 Storage/CLI tests; 18 mutations caught; earlier DQN tests updated for the new lifecycle. Docs: POLICY_EVALUATION.md. |
 | 2026-09-27 | Phase 4 (owner's request): recommendation-only DQN. `packages/dqn` adds the contract, a seeded Q network, a checksummed deterministic artifact, and `DQNPolicy`/`DQNRecommendation`. `ml/training/dqn` adds a replay buffer, epsilon-greedy exploration, a target network, Double-DQN Huber/Adam updates, best-validation selection, a held-out comparison, seed streams, exact resumable checkpoints and the requested per-episode metrics. A `dqn` registry validator was added; `train_registered` and the CLI publish inactive candidates only. 152 unit, 8 registry and 1 Storage tests; 20 mutations caught. Docs: DQN.md, OD-32. Nothing executes or serves DQN recommendations. |

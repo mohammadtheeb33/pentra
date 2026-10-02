@@ -98,6 +98,16 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.threat_anomalies",
         "adis.policy_decisions",
         "adis.cluster_noise",
+        "adis.event_labels",
+        "adis.detection_calibrations",
+        "adis.execution_eligibility",
+        "adis.response_actions",
+        "adis.response_approvals",
+        "adis.defensive_events",
+        "adis.alerts",
+        "adis.operator_notifications",
+        "adis.monitoring_requests",
+        "adis.audit_log",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -123,6 +133,16 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "cluster_runs",
         "clusters",
         "cluster_members",
+        "event_labels",
+        "detection_calibrations",
+        "execution_eligibility",
+        "response_actions",
+        "response_approvals",
+        "defensive_events",
+        "alerts",
+        "operator_notifications",
+        "monitoring_requests",
+        "audit_log",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 

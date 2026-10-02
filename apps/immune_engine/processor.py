@@ -21,7 +21,13 @@ For each accepted final anomaly, :class:`ImmuneProcessor`:
 4. **Records the authoritative rule recommendation.** The inputs come from the sources in
    :mod:`packages.immune.context` and are stored with the decision, together with the
    reason codes and the policy version.
-5. **Optionally records a shadow DQN recommendation.** This happens when a DQN is loaded.
+5. **Records whether the rule decision may be executed** (``execution_eligibility``, the
+   pre-Phase-4 interlock of :mod:`packages.response.eligibility`). An active response is
+   executable only with an approved calibration for this environment whose threshold the
+   score reaches, complete (non-degraded) detection, and evidence whose every event came
+   from a source trusted for the host. Passive decisions are recorded as not executable
+   without querying anything.
+6. **Optionally records a shadow DQN recommendation.** This happens when a DQN is loaded.
    Its observation is built with the artifact's own encoding, and the operator gates it
    would violate are stored with it. It never replaces the rule decision.
 
@@ -30,6 +36,8 @@ executed: every decision is ``recommendation_only`` (enforced by a database CHEC
 """
 
 import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Literal, cast
@@ -37,9 +45,11 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from packages.calibration import detector_identity
 from packages.config import ImmuneSettings
 from packages.database import Database
 from packages.database.repositories import (
+    CalibrationRepository,
     DecisionRow,
     ImmuneRepository,
     StoredAnomaly,
@@ -60,12 +70,19 @@ from packages.immune.context import (
 )
 from packages.immune.intake import FinalAnomaly
 from packages.response import (
+    ACTIVE_RESPONSES,
+    RESPONSE_TIERS,
     BaselinePolicyEngine,
+    CalibrationView,
     Decision,
+    EvidenceSources,
     PolicyInput,
     ResponsePolicy,
+    ResponseTier,
+    assess,
     gate_violations,
 )
+from packages.response.eligibility import MAX_LISTED_CLIENTS
 from packages.threats import ThreatCreate, ThreatUpdate
 
 logger = logging.getLogger(__name__)
@@ -99,6 +116,9 @@ class Outcome:
     relation: Relation | None
     rule_decision: str
     rule_created: bool
+    execution_eligible: bool = False
+    execution_blockers: tuple[str, ...] = ()
+    eligibility_created: bool = False
     dqn_decision: str | None = None
     dqn_created: bool | None = None
     gate_violations: tuple[str, ...] = ()
@@ -108,6 +128,15 @@ class Outcome:
     def duplicate(self) -> bool:
         """Whether every decision already existed (a redelivery)."""
         return not self.rule_created and self.dqn_created is not True
+
+
+@dataclass(frozen=True, slots=True)
+class _Calibration:
+    """An approved calibration, detached from its session (cached)."""
+
+    id: UUID
+    detectors: dict[str, Any]
+    thresholds: dict[ResponseTier, float | None]
 
 
 class ImmuneProcessor:
@@ -120,12 +149,16 @@ class ImmuneProcessor:
         settings: ImmuneSettings,
         policy: ResponsePolicy,
         dqn: LoadedDQN | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._database = database
         self._settings = settings
         self._policy = policy
         self._engine = BaselinePolicyEngine(policy)
         self._dqn = dqn
+        self._clock = clock
+        self._trusted_clients = settings.action_trusted_clients()
+        self._calibrations: dict[str, tuple[float, _Calibration | None]] = {}
 
     @property
     def dqn(self) -> LoadedDQN | None:
@@ -168,6 +201,9 @@ class ImmuneProcessor:
         threat_id, relation = await self._threat(repo, threats, stored, anomaly)
         known = await repo.threat_known(threat_id) if threat_id is not None else False
         rule, inputs = await self._rule(repo, stored, anomaly, threat_id, known)
+        eligible, blockers, eligibility_created = await self._eligibility(
+            session, repo, stored, rule
+        )
         outcome = Outcome(
             anomaly_result_id=result.id,
             host_id=stored.host_id,
@@ -175,6 +211,9 @@ class ImmuneProcessor:
             relation=relation,
             rule_decision=rule.decision,
             rule_created=rule.created,
+            execution_eligible=eligible,
+            execution_blockers=blockers,
+            eligibility_created=eligibility_created,
         )
         if self._dqn is None:
             return outcome
@@ -294,6 +333,117 @@ class ImmuneProcessor:
         )
         return row, inputs
 
+    async def _eligibility(
+        self,
+        session: AsyncSession,
+        repo: ImmuneRepository,
+        stored: StoredAnomaly,
+        rule: DecisionRow,
+    ) -> tuple[bool, tuple[str, ...], bool]:
+        """Record, once, whether the rule decision may be executed and why not."""
+        recorded = await repo.eligibility(rule.id)
+        if recorded is not None:
+            return recorded.eligible, tuple(recorded.blockers), False
+        decision = cast(Decision, rule.decision)
+        environment = self._settings.immune_calibration_environment
+        evidence: dict[str, Any] = {
+            "anomaly_score": stored.final_score,
+            "degraded": stored.degraded,
+            "calibration_environment": environment,
+        }
+        if decision in ACTIVE_RESPONSES:
+            sources = await self._sources(repo, stored)
+            calibration = await self._calibration(session, stored)
+            evidence["sources"] = sources.model_dump(mode="json")
+            evidence["window_start"] = (
+                None if stored.window_start is None else stored.window_start.isoformat()
+            )
+            evidence["window_end"] = stored.observed_at.isoformat()
+            evidence["trusted_shared_clients"] = sorted(self._trusted_clients)
+        else:
+            sources, calibration = EvidenceSources(), None
+            evidence["passive"] = True  # nothing to execute; nothing was queried
+        verdict = assess(
+            decision,
+            anomaly_score=stored.final_score,
+            degraded=stored.degraded,
+            sources=sources,
+            calibration=calibration,
+        )
+        evidence["tier"] = verdict.tier
+        evidence["threshold"] = verdict.threshold
+        created = await repo.record_eligibility(
+            {
+                "decision_id": rule.id,
+                "anomaly_result_id": stored.id,
+                "host_id": stored.host_id,
+                "decision": decision,
+                "eligible": verdict.eligible,
+                "blockers": list(verdict.blockers),
+                "calibration_id": verdict.calibration_id,
+                "assessment_version": verdict.assessment_version,
+                "evidence": evidence,
+            }
+        )
+        return verdict.eligible, verdict.blockers, created
+
+    async def _sources(self, repo: ImmuneRepository, stored: StoredAnomaly) -> EvidenceSources:
+        """Classify who submitted the events of the anomaly's feature window."""
+        if stored.window_start is None:
+            return EvidenceSources()
+        rows = await repo.evidence_sources(
+            stored.host_id,
+            stored.event_id,
+            window_start=stored.window_start,
+            window_end=stored.observed_at,
+        )
+        counts = {"exclusive": 0, "trusted_shared": 0, "untrusted_shared": 0, "unbound": 0}
+        clients: set[str] = set()
+        for row in rows:
+            if row.ingest_client:
+                clients.add(row.ingest_client)
+            if row.host_scope == "exclusive":
+                counts["exclusive"] += row.events
+            elif row.host_scope == "shared":
+                trusted = row.ingest_client in self._trusted_clients
+                counts["trusted_shared" if trusted else "untrusted_shared"] += row.events
+            else:  # an unrestricted client, or no provenance recorded
+                counts["unbound"] += row.events
+        return EvidenceSources(**counts, clients=tuple(sorted(clients))[:MAX_LISTED_CLIENTS])
+
+    async def _calibration(
+        self, session: AsyncSession, stored: StoredAnomaly
+    ) -> CalibrationView | None:
+        """The approved calibration for the anomaly's fusion version, briefly cached."""
+        now = self._clock()
+        cached = self._calibrations.get(stored.fusion_version)
+        if cached is None or now >= cached[0]:
+            record = await CalibrationRepository(session).approved(
+                stored.fusion_version, self._settings.immune_calibration_environment
+            )
+            snapshot = (
+                None
+                if record is None
+                else _Calibration(
+                    id=record.id,
+                    detectors=detector_identity(record.model_versions),
+                    thresholds={
+                        tier: _tier_threshold(record.tiers, tier) for tier in RESPONSE_TIERS
+                    },
+                )
+            )
+            ttl = self._settings.immune_calibration_cache_seconds
+            self._calibrations[stored.fusion_version] = (now + ttl, snapshot)
+        else:
+            snapshot = cached[1]
+        if snapshot is None:
+            return None
+        return CalibrationView(
+            calibration_id=snapshot.id,
+            thresholds=snapshot.thresholds,
+            same_detectors=snapshot.detectors == detector_identity(stored.model_versions or {}),
+        )
+
     async def _shadow(
         self,
         repo: ImmuneRepository,
@@ -389,6 +539,13 @@ class ImmuneProcessor:
             }
         )
         return _with_dqn(outcome, row, violations)
+
+
+def _tier_threshold(tiers: dict[str, Any], tier: ResponseTier) -> float | None:
+    """A stored tier's threshold; anything malformed means no threshold (which blocks)."""
+    value = tiers.get(tier)
+    threshold = value.get("threshold") if isinstance(value, dict) else None
+    return float(threshold) if isinstance(threshold, int | float) else None
 
 
 def _with_dqn(outcome: Outcome, row: DecisionRow, violations: tuple[str, ...]) -> Outcome:

@@ -28,6 +28,12 @@ DECISIONS: Final[tuple[Decision, ...]] = (
 )
 """All decisions, least to most disruptive."""
 
+ResponseTier = Literal["rate_limit", "block", "isolate"]
+"""Active responses grouped by how disruptive they are (a honeypot counts as ``block``)."""
+
+RESPONSE_TIERS: Final[tuple[ResponseTier, ...]] = ("rate_limit", "block", "isolate")
+"""Least to most disruptive; a more disruptive tier never has a lower threshold."""
+
 DISRUPTIVE_DECISIONS: Final[frozenset[Decision]] = frozenset(
     {"block", "isolate", "deploy_honeypot"}
 )

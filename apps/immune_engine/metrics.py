@@ -40,6 +40,18 @@ class ImmuneMetrics:
             ["policy_type", "decision"],
             registry=self.registry,
         )
+        self.eligibility = Counter(
+            "adis_immune_execution_eligibility_total",
+            "Rule decisions by execution interlock verdict (eligible, blocked, passive).",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self.blockers = Counter(
+            "adis_immune_execution_blockers_total",
+            "Reasons active responses were not executable.",
+            ["blocker"],
+            registry=self.registry,
+        )
         self.gate_violations = Counter(
             "adis_immune_gate_violations_total",
             "Operator gates a shadow DQN recommendation would violate.",

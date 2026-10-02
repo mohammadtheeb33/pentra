@@ -1,12 +1,14 @@
 """Phase 3 runtime records: anomaly-to-threat links, policy decisions and clustering noise.
 
-All three tables are append-only (a trigger refuses updates):
+All four tables are append-only (a trigger refuses updates):
 
 - ``threat_anomalies`` links each final anomaly result to at most one threat (the
   primary key is the anomaly), which makes redelivery idempotent and records lineage;
 - ``policy_decisions`` stores every recommendation with the state it was computed from.
   One row per anomaly, policy type and policy version; recommendation-only by CHECK;
-- ``cluster_noise`` records which anomalies a clustering run left unclustered.
+- ``cluster_noise`` records which anomalies a clustering run left unclustered;
+- ``execution_eligibility`` records, for each authoritative decision, whether a response
+  executor may act on it and every reason it may not (the pre-Phase-4 interlock).
 """
 
 from datetime import datetime
@@ -24,6 +26,7 @@ DECISION_CHECK = (
     "'block', 'isolate')"
 )
 DISRUPTIVE_CHECK = "disruptive = (decision IN ('block', 'isolate', 'deploy_honeypot'))"
+ACTIVE_RESPONSE_SQL = "('rate_limit', 'deploy_honeypot', 'block', 'isolate')"
 
 
 class ThreatAnomalyRecord(Base):
@@ -78,6 +81,13 @@ class PolicyDecisionRecord(Base):
             "threat_id",
             postgresql_where=text("threat_id IS NOT NULL"),
         ),
+        # The response engine's intake: authoritative decisions with something to do.
+        Index(
+            "ix_policy_decisions_actionable",
+            "created_at",
+            "id",
+            postgresql_where=text("policy_type = 'rule' AND decision <> 'no_action'"),
+        ),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
 
@@ -104,6 +114,51 @@ class PolicyDecisionRecord(Base):
     state_version: Mapped[str] = mapped_column(String(64))
     state: Mapped[dict[str, Any]] = mapped_column(JSONB)
     trace_id: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ExecutionEligibilityRecord(Base):
+    """Whether an executor may act on one authoritative decision, and why not.
+
+    ``eligible`` is true exactly for an active response (rate limit, honeypot, block,
+    isolate) with no blocker, and an eligible decision always names the approved
+    calibration it relied on (both enforced by CHECK).
+    """
+
+    __tablename__ = "execution_eligibility"
+    __table_args__ = (
+        CheckConstraint(DECISION_CHECK, name="decision"),
+        CheckConstraint("jsonb_typeof(blockers) = 'array'", name="blockers_array"),
+        CheckConstraint("jsonb_typeof(evidence) = 'object'", name="evidence_object"),
+        CheckConstraint(
+            f"eligible = (jsonb_array_length(blockers) = 0 AND decision IN {ACTIVE_RESPONSE_SQL})",
+            name="eligible_without_blockers",
+        ),
+        CheckConstraint("NOT eligible OR calibration_id IS NOT NULL", name="eligible_calibrated"),
+        Index(
+            "ix_execution_eligibility_eligible",
+            "created_at",
+            postgresql_where=text("eligible"),
+        ),
+        Index("ix_execution_eligibility_anomaly_result_id", "anomaly_result_id"),
+    )
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
+
+    decision_id: Mapped[UUID] = mapped_column(
+        ForeignKey("adis.policy_decisions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    anomaly_result_id: Mapped[UUID] = mapped_column(
+        ForeignKey("adis.anomaly_results.id", ondelete="RESTRICT")
+    )
+    host_id: Mapped[str] = mapped_column(String(255))
+    decision: Mapped[str] = mapped_column(String(32))
+    eligible: Mapped[bool] = mapped_column(Boolean)
+    blockers: Mapped[list[str]] = mapped_column(JSONB)
+    calibration_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("adis.detection_calibrations.id", ondelete="RESTRICT")
+    )
+    assessment_version: Mapped[str] = mapped_column(String(64))
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

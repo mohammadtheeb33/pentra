@@ -50,7 +50,14 @@ from packages.events.canonical import (
     EventCategory,
     from_envelope,
 )
-from packages.kafka import HEADER_INGEST_CLIENT, HEADER_REQUEST_ID, MessageContext
+from packages.kafka import (
+    HEADER_INGEST_CLIENT,
+    HEADER_INGEST_HOST_SCOPE,
+    HEADER_REQUEST_ID,
+    HOST_SCOPES,
+    HostScope,
+    MessageContext,
+)
 from packages.observability import is_valid_request_id
 
 INGESTION_METADATA_KEY: Final = "adis_ingestion"
@@ -100,6 +107,7 @@ class Provenance:
     producer: str
     ingest_client: str | None
     request_id: str | None
+    host_scope: HostScope | None = None
 
     @classmethod
     def of(cls, envelope: EventEnvelope, context: MessageContext) -> Self:
@@ -111,6 +119,7 @@ class Provenance:
             producer=envelope.producer,
             ingest_client=_header(context.headers, HEADER_INGEST_CLIENT, _is_client_id),
             request_id=_header(context.headers, HEADER_REQUEST_ID, is_valid_request_id),
+            host_scope=_host_scope(context.headers),
         )
 
     def forwarded_headers(self) -> list[tuple[str, bytes]]:
@@ -120,6 +129,8 @@ class Provenance:
             headers.append((HEADER_INGEST_CLIENT, self.ingest_client.encode()))
         if self.request_id is not None:
             headers.append((HEADER_REQUEST_ID, self.request_id.encode()))
+        if self.host_scope is not None:
+            headers.append((HEADER_INGEST_HOST_SCOPE, self.host_scope.encode()))
         return headers
 
 
@@ -302,6 +313,8 @@ def ingestion_metadata(
         block["ingest_client"] = provenance.ingest_client
     if provenance.request_id is not None:
         block["request_id"] = provenance.request_id
+    if provenance.host_scope is not None:
+        block["host_scope"] = provenance.host_scope
     if normalized_fields:
         fields: list[JsonValue] = [*normalized_fields]
         block["normalized_fields"] = fields
@@ -413,6 +426,12 @@ def _header(
     except UnicodeDecodeError:
         return None
     return text if is_valid(text) else None
+
+
+def _host_scope(headers: Sequence[tuple[str, bytes]]) -> HostScope | None:
+    """The API's host scope header, or ``None`` when absent or not a known scope."""
+    value = _header(headers, HEADER_INGEST_HOST_SCOPE, lambda text: text in HOST_SCOPES)
+    return next((scope for scope in HOST_SCOPES if scope == value), None)
 
 
 def _is_client_id(value: str) -> bool:

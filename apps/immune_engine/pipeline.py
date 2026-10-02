@@ -120,6 +120,17 @@ class ImmunePipeline:
             metrics.threats.labels(outcome.relation or "below_threshold").inc()
         if outcome.rule_created:
             metrics.decisions.labels("rule", outcome.rule_decision).inc()
+        if outcome.eligibility_created:
+            verdict = (
+                "eligible"
+                if outcome.execution_eligible
+                else "blocked"
+                if outcome.execution_blockers
+                else "passive"
+            )
+            metrics.eligibility.labels(verdict).inc()
+            for blocker in outcome.execution_blockers:
+                metrics.blockers.labels(blocker).inc()
         if outcome.dqn_created and outcome.dqn_decision is not None:
             metrics.decisions.labels("dqn", outcome.dqn_decision).inc()
             for violation in outcome.gate_violations:
@@ -137,6 +148,8 @@ class ImmunePipeline:
                 "threat_relation": outcome.relation,
                 "policy_type": "rule",
                 "decision": outcome.rule_decision,
+                "execution_eligible": outcome.execution_eligible,
+                "execution_blockers": list(outcome.execution_blockers),
                 "dqn_decision": outcome.dqn_decision,
                 "gate_violations": list(outcome.gate_violations),
                 "duplicate": outcome.duplicate,

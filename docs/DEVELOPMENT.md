@@ -636,6 +636,7 @@ All configuration is read through `packages/config`, built on Pydantic Settings.
 | `API_MAX_CONCURRENT_REQUESTS` | integer 1–100000 | no | `256` | Optional (`256`) | Requests handled at once (uvicorn `limit_concurrency`); extra requests get `503` at once instead of queuing in memory. |
 | `API_RATE_LIMIT_BACKEND` | `memory`, `redis` | no | `memory` | Optional (`memory`) | `memory`: a budget per process. `redis`: one budget shared by every replica (needs `REDIS_URL`); if Redis fails, the API falls back to the per-process budget and reports `redis: unavailable` in `/ready`. |
 | `API_INGEST_TOKENS` | `client:token[,client:token…]`; client `[A-Za-z0-9._-]`, token 32–256 of `[A-Za-z0-9._~+/=-]` | **yes** | none | **Required** | Per-client bearer tokens. The client id labels rate limits, logs and the `adis-ingest-client` Kafka header. Generate tokens with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. |
+| `API_INGEST_CLIENT_HOSTS` | `client=host[\|host…][,client=host…]`; client as in `API_INGEST_TOKENS`, host a canonical `host_id` | no | empty | **Required for every `agent-<uuid>` client** (staging, production) | Hosts each client's token may write. A listed client gets `422 host_mismatch` for any other `host_id` (or none). Unlisted clients may name any host, so an unlisted agent-bound token could drive threats and recommendations against another host (OD-34). Start-up fails on an unknown client, a malformed entry, or, in staging and production, an unlisted agent-bound client. |
 
 #### Endpoint agent: `AgentSettings`
 
@@ -850,7 +851,7 @@ place. `tests/unit/observability` pins these guarantees.
 |---|---|---|---|
 | Unit | `tests/unit` | none | `python -m pytest tests/unit` |
 | Integration | `tests/integration` | Disposable PostgreSQL via `TEST_DATABASE_URL` ([details](#integration-tests)), a disposable Kafka broker via `TEST_KAFKA_BOOTSTRAP_SERVERS` ([details](#kafka-integration-tests)) and Redis via `TEST_REDIS_URL` (e.g. `redis://:<REDIS_PASSWORD>@127.0.0.1:6379/15`; keys use a unique prefix and are deleted). The normalizer tests need Kafka and PostgreSQL | `python -m pytest tests/integration` |
-| End-to-end | `tests/e2e` | Kafka, PostgreSQL and Redis containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the Phase 1 report ([VERIFICATION.md](VERIFICATION.md)). `tests/e2e/test_phase2_resilience.py` stops PostgreSQL during the fusion worker's statistical history read, Kafka before a saved result is published, and Redis under the rate limiter (also needs `TEST_REDIS_URL`). `tests/e2e/test_phase3_pipeline.py` runs the real fusion and immune workers from stored feature vectors to rule and shadow-DQN decisions, and stops PostgreSQL during immune processing and Kafka at immune start-up |
+| End-to-end | `tests/e2e` | Kafka, PostgreSQL and Redis containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the Phase 1 report ([VERIFICATION.md](VERIFICATION.md)). `tests/e2e/test_phase2_resilience.py` stops PostgreSQL during the fusion worker's statistical history read, Kafka before a saved result is published, and Redis under the rate limiter (also needs `TEST_REDIS_URL`). `tests/e2e/test_phase3_pipeline.py` runs the real fusion and immune workers from stored feature vectors to rule and shadow-DQN decisions, and stops PostgreSQL during immune processing and Kafka at immune start-up. `tests/e2e/test_full_chain.py` runs all three layers together, in-process, with events entering only through HTTP (API, normalizer, feature generator, fusion with real Isolation Forest, Autoencoder and statistical detectors, immune engine), for an established host and a new host in statistical warm-up, and for a host-bound token (OD-34); it stops nothing |
 
 - **Missing services skip locally, fail in CI.** A test whose service variable is unset
   is skipped. With `ADIS_REQUIRE_SERVICES=1` (set in CI) it fails instead, so the
@@ -858,7 +859,12 @@ place. `tests/unit/observability` pins these guarantees.
 - **CI** (`.github/workflows/ci.yml`): lint, types and unit tests; then the integration
   and end-to-end suites against the compose test services with
   `ADIS_REQUIRE_SERVICES=1`; then the database suite on Supabase Postgres, directly and
-  through the transaction-pooler code path.
+  through the transaction-pooler code path. The jobs that start services generate
+  throwaway passwords in a step of their own: the mask command (`::add-mask::`) must go
+  to stdout and the variables to the file `$GITHUB_ENV`. Written to that file, the mask
+  is an invalid format, which failed both service jobs before a single test ran (found
+  on 2026-09-30; fixed in the workflow, see the change log). The end-to-end step also
+  needs `TEST_REDIS_URL`.
 
 - Pytest runs with `--strict-markers`, `--strict-config`, `--import-mode=importlib` and
   warnings treated as errors.
@@ -1089,6 +1095,45 @@ and uses the registry's active `dqn` version. It serves `/health`, `/ready` and
 | `IMMUNE_DQN_HISTORY_WINDOW_SECONDS` | `3600` | Window of the DQN's own earlier decisions used for its previous response and resource pressure. |
 | `IMMUNE_MAX_TRANSIENT_ATTEMPTS` | `30` | Attempts per database or dead-letter operation during an outage before the worker stops with the batch uncommitted. |
 | `IMMUNE_OPERATION_TIMEOUT_SECONDS` | `30` | Timeout of each attempt. |
+| `IMMUNE_CALIBRATION_ENVIRONMENT` | `lab` (explicit in staging and production) | `lab`, `staging` or `production`: only a calibration approved for this environment can make an active response executable ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)). A lab calibration never authorizes production. |
+| `IMMUNE_ACTION_TRUSTED_CLIENTS` | empty | Comma-separated multi-host clients whose events count as trusted evidence for actions. By default only clients bound to this one host (`API_INGEST_CLIENT_HOSTS` with a single host, typically the host's own agent) are trusted; events of any other client make an active response ineligible (`UNTRUSTED_SOURCE_IN_EVIDENCE`). |
+| `IMMUNE_CALIBRATION_CACHE_SECONDS` | `30` | How long the worker reuses the approved calibration it looked up; an approval takes effect within this time, without a restart. |
+
+## Response engine (Phase 4)
+
+`python -m apps.response_engine run` is the Phase 4 worker. It reads authoritative rule
+decisions and their eligibility verdicts from PostgreSQL (no Kafka), runs each action's
+fixed plan (defensive event, alert, operator notification, monitoring request) and lets a
+high-impact action reach the simulated lab controller only through the central safety gate.
+It needs the database only (`SUPABASE_DB_URL`, migrated to head) and serves `/health`,
+`/ready` and `/metrics` on `RESPONSE_ENGINE_HEALTH_PORT`. The operator commands
+(`list`, `show`, `approve`, `reject`, `cancel`, `rollback`, `ack-alert`) use the same
+settings. `DRY_RUN` (default `true`) is the global switch: while it is set nothing outside
+ADIS's database can change. See [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RESPONSE_ENGINE_HEALTH_HOST` | `127.0.0.1` | Health and metrics bind address. |
+| `RESPONSE_ENGINE_HEALTH_PORT` | `9109` | Health, readiness and metrics listener; `0` disables it. |
+| `RESPONSE_ENGINE_POLL_INTERVAL_SECONDS` | `1` | Pause between cycles (intake, admission, expiry, execution, rollbacks, reconciliation). |
+| `RESPONSE_ENGINE_BATCH_SIZE` | `50` | Responses handled per step and cycle. |
+| `RESPONSE_ENGINE_MAX_TRANSIENT_ATTEMPTS` | `30` | Consecutive cycles failing on a database outage before the worker stops (its supervisor restarts it). |
+| `RESPONSE_LAB_MODE` | `false` | This deployment is the isolated lab: only then can a high-impact action pass the gate. Refused in production; needs `RESPONSE_LAB_STATE_PATH`. |
+| `RESPONSE_LAB_TARGETS` | empty | Comma-separated exact host ids of lab targets (the allowlist). Wildcards, patterns and subnets are refused. |
+| `RESPONSE_LAB_STATE_PATH` | (none) | JSON file holding the simulated lab controller's state (written atomically). |
+| `RESPONSE_ENABLED_ACTIONS` | `monitor,alert` | Actions that may run at all; `none` disables every action. High-impact actions are disabled unless listed. |
+| `RESPONSE_AUTOMATIC_ACTIONS` | `monitor,alert` | Enabled actions that run without a human; every other enabled action needs an approval. `block`, `isolate` and `deploy_honeypot` are refused here. |
+| `RESPONSE_OPERATORS` | `{}` | JSON object of operator id to `viewer`, `analyst` or `admin`. Analysts approve, reject, cancel and request rollbacks; only admins approve isolation and retry failed rollbacks. |
+| `RESPONSE_APPROVAL_TTL_SECONDS` | `3600` | A pending approval expires after this long, and an approval must be acted on within it. |
+| `RESPONSE_DECISION_MAX_AGE_SECONDS` | `900` | A high-impact recommendation whose observation is older than this when first processed is not executed (`stale_recommendation`). |
+| `RESPONSE_EXECUTION_TIMEOUT_SECONDS` | `60` | A response left `executing` or `rolling_back` this long (crash, outage) is reconciled against the lab. |
+| `RESPONSE_MAX_ATTEMPTS` | `3` | Attempts to apply or remove a lab control (and to process a response on transient failures) before giving up. |
+| `RESPONSE_ADAPTER_TIMEOUT_SECONDS` | `10` | Timeout of each lab controller call. |
+| `RESPONSE_RATE_LIMIT_PER_MINUTE` | `60` | `rate_limit`: new inbound connections per minute allowed to the lab host. |
+| `RESPONSE_BLOCK_DURATION_SECONDS` | `3600` | `block`: duration of the temporary inbound block. |
+| `RESPONSE_MONITORING_DURATION_SECONDS` | `3600` | `increase_monitoring`: how long a host stays under enhanced observation. |
+| `RESPONSE_HONEYPOT_TEMPLATE` | `ssh-decoy` | `deploy_honeypot`: the predefined decoy (`ssh-decoy` or `http-decoy`). |
+| `RESPONSE_AUDIT_RETENTION_DAYS` | `365` | Intended retention of the audit trail; no deletion job exists yet (OD-15). |
 
 ## Policy evaluation and acceptance gates
 

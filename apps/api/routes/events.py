@@ -103,12 +103,10 @@ async def ingest_event(
             "The event does not match the canonical schema.",
             details=[rejection],
         ) from None
-    mismatch = _agent_mismatch(client, event, index=None)
+    mismatch = _binding_mismatch(client, event, index=None)
     if mismatch is not None:
         services.metrics.events.labels("rejected").inc()
-        raise ApiError(
-            422, mismatch.code, "The event belongs to another agent.", details=[mismatch]
-        )
+        raise ApiError(422, mismatch.code, _MISMATCH_MESSAGES[mismatch.code], details=[mismatch])
     await _publish(services, [event], client)
     services.metrics.events.labels("accepted").inc()
     _log_accepted(services, client, [event])
@@ -155,7 +153,7 @@ async def ingest_batch(
         except CanonicalEventError as error:
             rejected.append(_rejection(error, index=index))
             continue
-        mismatch = _agent_mismatch(client, event, index=index)
+        mismatch = _binding_mismatch(client, event, index=index)
         if mismatch is None:
             accepted.append((index, event))
         else:
@@ -228,7 +226,11 @@ def _rejection(error: CanonicalEventError, *, index: int | None) -> EventError:
 async def _publish(
     services: ApiServices, events: Sequence[AnyCanonicalEvent], client: IngestClient
 ) -> None:
-    context = IngestContext(client_id=client.client_id, request_id=current_request_id())
+    context = IngestContext(
+        client_id=client.client_id,
+        request_id=current_request_id(),
+        host_scope=client.host_scope,
+    )
     try:
         await services.publisher.publish(events, context)
     except PublishUnavailableError as error:
@@ -252,18 +254,30 @@ async def _publish(
         ) from None
 
 
-def _agent_mismatch(
+_MISMATCH_MESSAGES = {
+    ErrorCode.AGENT_MISMATCH: "The event belongs to another agent.",
+    ErrorCode.HOST_MISMATCH: "The event names a host this client may not submit for.",
+}
+
+
+def _binding_mismatch(
     client: IngestClient, event: AnyCanonicalEvent, *, index: int | None
 ) -> EventError | None:
-    """Reject events an agent-bound client submits for another agent (or for none)."""
+    """Reject events a bound client submits for another agent, or for a host it may not name."""
     bound = client.bound_agent_id
-    if bound is None or event.agent_id == str(bound):
-        return None
-    return EventError(
-        index=index,
-        code=ErrorCode.AGENT_MISMATCH,
-        issues=["agent_id: must be the agent this client is bound to"],
-    )
+    if bound is not None and event.agent_id != str(bound):
+        return EventError(
+            index=index,
+            code=ErrorCode.AGENT_MISMATCH,
+            issues=["agent_id: must be the agent this client is bound to"],
+        )
+    if client.allowed_hosts is not None and event.host_id not in client.allowed_hosts:
+        return EventError(
+            index=index,
+            code=ErrorCode.HOST_MISMATCH,
+            issues=["host_id: must be a host this client is bound to"],
+        )
+    return None
 
 
 def _log_accepted(

@@ -26,7 +26,10 @@ from packages.kafka.producer import KafkaProducer, PublishedRecord
 from packages.kafka.retry import RetryError, RetryPolicy, retry_async
 from packages.kafka.serialization import (
     HEADER_INGEST_CLIENT,
+    HEADER_INGEST_HOST_SCOPE,
     HEADER_REQUEST_ID,
+    HOST_SCOPES,
+    HostScope,
     deserialize_envelope,
     encode_key,
     envelope_headers,
@@ -52,7 +55,9 @@ __all__ = [
     "FEATURE_VECTORS_TOPIC",
     "FINAL_ANOMALIES_TOPIC",
     "HEADER_INGEST_CLIENT",
+    "HEADER_INGEST_HOST_SCOPE",
     "HEADER_REQUEST_ID",
+    "HOST_SCOPES",
     "NORMALIZED_EVENTS_TOPIC",
     "RAW_TELEMETRY_TOPICS",
     "TELEMETRY_TOPICS",
@@ -65,6 +70,7 @@ __all__ = [
     "DeadLetterPublisher",
     "DeadLetterRecord",
     "DeserializationError",
+    "HostScope",
     "KafkaBatchConsumer",
     "KafkaConfigurationError",
     "KafkaConsumer",

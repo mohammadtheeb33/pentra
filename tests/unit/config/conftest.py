@@ -40,6 +40,7 @@ EXPLICIT_VALUES = {
     "NORMALIZER_HEALTH_HOST": "0.0.0.0",  # noqa: S104 - container listen address
     "FEATURE_GENERATOR_HEALTH_HOST": "0.0.0.0",  # noqa: S104 - container listen address
     "DETECTOR_HEALTH_HOST": "0.0.0.0",  # noqa: S104 - container listen address
+    "IMMUNE_CALIBRATION_ENVIRONMENT": "production",
 }
 
 

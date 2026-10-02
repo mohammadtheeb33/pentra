@@ -153,6 +153,28 @@ extremely selective while staying a few pages in size.
   demand it. It conflicts with the current global `UNIQUE (event_id)`, because PostgreSQL
   requires unique constraints on partitioned tables to include the partition key.
   Moving to it will therefore need a new deduplication strategy (OD-15).
+- **The single-table delete above is only valid while nothing references the rows.**
+  Since Phase 2 and 3, `anomaly_results`, `threat_events` and `threats` reference
+  `security_events` with `RESTRICT`, and `policy_decisions`, `threat_anomalies` and the
+  cluster tables reference `anomaly_results` and `threats` the same way. A retention pass
+  over the whole schema must delete in this order (verified on 2026-09-30 in a
+  rolled-back transaction on the real schema: no foreign-key violation; 240 events, 240
+  vectors, 60 anomalies, 60 decisions and one threat took 0.05 s on local PostgreSQL 17):
+
+  1. `policy_decisions` older than the cut-off (`observed_at`);
+  2. `cluster_runs` older than the cut-off (cascades clusters, members and noise);
+  3. `threats` whose `last_seen` is older than the cut-off (cascades `threat_events` and
+     `threat_anomalies`). A threat with any newer event keeps all its events, so its old
+     `security_events` cannot be pruned before the threat is;
+  4. `anomaly_results` that are already published (`published_at IS NOT NULL`): pending
+     results are the outbox and must never be deleted;
+  5. `feature_vectors`;
+  6. `security_events`, last.
+
+  Volume: about 13 KB per event across the six tables (measured on 400 events, indexes
+  and page overhead included) and up to about 20 KB on a 40-event sample, so roughly
+  1.1–1.7 GB per day at one event per second. There is no retention job yet (OD-15), and
+  the hosted retention pass was not timed.
 
 ## Ingestion semantics
 
