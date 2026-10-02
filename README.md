@@ -83,7 +83,7 @@ turns authoritative recommendations into controlled responses, read from Postgre
 With the defaults nothing outside ADIS's own database can change. See the
 [Phase 4 audit](docs/PHASE_4_AUDIT.md) and its
 [fix verification](docs/PHASE_4_FIX_VERIFICATION.md). `frontend/` remains a placeholder
-for Phase 5. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+for the API and dashboard phase (Phase 6). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Pipeline
 

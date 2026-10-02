@@ -14,7 +14,7 @@ The immune engine ([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)) creates and joins threa
 final fused anomalies. It follows a deterministic per-host rule, and each anomaly result
 is linked to its threat in `adis.threat_anomalies`, so lineage runs threat → anomaly
 result → feature vector → security event. Clustering ([CLUSTERING.md](CLUSTERING.md))
-references threats from their dominant cluster. REST endpoints are future work (Phase 5).
+references threats from their dominant cluster. REST endpoints are future work (Phase 6, API and dashboard).
 
 ## Table `adis.threats`
 
@@ -131,7 +131,7 @@ Requests are strict: they forbid unknown fields and never echo values in errors.
 
 `next_cursor` is an opaque, URL-safe `PageCursor`. A cursor that was altered or not
 issued by ADIS is rejected (`InvalidCursorError`). No endpoint serves these schemas yet:
-dashboard users need authentication and authorization first (Phase 5), and the
+dashboard users need authentication and authorization first (Phase 6), and the
 ingestion API's agent tokens must not grant access to threats.
 
 ## Tests

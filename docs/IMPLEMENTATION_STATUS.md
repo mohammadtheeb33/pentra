@@ -11,6 +11,12 @@ pipeline: generator → FastAPI → Kafka → normalization → Kafka → Supaba
 renumbered to match: the former Phase 1 (shared foundations) and Phase 2 (telemetry and
 streaming) are now Phase 1, and detection is Phase 2.
 
+The owner's Phase 5 prompts (2026-10-02) define Phase 5 as immune memory, which this plan
+had listed under the immune engine's later work. The plan was renumbered again: API and
+dashboard moved from Phase 5 to Phase 6, and evaluation and hardening from Phase 6 to
+Phase 7 (both provisional until the owner defines them). Reports written before
+2026-10-02 that say "Phase 5" for API, dashboard or Supabase Auth work mean Phase 6.
+
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repository foundation: structure, tooling, local infrastructure, git, CI | ✅ Complete (audited 2026-09-25, remediated 2026-09-26). CI: the first GitHub run (2026-09-29) passed `checks` but failed both service jobs in the secrets step; fixed on 2026-09-30, a green run needs a push (see *Known gaps*) |
@@ -18,8 +24,9 @@ streaming) are now Phase 1, and detection is Phase 2.
 | 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data) and production throughput remain unverified. The pipeline was exercised on the hosted Supabase project on 2026-09-30 (functionally correct, but about 0.16 events per second from the development machine; [follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). |
 | 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
 | 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. |
-| 5 | API and dashboard: REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
-| 6 | Evaluation and hardening: decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
+| 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | 🟡 In progress: preflight contract written ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
+| 6 | API and dashboard (provisional): REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
+| 7 | Evaluation and hardening (provisional): decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
 
 ## Phase 0: repository foundation ✅
 
@@ -75,11 +82,11 @@ machine, so `make` targets were run through their direct commands.
 Moved out of Phase 1, because they are not on the ingestion path and belong with their
 consumers:
 
-- Grafana dashboards and alerting → Phase 6 (hardening). The metrics themselves were
+- Grafana dashboards and alerting → Phase 7 (hardening). The metrics themselves were
   added in Phase 1 by the remediation.
 - Payload schemas for anomalies, threats and responses → Phases 2–4, with the components
   that produce them.
-- JWT verification primitives → Phase 5 (dashboard authentication). Ingestion uses
+- JWT verification primitives → Phase 6 (dashboard authentication). Ingestion uses
   per-client tokens (OD-16).
 
 ### Phase 0–1 audit and remediation (2026-09-25 / 2026-09-26)
@@ -733,7 +740,7 @@ document is kept unchanged as evidence of the state before the fixes.
 |---|---|---|
 | Threat abstraction: `threats` and `threat_events` tables with lifecycle, range and format constraints, an identity/aggregate guard trigger, event foreign keys and RLS | migration `f6f3db091eeb`, `packages/database/models/threats.py` | ✅ Done |
 | Threat repository: create from a first event (host and times derived, receipt-clamped), all-or-nothing and deadlock-free event linking, listing and event pages with keyset cursors, reverse lookup, status and assessment updates | `packages/database/repositories/threats.py` | ✅ Done |
-| Threat API schemas and contracts | `packages/threats` | ✅ Done; no endpoints yet (need Phase 5 user authN/authZ) |
+| Threat API schemas and contracts | `packages/threats` | ✅ Done; no endpoints yet (need Phase 6 user authN/authZ) |
 | Anomaly lineage and idempotent, concurrency-safe threat processing: `threat_anomalies` (one threat per anomaly result), per-host advisory lock, deterministic join-or-open rule | migration `9c4e2b7a1d35`, `packages/database/repositories/immune.py`, `apps/immune_engine/processor.py` | ✅ 1, 2 and 10 deliveries and 6 concurrent workers give one threat (tested) |
 | Tests | `tests/unit/threats`, `tests/integration/database/test_threats.py`, `tests/integration/immune_engine` | ✅ 85 unit, 32 integration, plus the immune processor tests |
 
@@ -791,7 +798,7 @@ document is kept unchanged as evidence of the state before the fixes.
 |---|---|
 | Automatic threat recognition (matching new anomalies to known threats or clusters) and the Redis immune-memory lookup | Immune memory, after Phase 4's executor (documented in [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §8) |
 | Cluster lineage across runs (OD-30), threat status workflow (OD-29) | Investigation workflow |
-| Threat and decision endpoints | Phase 5 |
+| Threat and decision endpoints | Phase 6 (API and dashboard) |
 
 ## Phase 4: adaptive response engine ✅
 
@@ -870,7 +877,7 @@ kept unchanged as evidence of the state before the fixes.
 
 | Item | Where it belongs |
 |---|---|
-| Response events on Kafka (OD-35) and response or approval endpoints | Phase 5, with the API's WebSocket and user authentication |
+| Response events on Kafka (OD-35) and response or approval endpoints | Phase 6 (API and dashboard), with the API's WebSocket and user authentication |
 | Executing learned recommendations | Not before OD-32 is decided (the reward trade-off, whether a DQN may ever be authoritative). The response engine reads authoritative rule decisions only, never a shadow DQN decision; only DQN decisions without gate violations could ever qualify |
 | A controller for a real, isolated lab network | When such a lab is provisioned (OD-6, still open part) |
 | Calibration retirement and pending responses (OD-36); rollback authority for isolation (OD-37) | Owner decisions |
@@ -895,7 +902,7 @@ kept unchanged as evidence of the state before the fixes.
   client (`UNTRUSTED_SOURCE_IN_EVIDENCE`).
 - **Phase 4 limits.** Only the simulated lab controller exists: nothing has been executed
   against a real lab network. Operators are configuration (`RESPONSE_OPERATORS`) and the
-  CLI authenticates nobody beyond the database credentials (Phase 5 binds them to Supabase
+  CLI authenticates nobody beyond the database credentials (Phase 6 binds them to Supabase
   Auth). Monitoring requests have no consumer yet. Responses are not published to Kafka
   (OD-35). The audit trail has no retention job (OD-15). Only the internal `log`
   notification provider exists.
@@ -906,7 +913,7 @@ kept unchanged as evidence of the state before the fixes.
   OD-32 (the reward trade-off and DQN authority remain). New: OD-35 (response events on
   Kafka), OD-36 (calibration retirement and pending responses), OD-37 (rollback authority
   for isolation).
-- Grafana alerting rules do not exist yet (Phase 6); the dashboard does.
+- Grafana alerting rules do not exist yet (Phase 7); the dashboard does.
 - Dead-letter replay tooling does not exist yet (OD-13).
 - The Redis rate limiter uses fixed windows, which allow a burst of up to twice the
   budget across a window boundary (OD-17).
@@ -926,7 +933,7 @@ kept unchanged as evidence of the state before the fixes.
   - calendar features in UTC (OD-27).
 - `feature_vectors` has no retention job yet, like `security_events` (OD-15).
   Vectors are small but number one per event.
-- No Grafana panels for the feature generator yet (Phase 6); its metrics are
+- No Grafana panels for the feature generator yet (Phase 7); its metrics are
   scraped.
 - Isolation Forest has no representative labeled dataset, operationally validated
   threshold or drift evaluation yet. The in-memory training bound is explicit.

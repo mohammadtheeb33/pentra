@@ -70,7 +70,7 @@ for authoritative actionable decisions without a response (anti-join, partial in
 
 Cost: up to one poll interval of latency (`RESPONSE_ENGINE_POLL_INTERVAL_SECONDS`, 1 s)
 and one indexed query per poll. Publishing response events to `adis.responses` for the
-dashboard is deferred to Phase 5 with its consumer (OD-35).
+dashboard is deferred to Phase 6 (API and dashboard) with its consumer (OD-35).
 
 `no_action` decisions get no response (nothing to do; the decision itself is the record).
 A decision recorded before the eligibility interlock existed has no verdict and is treated
@@ -220,7 +220,7 @@ that only the engine calls adapter mutations.
 
 ### 5.4 Authorization (`packages/security/authorization.py`)
 
-Operators are configured in `RESPONSE_OPERATORS` (JSON `{"actor": "role"}`) until Phase 5
+Operators are configured in `RESPONSE_OPERATORS` (JSON `{"actor": "role"}`) until Phase 6
 binds actors to Supabase Auth identities. The operator CLI records the `--actor` it is
 given: anyone who can run it already holds the database credentials, so this is an
 accountability and policy-enforcement point, not authentication.
@@ -415,7 +415,7 @@ Commands only record decisions; the worker performs every change after the gate.
 
 - **OD-35 Response events on Kafka.** `adis.responses` stays empty in Phase 4; publishing
   response lifecycle events (an outbox over `audit_log` or `response_actions`) belongs to
-  Phase 5 with its consumer, the API's WebSocket.
+  Phase 6 (API and dashboard) with its consumer, the API's WebSocket.
 - **OD-36 Calibration retirement and pending responses.** An eligibility verdict is
   immutable, so a calibration retired after a decision does not stop responses that relied
   on it. Retirement does not distinguish "superseded by a newer calibration" from "found
@@ -425,16 +425,16 @@ Commands only record decisions; the worker performs every change after the gate.
   same authority is a policy decision.
 - **Monitoring requests have no consumer yet.** `increase_monitoring` records the host's
   enhanced observation; nothing in ADIS changes its collection from it (no such mechanism
-  exists). The dashboard (Phase 5) is its first reader.
+  exists). The dashboard (Phase 6) is its first reader.
 - **Operator identity.** The CLI authenticates nobody beyond the database credentials;
   the worker re-checks every approver against its own `RESPONSE_OPERATORS`. Binding actors
-  to Supabase Auth is Phase 5 work.
+  to Supabase Auth is Phase 6 work.
 - **External notification providers.** Only the internal `log` provider exists. An
   external one would be called inside the response's transaction, so a commit failure
   after delivery would deliver again; it should use the deterministic notification id as
   its idempotency key.
 - **Alert grouping.** One alert per response; grouping by threat and notification
-  suppression are dashboard and Phase 6 work.
+  suppression are dashboard (Phase 6) and hardening (Phase 7) work.
 - **Real lab controller.** Only the simulated controller exists; no isolated lab network
   has been provisioned.
 - **Audit retention.** `RESPONSE_AUDIT_RETENTION_DAYS` records the intended period; no
