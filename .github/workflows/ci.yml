@@ -4,8 +4,9 @@
 # - integration: the integration and end-to-end suites against disposable Kafka,
 #   PostgreSQL and Redis containers. ADIS_REQUIRE_SERVICES=1 turns every "service not
 #   configured" skip into a failure, so the critical tests can never pass by skipping.
-# - supabase-fidelity: the database suite against the Supabase Postgres image (roles,
-#   grants, row-level security), also through the transaction-pooler code path.
+# - supabase-fidelity: the database and response engine suites against the Supabase
+#   Postgres image (roles, grants, row-level security, the audit log's triggers), also
+#   through the transaction-pooler code path.
 
 name: ci
 
@@ -136,12 +137,12 @@ jobs:
           EOF
       - name: Start Supabase Postgres
         run: docker compose --profile supabase-test up -d --wait supabase-db-test
-      - name: Database tests on Supabase Postgres
+      - name: Database and response engine tests on Supabase Postgres
         env:
           DB_TRANSACTION_POOLER: ${{ matrix.transaction_pooler }}
         run: |
           export TEST_DATABASE_URL="postgresql://postgres:${TEST_SUPABASE_DB_PASSWORD}@127.0.0.1:55433/postgres"
-          python -m pytest tests/integration/database -q
+          python -m pytest tests/integration/database tests/integration/response_engine -q
       - name: Private Storage and registry fidelity
         if: matrix.transaction_pooler == 'false'
         run: python scripts/storage_test.py

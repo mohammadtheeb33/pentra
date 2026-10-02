@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
-from packages.database import Database
+from packages.database import Base, Database, models
 from packages.database.repositories import SecurityEventRepository
 from packages.events.canonical import parse_canonical_event
 from tests.unit.events.canonical.samples import system
@@ -21,23 +21,30 @@ from tests.unit.events.canonical.samples import system
 pytestmark = pytest.mark.integration
 
 API_ROLES: Final = ("anon", "authenticated")
-TABLES: Final = (
-    "adis.security_events",
-    "adis.agents",
-    "adis.feature_vectors",
-    "adis.model_versions",
-    "adis.model_version_events",
-    "adis.anomaly_results",
-    "adis.threats",
-    "adis.threat_events",
-    "adis.cluster_runs",
-    "adis.clusters",
-    "adis.cluster_members",
-    "adis.threat_anomalies",
-    "adis.policy_decisions",
-    "adis.cluster_noise",
+# Every table of the schema, from the models (plus Alembic's own), so a new table is
+# covered without editing this list (ADIS-P4-006: the Phase 4 tables were missing).
+assert models  # the models package registers every table on Base.metadata
+TABLES: Final = tuple(
+    sorted({table.fullname for table in Base.metadata.sorted_tables} | {"adis.alembic_version"})
+)
+# Tables whose absence would make the checks below vacuous for the response system.
+RESPONSE_TABLES: Final = frozenset(
+    {
+        "adis.response_actions",
+        "adis.response_approvals",
+        "adis.defensive_events",
+        "adis.alerts",
+        "adis.operator_notifications",
+        "adis.monitoring_requests",
+        "adis.audit_log",
+        "adis.execution_eligibility",
+    }
 )
 PRIVILEGES: Final = "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER"
+
+
+def test_every_response_table_is_covered() -> None:
+    assert set(TABLES) >= RESPONSE_TABLES
 
 
 @pytest.fixture
@@ -89,25 +96,10 @@ async def test_row_level_security_backs_up_the_missing_grants(
                 "WHERE n.nspname = 'adis' AND c.relkind = 'r'"
             )
         )
-        protected = {str(name): bool(enabled) for name, enabled in rows}
+        protected = {f"adis.{name}": bool(enabled) for name, enabled in rows}
 
-    assert protected == {
-        "security_events": True,
-        "agents": True,
-        "feature_vectors": True,
-        "alembic_version": True,
-        "model_versions": True,
-        "model_version_events": True,
-        "anomaly_results": True,
-        "threats": True,
-        "threat_events": True,
-        "cluster_runs": True,
-        "clusters": True,
-        "cluster_members": True,
-        "threat_anomalies": True,
-        "policy_decisions": True,
-        "cluster_noise": True,
-    }
+    # Exactly the modelled tables exist, and every one of them has row-level security.
+    assert protected == dict.fromkeys(TABLES, True)
 
 
 async def test_api_roles_cannot_read_stored_events(
