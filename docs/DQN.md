@@ -291,7 +291,14 @@ acceptance gates, because it misses more attack steps
 - **OD-32**, partly resolved by the Phase 3 remediation:
   - Resolved: how the runtime builds the observation. The immune engine takes the rates
     from the feature vector and the history from the DQN's own shadow decisions, using
-    the artifact's encoding ([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §3).
+    the artifact's encoding ([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §3). Since Phase 5,
+    the `known_threat` component receives the rule decision's memory-informed value (the
+    analyst's mark or immune-memory recognition), which is what it was trained as; no
+    component changed meaning, position or scale, so `adis-rl-observation-v1` and its
+    artifacts are unchanged. Memory's historical success ratios are not fed into
+    `response_success_rate` (a different quantity: that would need a new observation
+    version, retraining and the candidate lifecycle;
+    [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §7).
   - Resolved: which operator gates apply. `gate_violations` checks every decision
     against the confidence minimums, the isolation limits, the honeypot opt-in and the
     rule decision.

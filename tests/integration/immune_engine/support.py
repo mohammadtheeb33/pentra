@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
+from apps.immune_engine.memory import MemoryLookup
 from apps.immune_engine.processor import ImmuneProcessor, LoadedDQN
 from packages.config import Environment, ImmuneSettings
 from packages.database import Database
@@ -46,11 +47,16 @@ def processor(
     *,
     dqn: LoadedDQN | None = None,
     rule_policy: ResponsePolicy | None = None,
+    memory: MemoryLookup | None = None,
     **changes: Any,  # noqa: ANN401
 ) -> ImmuneProcessor:
-    """A processor over the real database."""
+    """A processor over the real database (immune memory only when ``memory`` is given)."""
     return ImmuneProcessor(
-        database, settings=settings(**changes), policy=rule_policy or ResponsePolicy(), dqn=dqn
+        database,
+        settings=settings(**changes),
+        policy=rule_policy or ResponsePolicy(),
+        dqn=dqn,
+        memory=memory,
     )
 
 

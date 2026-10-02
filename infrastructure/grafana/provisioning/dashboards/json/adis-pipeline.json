@@ -1157,6 +1157,205 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 35,
+      "type": "row",
+      "title": "Immune memory (Phase 5: advisory context from verified outcomes, never an authorization)",
+      "gridPos": {
+        "x": 0,
+        "y": 115,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Memory lookups by source and result, Redis fallbacks (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 116,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (source, result) (rate(adis_immune_memory_lookups_total[5m]))",
+          "legendFormat": "{{source}} {{result}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_immune_memory_redis_fallbacks_total[5m]))",
+          "legendFormat": "Redis fallbacks",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Recognition outcomes and decisions shaped by memory (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 116,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (status, recognition) (rate(adis_immune_memory_recognitions_total[5m]))",
+          "legendFormat": "{{status}} {{recognition}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (reason_code) (rate(adis_immune_memory_policy_influence_total[5m]))",
+          "legendFormat": "{{reason_code}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Lookup latency p95 by source and cache events (per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 124,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, source) (rate(adis_immune_memory_lookup_seconds_bucket[5m])))",
+          "legendFormat": "p95 seconds ({{source}})",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (event) (rate(adis_immune_memory_cache_total[5m]))",
+          "legendFormat": "cache {{event}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Learning outcomes, skips, best-action changes and errors (last hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 124,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (outcome) (increase(adis_immune_memory_learning_total[1h]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (reason) (increase(adis_immune_memory_learning_skips_total[1h]))",
+          "legendFormat": "skipped: {{reason}}",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(increase(adis_immune_memory_best_action_changes_total[1h]))",
+          "legendFormat": "best action changed",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (error) (increase(adis_immune_memory_learning_errors_total[1h]))",
+          "legendFormat": "error: {{error}}",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ],
   "templating": {

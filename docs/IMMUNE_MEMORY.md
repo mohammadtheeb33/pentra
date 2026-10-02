@@ -473,18 +473,26 @@ its fence leaves only the fence, which makes lookups read Supabase until it expi
 
 ## 6. Lookup contract (5.5)
 
-`ImmuneMemoryLookup.lookup(fingerprint, as_of)` returns a typed `MemoryContext`:
+`MemoryLookup.lookup(fingerprint, as_of=...)` (`apps/immune_engine/memory.py`) reads the
+memory through the store (Redis, else Supabase) and returns the typed `MemoryContext` of
+`recognize()` (`packages/immune_memory/recognition.py`, no I/O):
 
 | Field | Meaning |
 |---|---|
-| `status` | `found`, `not_found`; the processor also records `no_fingerprint` and `disabled` |
-| `fingerprint_type`, `fingerprint_version`, `fingerprint`, `memory_revision`, `source` | which memory, which revision, from `cache` or `database` |
-| `known_threat`, `recognition` | the recognition verdict and its reason (below) |
+| `status` | `found`, `not_found` (a lookup ran); `no_fingerprint` (the threat's opening behavior cannot be fingerprinted), `invalid` (the stored memory failed validation and is not used), `disabled` (`IMMUNE_MEMORY_ENABLED=false`) |
+| `fingerprint_type`, `fingerprint_version`, `fingerprint`, `memory_revision`, `source` | which memory, which revision, read from `cache` or `database` |
+| `known_threat`, `recognition` | the recognition verdict and its reason (below); `recognition` is `null` when no lookup ran |
 | `encounter_count`, `verified_threat_count`, `false_positive_count`, `false_positive_ratio`, `false_positive_history` | the evidence, false positives explicit |
-| `historical_best_action`, `historical_success_rate`, `historical_best_action_samples`, `action_outcomes`, `response_sample_count` | what worked, with its sample size; advisory |
+| `historical_best_action`, `historical_success_ratio`, `historical_best_action_samples` | `best-action-v1` and its observed ratio and sample size; advisory history |
+| `action_history`, `response_sample_count` | samples and successes of every sampled action, and their total |
 | `evidence_strength` | `none` (no verified encounter), `insufficient`, `sufficient` (≥ `IMMUNE_MEMORY_KNOWN_MIN_VERIFIED`) |
 | `mean_severity_rank`, `severity_scale` | verified encounters' mean rank on `severity-rank-v1` |
 | `first_seen`, `last_seen` | |
+| `rules`, `thresholds` | `recognition-v1`, `best-action-v1`, `action-outcome-v1` and the thresholds applied |
+
+Every ratio comes with its counts. There is no probability or "memory confidence" field:
+no calibrated quantity exists to put there, so `evidence_strength` reports only which
+side of the configured evidence threshold the counts are on.
 
 **Known-threat semantics (`recognition-v1`):** `known_threat` is true exactly when a
 memory of the **same fingerprint type and version** exists and
@@ -493,36 +501,65 @@ memory of the **same fingerprint type and version** exists and
    encounters;
 2. its false-positive share is below `IMMUNE_MEMORY_MAX_FALSE_POSITIVE_RATIO` (default
    0.5); at or above it (with at least one false positive), `false_positive_history` is
-   true;
-3. its `last_seen` is within `IMMUNE_MEMORY_RECOGNITION_MAX_AGE_DAYS` of the anomaly's
-   observation time.
+   true. The comparison is exact: the configured decimal is read as a fraction
+   (`0.1` is exactly 1/10, not the slightly larger binary float);
+3. its `last_seen` is at most `IMMUNE_MEMORY_RECOGNITION_MAX_AGE_DAYS` before the
+   anomaly's observation time (age is measured from the anomaly, so a replay decides as
+   the original did).
 
-Otherwise `recognition` names the first reason in this order: `no_memory`,
-`false_positive_history`, `insufficient_evidence`, `stale_memory`. A single encounter,
-a false-positive-only history, old memory, or a fingerprint of another version never
-makes a threat known.
+Otherwise `recognition` names the first reason in this order: `no_memory` (no row, or
+every encounter retracted), `false_positive_history`, `insufficient_evidence`,
+`stale_memory`. A single encounter, a false-positive-only history, old memory, or a
+fingerprint of another version never makes a threat known.
 
-**Degraded behavior:** Redis down → Supabase. Supabase unavailable → the lookup raises,
-and the immune engine treats it like any database outage: the anomaly is retried with
-backoff and, past the budget, the worker stops with the batch uncommitted. No decision is
-ever recorded with an invented memory state. A threat whose opening anomaly cannot be
-fingerprinted, and a deployment with `IMMUNE_MEMORY_ENABLED=false`, record that status
-explicitly.
+**Versions.** A lookup reads exactly `(type, version, digest)`; nothing matches across
+fingerprint versions, and `recognize()` refuses a memory of another fingerprint. A future
+`behavior/v2` starts with empty memory unless an explicit, documented bridge is written.
+
+**Read-only.** A lookup never appends, updates or audits memory and never changes a
+threat; at most it fills the Redis cache. Replays and duplicate deliveries reuse the
+recorded decision and do not look up again.
+
+**Degraded behavior:** Redis down → Supabase (`adis_immune_memory_redis_fallbacks_total`).
+Supabase unavailable → the lookup raises inside the decision's transaction, nothing is
+recorded, and the immune engine treats it like any database outage: the anomaly is
+retried with backoff and, past the budget, the worker stops with the batch uncommitted.
+No decision is ever recorded with an invented memory state. A threat whose opening
+anomaly cannot be fingerprinted, a stored memory that fails validation, and a deployment
+with `IMMUNE_MEMORY_ENABLED=false` each record that status explicitly, and the decision
+proceeds without memory (the analyst's mark alone).
+
+### 6.1 Code and tests
+
+- `packages/immune_memory/recognition.py`: `RecognitionPolicy`, `recognize`,
+  `MemoryContext` (refuses inconsistent states: `known_threat` without `recognized`, a
+  recognized false-positive history, a revision without a found memory).
+- `apps/immune_engine/memory.py`: `MemoryLookup` (store read, `invalid` handling,
+  recognition metric).
+- `tests/unit/immune_memory/test_recognition.py`: every rule and its order, the exact
+  ratio and age boundaries, version mismatch, context consistency, determinism, settings;
+  and a static check that Phase 4 code (`apps/response_engine`, `packages/execution`)
+  imports nothing of immune memory.
 
 ## 7. Policy integration (5.5)
 
 - **Rule policy.** `PolicyInput` gains an optional `memory` signal
-  (`recognized`, `false_positive_history`); `known_threat` becomes *the analyst's flag
-  or immune-memory recognition*. Memory reaches the decision only through the existing,
-  explicit rules on known threats (escalate one step, never into isolation; corroborate
-  isolation; no honeypot diversion), and two reason codes make it visible:
-  `IMMUNE_MEMORY_RECOGNIZED` and `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY`. A
-  false-positive history never *lowers* a response by itself: an attacker imitating a
-  benign pattern must not buy a weaker response (any such rule must be explicit, opt-in
-  and evaluated). Without memory input the rules and reason codes are unchanged.
-- **Decision state** `rule-input-v2`: the inputs (with the memory signal), the sources of
-  `known_threat`, and the whole memory context with its revision. Phase 4 validates the
-  inputs with the same `PolicyInput` (the field is optional, so v1 rows stay valid).
+  (`MemorySignal`: `recognized`, `false_positive_history`); `known_threat` becomes *the
+  analyst's flag or immune-memory recognition*, and an input whose memory recognized the
+  threat but whose `known_threat` is false is refused. Memory reaches the decision only
+  through the existing, explicit rules on known threats (escalate one step, never into
+  isolation; corroborate isolation; no honeypot diversion), and two reason codes, right
+  after the band code, make it visible: `IMMUNE_MEMORY_RECOGNIZED` and
+  `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY`. A false-positive history never *lowers* a
+  response by itself: an attacker imitating a benign pattern must not buy a weaker
+  response (any such rule must be explicit, opt-in and evaluated). Without memory input
+  the rules and reason codes are unchanged.
+- **Decision state** `rule-input-v2` (`policy_decisions.state`): `inputs` (with the
+  memory signal, `null` when no lookup ran), `sources.known_threat`
+  (`threat.known_threat|immune_memory` when a lookup ran), `known_threat`
+  (`{"analyst": ..., "immune_memory": ...}`), and `memory`, the whole `MemoryContext`
+  with its fingerprint and revision. Phase 4 validates the inputs with the same
+  `PolicyInput` (the field is optional, so v1 rows stay valid).
 - **DQN.** The observation component `known_threat` was trained as "immune memory
   recognizes this activity" (`ml/rl/scenarios.py`), so it now receives the same
   memory-informed value as the rule policy: no component changes meaning, position or
@@ -531,10 +568,34 @@ explicitly.
   historical success ratios are a different quantity and are **not** fed into it (that
   would need a new observation version, retraining and the candidate lifecycle; a
   retrained DQN is never activated automatically). Artifacts declaring another
-  observation version are refused at load.
+  observation version are refused at load. The shadow decision records where its
+  `known_threat` came from (`state.sources.known_threat`).
 - **Phase 4.** Unchanged. Eligibility, the safety gate, approvals, the allowlist, lab
-  mode and `DRY_RUN` do not read memory. `historical_best_action` is never used to choose
-  or authorize an action.
+  mode and `DRY_RUN` do not read memory, and no Phase 4 module imports it.
+  `historical_best_action` is never used to choose or authorize an action: what Phase 4
+  receives is the rule policy's recommendation, as before.
+
+### 7.1 Code and tests
+
+- `packages/response/contracts.py` (`MemorySignal`, `PolicyInput.memory`),
+  `packages/response/engine.py` (the two reason codes), `packages/immune/context.py`
+  (`RULE_STATE_VERSION = "rule-input-v2"`), `apps/immune_engine/processor.py` (fingerprint,
+  lookup, inputs and state; `Outcome.memory_*`), `apps/immune_engine/pipeline.py`
+  (metrics and log fields), `apps/immune_engine/service.py` (wiring).
+- `tests/unit/response/test_memory.py`: over a grid of scores, confidences,
+  criticalities and alert counts for two policies, a recognized memory decides exactly
+  as an analyst's known-threat mark, a false-positive history changes no decision, an
+  unknown memory adds nothing; `tests/unit/response/test_safety.py`: the input contract.
+- `tests/integration/immune_memory/test_policy.py`: scenarios A to H with the real
+  processor, learner, Supabase and Redis (A unknown, B recognized, C false-positive
+  history, D best historical action advisory with the real Phase 4 engine denying it by
+  default and requiring approval in the lab, E Redis outage, F other fingerprint version
+  ignored, G lookups and replays change nothing, H shadow DQN), plus insufficient and
+  stale evidence, disabled memory, unfingerprintable behavior and an unreachable
+  database (no decision recorded).
+- `tests/e2e/test_phase5_pipeline.py` (`TEST_E2E=1`): the whole Phase 5 path with the
+  real immune and response workers, Kafka, Redis and the simulated lab, and a real Redis
+  container outage.
 
 ## 8. Audit and observability (5.2–5.5)
 
@@ -543,13 +604,20 @@ explicitly.
   `memory.encounter_retracted`, `memory.aggregate_updated`,
   `memory.best_action_changed`, `memory.false_positive_learned`, `memory.rebuilt`;
   written in the learning transaction, with threat, response, revision and fingerprint.
-- **Metrics** (no fingerprint or threat labels): lookups by source and result, cache
-  hits, misses, fills, refused stale fills, decode failures, fences, refreshes and their
-  failures, Redis fallbacks, lookup latency, recognition verdicts by reason, decisions
-  whose reason codes carry memory, learning outcomes, best-action changes, learning
-  errors and cycle duration.
-- **Logs** carry the identities: fingerprint, memory revision, recognition, threat,
-  decision, encounter.
+  Lookups are not audited (they change nothing); each decision stores its memory context.
+- **Metrics** (`adis_immune_memory_*`; no fingerprint, threat or host labels):
+  `lookups_total{source,result}` and `lookup_seconds{source}` (latency),
+  `cache_total{event}` (hit, miss, fenced, corrupt, fill, fill_refused, fill_failed,
+  fence, fence_failed, refresh, refresh_refused, refresh_failed, discard, invalidation),
+  `redis_fallbacks_total`, `database_reads_total`,
+  `recognitions_total{status,recognition}` (known/unknown outcome of each new decision),
+  `policy_influence_total{reason_code}` (decisions whose reason codes carry memory),
+  `learning_total{outcome}`, `learning_skips_total{reason}`,
+  `best_action_changes_total`, `learning_errors_total{error}`, `learning_seconds`.
+- **Logs**: the decision line (`final anomaly assessed`) carries `memory_status`,
+  `memory_recognition`, `memory_fingerprint`, `memory_revision` and
+  `memory_reason_codes` next to the threat and decision; learning lines carry the
+  fingerprint, revision, threat and encounter.
 - **Lineage**: decision → `state.memory` (fingerprint, revision) → `immune_memory` →
   encounters → threats → responses → audit; and threat → `threat_fingerprints` →
   opening anomaly → feature vector → security event.

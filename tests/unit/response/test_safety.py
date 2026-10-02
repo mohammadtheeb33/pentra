@@ -171,12 +171,42 @@ def test_invalid_inputs_are_rejected_not_guessed(change: dict[str, Any]) -> None
         PolicyInput.model_validate({**valid, **change})
 
 
-@pytest.mark.parametrize("missing", list(PolicyInput.model_fields))
+DECISION_INPUTS = [name for name in PolicyInput.model_fields if name != "memory"]
+
+
+def test_memory_is_the_only_optional_input() -> None:
+    assert set(PolicyInput.model_fields) - set(DECISION_INPUTS) == {"memory"}
+
+
+@pytest.mark.parametrize("missing", DECISION_INPUTS)
 def test_every_input_is_required(missing: str) -> None:
     values = inputs(0.5).model_dump()
     del values[missing]
     with pytest.raises(ValidationError):
         PolicyInput.model_validate(values)
+
+
+def test_absent_memory_means_not_consulted_and_hides_nothing() -> None:
+    """Omitting memory (pre-Phase-5 inputs) is an explicit None: no default reaches a decision.
+
+    Recognition always travels in the required ``known_threat``: an input whose memory
+    recognized the threat but whose ``known_threat`` is false is refused.
+    """
+    values = inputs(0.5).model_dump()
+    del values["memory"]
+    assert PolicyInput.model_validate(values) == inputs(0.5)
+    with pytest.raises(ValidationError):
+        PolicyInput.model_validate(
+            {**values, "memory": {"recognized": True, "false_positive_history": False}}
+        )
+    with pytest.raises(ValidationError):
+        PolicyInput.model_validate(
+            {
+                **values,
+                "known_threat": True,
+                "memory": {"recognized": True, "false_positive_history": True},
+            }
+        )
 
 
 def test_unvalidated_inputs_are_revalidated_before_deciding() -> None:

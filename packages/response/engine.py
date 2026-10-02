@@ -1,7 +1,10 @@
 """The deterministic baseline response policy: explainable rules over configured thresholds.
 
 The rules run in a fixed order; every step that shapes the decision appends its reason
-code (see ``docs/RESPONSE_POLICY.md`` for the full table):
+code (see ``docs/RESPONSE_POLICY.md`` for the full table). Immune memory (Phase 5) adds
+two visible codes right after the band (``IMMUNE_MEMORY_RECOGNIZED``,
+``IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY``); its recognition reaches the decision only
+through ``known_threat`` and the known-threat rules below:
 
 1. **Score band.** The anomaly score selects a band; band starts are inclusive:
    ``no_action < monitor < alert < rate_limit < block < isolate``.
@@ -89,6 +92,14 @@ def _recommend(inputs: PolicyInput, policy: ResponsePolicy, version: str) -> Rec
     criticality = criticality_rank(inputs.asset_criticality)
     band = score_band(inputs.anomaly_score, policy)
     reasons: list[ReasonCode] = [_BAND_REASONS[band]]
+
+    # Immune memory is visible, never decisive by itself: its recognition acts only
+    # through the known-threat rules below, and a false-positive history lowers nothing.
+    if inputs.memory is not None:
+        if inputs.memory.recognized:
+            reasons.append("IMMUNE_MEMORY_RECOGNIZED")
+        if inputs.memory.false_positive_history:
+            reasons.append("IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY")
 
     # 2. Escalation: at most one step, never into isolation.
     factors: list[ReasonCode] = []

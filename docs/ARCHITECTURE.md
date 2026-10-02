@@ -34,7 +34,7 @@ or is not explicitly authorized to test.
 | Normalizer | `apps/normalizer` | Consume accepted telemetry, normalize and deduplicate it, store it in PostgreSQL and publish it to `adis.security.events`; dead-letter invalid records. |
 | Feature generator | `apps/feature_generator` | Consume normalized events (`adis.security.events`), compute one behavioral feature vector per event with rolling per-host state (`packages/features`), store it in PostgreSQL and publish it to `adis.features`. |
 | Detector | `apps/detector` | Consume feature vectors (`adis.features`), run IF/AE/statistics, fuse their scores and persist/publish authoritative anomaly results. |
-| Immune engine | `apps/immune_engine` | Turn final fused anomalies into threat context (open or join per-host threats, with lineage) and record the authoritative rule recommendation and an optional shadow DQN recommendation per anomaly. Recognize previously observed threats (DBSCAN clustering today; signature matching later) and maintain immune memory. |
+| Immune engine | `apps/immune_engine` | Turn final fused anomalies into threat context (open or join per-host threats, with lineage) and record the authoritative rule recommendation and an optional shadow DQN recommendation per anomaly. Recognize previously observed threats by their behavior fingerprint in immune memory (Phase 5: advisory context for the rule policy, never an authorization) and learn that memory from analysts' classifications and verified Phase 4 outcomes; threats are also clustered offline (DBSCAN, retrospective only, never used to decide). |
 | Response engine | `apps/response_engine` | Turn authoritative rule recommendations into controlled responses: validate, authorize, plan, run the safe effects (defensive journal, alert, operator notification, monitoring request), let a high-impact action reach the isolated lab only through the central safety gate (never in dry-run, never outside the allowlist, with a human approval), verify, roll back and audit every step. It decides nothing: policies are learned offline (`ml/`) and recommended by the immune engine. |
 | API | `apps/api` | FastAPI REST and WebSocket interface for the dashboard and operators: authentication, authorization, rate limiting. |
 | Frontend | `frontend` | Next.js realtime dashboard (React, TypeScript, Tailwind, shadcn/ui, Recharts, Cytoscape.js). |
@@ -73,7 +73,11 @@ and writes threats, threat lineage, recommendations and their eligibility verdic
 PostgreSQL. The response engine reads authoritative recommendations from PostgreSQL, not
 from Kafka (OD-33, decided), and writes responses, their records and the audit log
 there. Neither publishes anything yet: no `adis.threats` records and no records on
-`adis.responses` (OD-35). Redis is not used by either.
+`adis.responses` (OD-35). Since Phase 5 the immune engine also fingerprints each
+threat's opening behavior, looks up immune memory for every new decision and learns it in
+the background from PostgreSQL ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)); Redis serves only
+as the optional memory cache (`IMMUNE_MEMORY_CACHE_ENABLED`), and the response engine
+does not use it.
 
 ### Objective-to-component mapping
 
@@ -85,10 +89,10 @@ there. Neither publishes anything yet: no `adis.threats` records and no records 
 | 4 | Extract behavioral features | `packages/features` (definitions, functions and rolling state, [FEATURES.md](FEATURES.md)), run online by `apps/feature_generator` ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) and offline by `ml/training` |
 | 5 | Detect anomalies | `apps/detector`, models from `ml/training` |
 | 6 | Calculate threat scores | `apps/detector` |
-| 7 | Recognize previously observed threats | `apps/immune_engine` |
+| 7 | Recognize previously observed threats | `apps/immune_engine` (lookup per decision), `packages/immune_memory` (behavior fingerprints and `recognition-v1`, [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 | 8 | Learn defensive policies | `ml/training`; offline environment `ml/rl` ([REINFORCEMENT_LEARNING.md](REINFORCEMENT_LEARNING.md)); recommendation-only DQN `packages/dqn`, `ml/training/dqn` ([DQN.md](DQN.md)) |
 | 9 | Select defensive responses | `apps/immune_engine` recommends (rule policy, authoritative); `apps/response_engine` validates, gates, executes in the lab only, verifies and rolls back ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)) |
-| 10 | Store immune memory | `packages/database` (truth), `packages/redis` (cache) |
+| 10 | Store immune memory | `packages/database` (truth: fingerprints, append-only encounters, revisioned aggregates), `packages/redis` (cache), `apps/immune_engine` (learner), `packages/immune_memory` (rules) ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 | 11 | Realtime dashboard | `apps/api`, `frontend` |
 | 12 | Measure decision quality and safety | `ml/evaluation` (rule-versus-DQN policy evaluation and acceptance gates: `ml/evaluation/policies`, [POLICY_EVALUATION.md](POLICY_EVALUATION.md)), decision records in `packages/database`, every response's gate report, verification and audit trail (`adis.audit_log`) |
 

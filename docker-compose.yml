@@ -310,6 +310,9 @@ services:
       IMMUNE_HEALTH_HOST: 0.0.0.0
       IMMUNE_HEALTH_PORT: 9108
       # Recommendations only; shadow DQN off unless IMMUNE_DQN_ENABLED=true in .env.
+      # Immune memory (Phase 5) reads and learns in Supabase; Redis is used only as its
+      # cache, with IMMUNE_MEMORY_CACHE_ENABLED=true in .env.
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
     healthcheck:
       test:
         - CMD

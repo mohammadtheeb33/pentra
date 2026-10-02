@@ -8,9 +8,13 @@ adis.anomalies (detector.anomaly_fused v1)
   → intake (only final fused anomalies)
   → verification against adis.anomaly_results
   → threat: open, join or none (per-host lock)
+  → immune memory (Phase 5): the threat's fingerprint, looked up (Redis, else Supabase)
   → rule policy recommendation (authoritative)
   → shadow DQN recommendation (optional, never authoritative)
   → adis.policy_decisions (append-only, recommendation_only)
+
+in the background (Phase 5): the immune memory learner
+  analysts' classifications + verified Phase 4 outcomes → adis.immune_memory
 ```
 
 **Nothing is executed.** Every stored decision has `execution = 'recommendation_only'`,
@@ -83,7 +87,7 @@ Every input comes from an explicit source, and the source is stored with the dec
 |---|---|
 | `anomaly_score` | The final fused score (`fusion.final_anomaly_score`). |
 | `confidence` | `fusion_evidence_coverage`: the configured fusion weight of the detectors that contributed, over all of it. It is 1.0 unless a detector is missing, such as statistical warm-up. Phase 2 stores no calibrated confidence (`anomaly_results.confidence IS NULL`), so this is an *availability* measure, documented as such. Missing evidence therefore lowers containment gates. |
-| `known_threat` | The `known_threat` flag of the threat the anomaly opened or joined (`threat.known_threat`); `False` with no threat (`no_threat`). A new threat starts unknown; analysts, or future immune-memory recognition, set the flag. |
+| `known_threat` | The analyst's `known_threat` flag of the threat the anomaly opened or joined, **or** immune-memory recognition of the threat's behavior (Phase 5, `recognition-v1`, [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §6): `threat.known_threat\|immune_memory` when a lookup ran, `threat.known_threat` when memory is disabled or the behavior cannot be fingerprinted, `False` with no threat (`no_threat`). `state.known_threat` records both parts (`analyst`, `immune_memory`), `state.memory` the whole memory context (fingerprint, revision, evidence), and the inputs carry the memory signal. Recognition never changes the threat row. |
 | `asset_criticality` | `IMMUNE_ASSET_CRITICALITY` (a JSON map of host to level) for listed hosts (`configured_host`), else `IMMUNE_DEFAULT_ASSET_CRITICALITY` (`configured_default`). |
 | `recent_alert_count` | The host's authoritative decisions of `alert` or stronger whose observation time lies in the `IMMUNE_RECENT_ALERT_WINDOW_SECONDS` *before* this anomaly's (`policy_decisions`). Only earlier observations count, never later ones. |
 
@@ -93,8 +97,9 @@ with the encoding recorded in its artifact, the same preprocessing it was traine
 
 | Component | Source |
 |---|---|
+| `known_threat` | The rule decision's input: the analyst's mark or immune-memory recognition, as trained ("immune memory recognizes this activity"); `state.sources.known_threat` says which. |
 | Failed-login, connection and event rates | The anomaly's feature vector: `failed_logins_5m / 5`, `connection_count_5m / 5`, `event_rate` (per minute). |
-| `response_success_rate` | 0.5, the training environment's Laplace prior with no containment outcome, because nothing is executed before Phase 4 (`no_executed_responses`). |
+| `response_success_rate` | 0.5, the training environment's Laplace prior with no containment outcome (`no_executed_responses`). It was trained as the agent's own outcomes in the episode; immune memory's historical success ratios are a different quantity and are not fed in (that needs a new observation version and retraining; [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §7). |
 | Resource pressure, previous response | The DQN's *own* earlier shadow decisions for the host within `IMMUNE_DQN_HISTORY_WINDOW_SECONDS`, as in training, where they are the agent's own actions. Base pressure 0 (no defender-load measurement exists). |
 
 ## 4. Decisions
@@ -112,7 +117,10 @@ with the encoding recorded in its artifact, the same preprocessing it was traine
 - `reason_codes`: the rule policy's reason codes;
 - `constraint_violations`: for DQN rows;
 - `state_version` and `state`: the inputs, their sources, the fusion evidence, and, for
-  the DQN, the observation vector and Q-values;
+  the DQN, the observation vector and Q-values. Rule decisions are `rule-input-v2` since
+  Phase 5: the inputs carry the memory signal, and the state adds `known_threat`
+  (`analyst`, `immune_memory`) and `memory` (the memory context); `rule-input-v1` rows
+  have neither;
 - `trace_id` and `created_at`.
 
 The table is append-only: a trigger refuses updates. A decision's anomaly result, threat
@@ -172,12 +180,19 @@ Prometheus, low-cardinality labels only; identities go in logs:
 | `adis_immune_processing_seconds` | — |
 | `adis_immune_database_retries_total`, `adis_immune_kafka_retries_total`, `adis_immune_retry_exhausted_total` | —, —, dependency |
 
+Immune memory adds the `adis_immune_memory_*` metrics (lookups, latency, cache events,
+Redis fallbacks, recognition outcomes, policy influence, learning; no fingerprint labels;
+[IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §8).
+
 Structured logs include `anomaly_result_id`, `feature_vector_id`, `host_id`, `trace_id`,
 `threat_id`, `threat_relation`, `policy_type`, `decision`, `dqn_decision`,
-`gate_violations`, `duplicate` and `latency_ms`. The service serves `/health`, `/ready`
-(database, Kafka and the processor) and `/metrics` on `IMMUNE_HEALTH_PORT` (9108).
-Compose runs it as `immune-engine`; Prometheus scrapes it; Grafana has an "Immune engine"
-row.
+`gate_violations`, `memory_status`, `memory_recognition`, `memory_fingerprint`,
+`memory_revision`, `memory_reason_codes`, `duplicate` and `latency_ms`. The service
+serves `/health`, `/ready` (database, Kafka and the processor; it also reports whether
+immune memory and its Redis cache are enabled, but Redis is not a readiness dependency:
+lookups fall back to Supabase) and `/metrics` on `IMMUNE_HEALTH_PORT` (9108). Compose
+runs it as `immune-engine`; Prometheus scrapes it; Grafana has an "Immune engine" row
+and an "Immune memory" row.
 
 ## 7. Tests
 
@@ -198,14 +213,17 @@ row.
   - quarantine cases;
   - shadow DQN decisions, violations, own history and replay;
   - append-only and CHECK enforcement, and deletion protection.
-- `tests/integration/immune_engine/test_worker.py` (8 tests, real Kafka and PostgreSQL):
+- `tests/integration/immune_engine/test_worker.py` (9 tests, real Kafka and PostgreSQL):
   - only final fused anomalies processed; three component scores and five malformed
     records dead-lettered;
-  - Kafka redelivery;
+  - Kafka redelivery (immune memory looked up once, logged with the decision);
   - transient retries, exhaustion and restart;
   - rule-only operation when the DQN is unavailable or invalid;
   - quarantine of an unstored result;
-  - `/health`, `/ready` and `/metrics` on a running worker.
+  - `/health`, `/ready` and `/metrics` on a running worker;
+  - the background immune memory learner.
+- Immune memory in the decision path: `tests/integration/immune_memory/test_policy.py`
+  and `tests/e2e/test_phase5_pipeline.py` ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §7.1).
 - `tests/e2e/test_phase3_pipeline.py` (3 tests):
   - real fusion and immune workers, from feature vectors to rule and shadow-DQN
     decisions, with a gated, explicitly activated DQN, redelivery and no records on
@@ -218,8 +236,9 @@ row.
 - Confidence is evidence coverage, not a calibrated probability, until Phase 2 or later
   provides one.
 - Asset criticality is configuration; there is no asset inventory yet.
-- `known_threat` is set by analysts; automatic immune-memory recognition (matching new
-  anomalies to known threats or clusters) is not built.
+- Immune-memory recognition (Phase 5) matches fingerprints exactly: behavior that
+  differs in one activity level is another fingerprint, and there is no similarity
+  matching; clusters are never used to decide.
 - Recommendations are persisted, not published: Phase 4 reads `policy_decisions`.
   Publishing to `adis.responses` or a recommendation topic is a Phase 4 decision (OD-33).
 - A policy-version change records new decisions for replayed anomalies beside the old

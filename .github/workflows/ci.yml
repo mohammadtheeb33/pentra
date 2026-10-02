@@ -125,24 +125,26 @@ jobs:
           python -m pip install --upgrade "pip>=25.1"
           python -m pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --editable . --group dev
-      - name: Generate a throwaway secret
+      - name: Generate throwaway secrets
         run: |
           python - <<'EOF'
           import os
           import secrets
-          value = secrets.token_urlsafe(24)
-          print(f"::add-mask::{value}")
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write(f"TEST_SUPABASE_DB_PASSWORD={value}" + chr(10))
+              for name in ("TEST_SUPABASE_DB_PASSWORD", "REDIS_PASSWORD"):
+                  value = secrets.token_urlsafe(24)
+                  print(f"::add-mask::{value}")
+                  env.write(f"{name}={value}" + chr(10))
           EOF
-      - name: Start Supabase Postgres
-        run: docker compose --profile supabase-test up -d --wait supabase-db-test
-      - name: Database and response engine tests on Supabase Postgres
+      - name: Start Supabase Postgres (and Redis for the immune memory cache tests)
+        run: docker compose --profile supabase-test up -d --wait supabase-db-test redis
+      - name: Database, response engine and immune memory tests on Supabase Postgres
         env:
           DB_TRANSACTION_POOLER: ${{ matrix.transaction_pooler }}
         run: |
           export TEST_DATABASE_URL="postgresql://postgres:${TEST_SUPABASE_DB_PASSWORD}@127.0.0.1:55433/postgres"
-          python -m pytest tests/integration/database tests/integration/response_engine -q
+          export TEST_REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:6379/15"
+          python -m pytest tests/integration/database tests/integration/response_engine tests/integration/immune_memory -q
       - name: Private Storage and registry fidelity
         if: matrix.transaction_pooler == 'false'
         run: python scripts/storage_test.py

@@ -137,6 +137,9 @@ class ImmunePipeline:
                 metrics.gate_violations.labels(violation).inc()
         if outcome.dqn_skipped is not None:
             metrics.dqn_skipped.labels(outcome.dqn_skipped).inc()
+        if outcome.rule_created:
+            for code in outcome.memory_reason_codes:
+                metrics.memory_policy_influence.labels(code).inc()
         logger.info(
             "final anomaly assessed",
             extra={
@@ -152,6 +155,11 @@ class ImmunePipeline:
                 "execution_blockers": list(outcome.execution_blockers),
                 "dqn_decision": outcome.dqn_decision,
                 "gate_violations": list(outcome.gate_violations),
+                "memory_status": outcome.memory_status,
+                "memory_recognition": outcome.memory_recognition,
+                "memory_fingerprint": outcome.memory_fingerprint,
+                "memory_revision": outcome.memory_revision,
+                "memory_reason_codes": list(outcome.memory_reason_codes),
                 "duplicate": outcome.duplicate,
                 "latency_ms": round(elapsed * 1000, 3),
             },

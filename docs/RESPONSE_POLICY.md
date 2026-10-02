@@ -40,14 +40,17 @@ recommendation.execution  # "recommendation_only" (always)
 |---|---|---|
 | `anomaly_score` | float 0..1 | The final fused anomaly score (`detector.anomaly_fused`). |
 | `confidence` | float 0..1 | Confidence in the assessment. It is required and has no default. Fusion deliberately publishes no confidence, so the caller (the future immune engine) must supply one explicitly. |
-| `known_threat` | bool | Whether immune memory recognized the threat. |
+| `known_threat` | bool | Whether the threat is known: marked by an analyst (`threats.known_threat`) or recognized by immune memory (Phase 5, `recognition-v1`, [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §6). |
 | `asset_criticality` | `low` / `medium` / `high` / `critical` | Ordinal criticality of the affected asset. |
 | `recent_alert_count` | int 0..1,000,000 | Alerts recently raised for the same asset or source. |
+| `memory` | `MemorySignal` or `null` | What immune memory reported: `recognized`, `false_positive_history` (never both). `null` when memory was not consulted (decisions recorded before Phase 5, memory disabled, behavior that cannot be fingerprinted). |
 
 Inputs are strict and frozen: NaN, infinity, out-of-range values, booleans passed as
 numbers, numeric strings, unknown levels, missing and extra fields are rejected, never
-guessed. Validation errors never echo the offending value. The engine revalidates inputs
-built without validation.
+guessed. `memory` is the only optional input, and an input whose memory recognized the
+threat but whose `known_threat` is false is refused: recognition always travels in
+`known_threat`. Validation errors never echo the offending value. The engine revalidates
+inputs built without validation.
 
 ## Decisions
 
@@ -71,6 +74,13 @@ code, so the codes read as the decision's derivation.
    | `[rate_limit, block)` | `rate_limit` | `SCORE_IN_RATE_LIMIT_BAND` |
    | `[block, isolate)` | `block` | `SCORE_IN_BLOCK_BAND` |
    | `>= isolate` | `isolate` | `SCORE_IN_ISOLATE_BAND` |
+
+   **Immune memory** (Phase 5) is shown right after the band code and decides nothing
+   by itself: `IMMUNE_MEMORY_RECOGNIZED` when memory recognized the threat (it then
+   acts only through `known_threat` in steps 2, 4 and 6, exactly like an analyst's
+   mark), `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY` when the behavior's history is
+   dominated by false positives (no step reads it: a false-positive history never lowers
+   a decision, so imitating a benign pattern buys no weaker response).
 
 2. **Escalation, at most one step.** Each factor that applies is listed, but several
    factors still raise the decision by only one step. Escalation never reaches
@@ -134,6 +144,12 @@ With `RESPONSE_POLICY_HONEYPOT_ENABLED=true`, an unknown threat scoring 0.85 wit
 confidence 0.9 on a `low` asset gets `deploy_honeypot`
 (`SCORE_IN_BLOCK_BAND`, `UNKNOWN_THREAT_DIVERTED_TO_HONEYPOT`).
 
+With immune memory, a threat scoring 0.75 (confidence 0.9, `low` asset, no alerts) that
+memory recognizes gets `block` (`SCORE_IN_RATE_LIMIT_BAND`, `IMMUNE_MEMORY_RECOGNIZED`,
+`ESCALATED_KNOWN_THREAT`); one whose history is dominated by false positives gets
+`rate_limit` (`SCORE_IN_RATE_LIMIT_BAND`, `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY`),
+exactly what it would get without memory.
+
 ## Output and identity
 
 `Recommendation` holds `decision`, `reason_codes` (1–16 codes from a bounded vocabulary,
@@ -165,7 +181,7 @@ violations.
 
 ## Verification
 
-`tests/unit/response` (242 tests), plus the gate tests in `tests/unit/immune`:
+`tests/unit/response` (271 tests), plus the gate tests in `tests/unit/immune`:
 
 - **Boundaries.** Every score threshold, confidence gate, alert count and criticality
   limit is probed at the largest float below it, exactly at it and the smallest float
@@ -180,6 +196,9 @@ violations.
 - **Configuration.** Covers validation, a pinned version and environment loading.
 - **Safety.** The package imports nothing able to act, importing it loads no
   Kafka/database/Redis/HTTP client, and the engine exposes recommendation only.
+- **Immune memory** (`test_memory.py`). Over a boundary grid for both policies, a
+  recognized memory decides exactly as an analyst's known-threat mark, a false-positive
+  history changes no decision (known or not), and an unknown memory adds nothing.
 
 A mutation check changed each of 18 comparisons and rule steps (boundary inclusivity,
 escalation limits, gate order, deception conditions); the suite detected every one.
@@ -192,5 +211,6 @@ escalation limits, gate order, deception conditions); the suite detected every o
   fusion weight whose detectors contributed), because ADIS fusion stores no calibrated
   confidence. It is an availability measure, not a probability
   ([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §3).
-- Recommendations are persisted with their inputs, sources and reason codes, but there
-  is no Kafka contract (OD-33), executor, human-approval workflow or lab allowlist yet.
+- Recommendations are persisted with their inputs, sources and reason codes; there is
+  no Kafka contract for them (OD-33). Executing one is the Phase 4 response engine's
+  work, behind its safety gate ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)).

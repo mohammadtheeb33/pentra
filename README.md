@@ -82,8 +82,20 @@ turns authoritative recommendations into controlled responses, read from Postgre
 
 With the defaults nothing outside ADIS's own database can change. See the
 [Phase 4 audit](docs/PHASE_4_AUDIT.md) and its
-[fix verification](docs/PHASE_4_FIX_VERIFICATION.md). `frontend/` remains a placeholder
-for the API and dashboard phase (Phase 6). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+[fix verification](docs/PHASE_4_FIX_VERIFICATION.md).
+Phase 5 adds [immune memory](docs/IMMUNE_MEMORY.md) to the immune engine:
+- deterministic, versioned and privacy-safe behavior fingerprints of threats;
+- memory learned only from analysts' classifications and verified Phase 4 outcomes, kept
+  in Supabase as append-only evidence and revisioned aggregates, with an optional Redis
+  cache;
+- a known-threat lookup for every new decision: the rule policy sees recognition and
+  false-positive history as visible reason codes, and the shadow DQN its trained
+  `known_threat` component.
+
+Memory is advisory: it never executes, approves or authorizes a response, and Phase 4's
+gates do not read it. `python -m apps.immune_engine memory learn|rebuild|show` inspects
+and repairs it. `frontend/` remains a placeholder for the API and dashboard phase
+(Phase 6). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Pipeline
 
@@ -146,6 +158,7 @@ Without GNU make, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the equival
 - [Anomaly fusion, durable results and recovery](docs/FUSION.md)
 - [Immune engine: threats and recommendations](docs/IMMUNE_ENGINE.md) and the [execution eligibility interlock](docs/EXECUTION_ELIGIBILITY.md)
 - [Response engine: safety gate, lab actions, rollback and audit trail](docs/RESPONSE_ENGINE.md)
+- [Immune memory: fingerprints, learning from verified outcomes, known-threat lookup](docs/IMMUNE_MEMORY.md)
 - [End-to-end verification](docs/VERIFICATION.md) and the latest [Phase 1 report](docs/PHASE1_VERIFICATION_REPORT.md)
 - [Phase 0–1 audit](docs/PHASE_0_1_AUDIT.md) and its [remediation](docs/PHASE_0_1_REMEDIATION.md)
 - [Phase 4 audit](docs/PHASE_4_AUDIT.md) and its [fix verification](docs/PHASE_4_FIX_VERIFICATION.md)

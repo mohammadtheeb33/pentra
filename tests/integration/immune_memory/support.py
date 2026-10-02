@@ -13,6 +13,9 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from apps.immune_engine.memory import MemoryLookup, MemoryStore
+from apps.immune_engine.metrics import ImmuneMetrics
+from apps.immune_engine.processor import ImmuneProcessor
 from packages.database import Database
 from packages.database.models import ResponseActionRecord
 from packages.database.repositories import (
@@ -23,7 +26,14 @@ from packages.database.repositories import (
 )
 from packages.events.canonical import AnyCanonicalEvent, parse_canonical_event
 from packages.features import EventFeatureVector
-from packages.immune_memory import BehaviorFingerprint, evidence_from_event, fingerprint_behavior
+from packages.immune_memory import (
+    BehaviorFingerprint,
+    RecognitionPolicy,
+    evidence_from_event,
+    fingerprint_behavior,
+)
+from packages.immune_memory.cache import MemoryCache
+from packages.response import ResponsePolicy
 from packages.threats import ThreatCreate, ThreatSeverity
 from tests.integration.database.cluster_support import feature_vector, rescore
 from tests.integration.immune_engine.support import final, processor
@@ -222,3 +232,22 @@ async def response_row(
             )
         )
     return identity
+
+
+def memory_processor(
+    database: Database,
+    *,
+    cache: MemoryCache | None = None,
+    metrics: ImmuneMetrics | None = None,
+    recognition: RecognitionPolicy | None = None,
+    rule_policy: ResponsePolicy | None = None,
+    **changes: Any,  # noqa: ANN401
+) -> ImmuneProcessor:
+    """The real immune processor with immune memory (Supabase, Redis when ``cache``)."""
+    observed = metrics or ImmuneMetrics()
+    lookup = MemoryLookup(
+        MemoryStore(database, cache=cache, metrics=observed),
+        policy=recognition or RecognitionPolicy(),
+        metrics=observed,
+    )
+    return processor(database, rule_policy=rule_policy, memory=lookup, **changes)

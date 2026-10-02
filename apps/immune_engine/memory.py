@@ -20,15 +20,23 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.immune_engine.metrics import ImmuneMetrics
 from packages.config import ImmuneMemorySettings, RedisSettings
 from packages.database import Database
 from packages.database.repositories import ImmuneMemoryRepository
-from packages.immune_memory import Fingerprint, MemorySnapshot
+from packages.immune_memory import (
+    Fingerprint,
+    MemoryContext,
+    MemorySnapshot,
+    RecognitionPolicy,
+    recognize,
+)
 from packages.immune_memory.cache import CACHE_NAMESPACE, MemoryCache
 from packages.redis import RedisClient, RedisUnavailableError
 
@@ -244,3 +252,55 @@ class MemoryStore:
         for fingerprint, revision in list(self._pending.items()):
             await self._refresh(fingerprint, revision, None)
         return len(self._pending)
+
+
+class MemoryLookup:
+    """Known-threat lookup: a fingerprint's memory read through the store, recognized.
+
+    Read-only: a lookup never appends, updates or audits memory (only the cache may be
+    filled). A database failure raises, so the caller never records an invented answer.
+    """
+
+    def __init__(
+        self, store: MemoryStore, *, policy: RecognitionPolicy, metrics: ImmuneMetrics
+    ) -> None:
+        self._store = store
+        self._policy = policy
+        self._metrics = metrics
+
+    @property
+    def store(self) -> MemoryStore:
+        """The store lookups read through."""
+        return self._store
+
+    @property
+    def policy(self) -> RecognitionPolicy:
+        """The recognition thresholds."""
+        return self._policy
+
+    async def lookup(self, fingerprint: Fingerprint, *, as_of: datetime) -> MemoryContext:
+        """The memory context of ``fingerprint`` for a decision observed at ``as_of``.
+
+        A stored memory that fails validation (it cannot be written through the
+        repository) is reported as ``invalid`` and never used. Database errors raise.
+        """
+        try:
+            read = await self._store.read(fingerprint)
+        except ValidationError:
+            logger.error(
+                "stored immune memory failed validation; deciding without it",
+                extra={"action": "memory_invalid", "fingerprint": fingerprint.value},
+            )
+            context = MemoryContext.unavailable("invalid")
+        else:
+            context = recognize(
+                read.memory, fingerprint, policy=self._policy, as_of=as_of, source=read.source
+            )
+        self.count(context)
+        return context
+
+    def count(self, context: MemoryContext) -> None:
+        """Count one decision's memory context (also those without a lookup)."""
+        self._metrics.memory_recognitions.labels(
+            context.status, context.recognition or "none"
+        ).inc()

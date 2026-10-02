@@ -102,7 +102,7 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
     assert decision.decision == "block"
     assert decision.disruptive is True
     assert decision.trace_id == "e" * 32
-    assert decision.state_version == "rule-input-v1"
+    assert decision.state_version == "rule-input-v2"
     assert decision.state["inputs"]["anomaly_score"] == pytest.approx(0.85)
     assert {
         key: value for key, value in decision.state["inputs"].items() if key != "anomaly_score"
@@ -111,6 +111,7 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
         "known_threat": False,
         "asset_criticality": "medium",
         "recent_alert_count": 0,
+        "memory": None,  # this processor runs without immune memory
     }
     assert decision.state["sources"] == {
         "anomaly_score": "fusion.final_anomaly_score",
@@ -119,6 +120,8 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
         "asset_criticality": "configured_default",
         "recent_alert_count": "policy_decisions",
     }
+    assert decision.state["known_threat"] == {"analyst": False, "immune_memory": None}
+    assert decision.state["memory"]["status"] == "disabled"
 
 
 async def test_lineage_runs_from_threat_to_security_event_and_back(

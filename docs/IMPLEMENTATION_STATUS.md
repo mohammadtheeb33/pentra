@@ -24,7 +24,7 @@ Phase 7 (both provisional until the owner defines them). Reports written before
 | 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data) and production throughput remain unverified. The pipeline was exercised on the hosted Supabase project on 2026-09-30 (functionally correct, but about 0.16 events per second from the development machine; [follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). |
 | 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
 | 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. |
-| 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | 🟡 In progress: preflight contract written ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
+| 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | 🟡 Steps 5.0 to 5.5 implemented ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)); the Phase 5 audit has not run yet |
 | 6 | API and dashboard (provisional): REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
 | 7 | Evaluation and hardening (provisional): decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
 
@@ -796,7 +796,7 @@ document is kept unchanged as evidence of the state before the fixes.
 
 | Item | Where it belongs |
 |---|---|
-| Automatic threat recognition (matching new anomalies to known threats or clusters) and the Redis immune-memory lookup | Immune memory, after Phase 4's executor (documented in [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §8) |
+| Automatic threat recognition (matching new anomalies to known threats or clusters) and the Redis immune-memory lookup | Done in Phase 5 by behavior fingerprint (not by cluster): [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) |
 | Cluster lineage across runs (OD-30), threat status workflow (OD-29) | Investigation workflow |
 | Threat and decision endpoints | Phase 6 (API and dashboard) |
 
@@ -882,6 +882,68 @@ kept unchanged as evidence of the state before the fixes.
 | A controller for a real, isolated lab network | When such a lab is provisioned (OD-6, still open part) |
 | Calibration retirement and pending responses (OD-36); rollback authority for isolation (OD-37) | Owner decisions |
 | Audit and response retention job | OD-15 |
+
+## Phase 5: immune memory 🟡
+
+Scope, as defined by the owner's Phase 5 prompts (2026-10-02): preflight (5.0), threat
+fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from
+verified outcomes (5.4), known-threat lookup and policy integration (5.5), then an audit
+and its fix verification. The architecture note and runtime guide is
+[IMMUNE_MEMORY.md](IMMUNE_MEMORY.md). Memory is advisory context only: it never
+executes, approves or authorizes a response, and Phase 4's gates do not read it.
+
+Steps 5.0 to 5.5 are implemented; the Phase 5 audit has not run yet, so the phase is not
+complete.
+
+### 5.0 Preflight
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Contract: sources of truth, fingerprint, memory model, learning, cache, lookup, policy integration, audit, configuration; conflicts found and decided (phase renumbering, OD-29, unjournaled status changes, `threats.known_threat`, Phase 4's `successful`, the DQN observation) | [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §1–§10 | ✅ (commit `dd7da20`) |
+
+### 5.1 Threat fingerprinting
+
+| Deliverable | Location | Status |
+|---|---|---|
+| `behavior/v1`: event type, canonical protocol, port class, authentication method and result, activity levels of eight features; no hosts, addresses, users, process names, timestamps or identifiers; canonical JSON, domain-separated SHA-256, golden digests | `packages/immune_memory/fingerprint.py` | ✅ (commit `abb9141`) |
+| `adis.threat_fingerprints` (one per threat and version, from the opening anomaly), migration `c4a8e2f61b07` | `packages/database` | ✅ |
+
+### 5.2 Persistent memory
+
+| Deliverable | Location | Status |
+|---|---|---|
+| `adis.immune_memory` (revisioned aggregate, `best-action-v1`), `adis.immune_memory_encounters` (append-only evidence, one current encounter per threat, supersession and retraction, evidence hash), migration `d5b9f3a27c18` with guard triggers | `packages/immune_memory/memory.py`, `packages/database` | ✅ (commit `eeb3302`) |
+| Audit events `memory.*`, resource type `immune_memory` | `packages/security/audit.py` | ✅ |
+
+### 5.3 Redis hot memory
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Revision-guarded cache (atomic versioned write, fences, negative values, TTL), write path fence before commit and refresh after, retried refreshes, single-flight reads, corrupt values discarded, Supabase fallback | `packages/immune_memory/cache.py`, `packages/redis/client.py`, `apps/immune_engine/memory.py` | ✅ (commit `9b9140a`) |
+
+### 5.4 Learning
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Learning from analysts' classifications (settled) and verified Phase 4 outcomes (`action-outcome-v1`: the decisive response, real executions only, rollbacks never a success); false positives never sampled; reopen and reclassification handled; background learner, `memory learn`, `memory rebuild [--apply]`, `memory show`; migration `e6c1a4b8d392` | `packages/immune_memory/learning.py`, `apps/immune_engine/learning.py`, `apps/immune_engine/__main__.py` | ✅ (commit `6cfab78`) |
+
+### 5.5 Known-threat lookup and policy integration
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Typed memory context, `recognition-v1` (verified evidence, false-positive history, age, exact version match), explicit degraded states | `packages/immune_memory/recognition.py`, `apps/immune_engine/memory.py` | ✅ |
+| Rule policy: optional `memory` input, `known_threat` = analyst's mark or recognition, `IMMUNE_MEMORY_RECOGNIZED` and `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY`, decision state `rule-input-v2` with the memory context | `packages/response`, `packages/immune/context.py`, `apps/immune_engine/processor.py` | ✅ |
+| DQN: no observation change (`known_threat` was trained as memory recognition); artifacts unchanged | [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §7 | ✅ Not applicable: no new state schema |
+| Observability: recognition and policy-influence metrics, memory fields in the decision log, Grafana "Immune memory" row; compose passes `REDIS_URL` for the optional cache | `apps/immune_engine/metrics.py`, `pipeline.py`, `infrastructure/grafana`, `docker-compose.yml` | ✅ |
+| Tests: scenarios A to H, Phase 5 end to end (real workers, Kafka, Redis, simulated lab; a real Redis outage) | `tests/integration/immune_memory/test_policy.py`, `tests/e2e/test_phase5_pipeline.py`, `tests/unit/immune_memory/test_recognition.py`, `tests/unit/response/test_memory.py` | ✅ |
+
+### Deferred beyond Phase 5
+
+| Item | Where it belongs |
+|---|---|
+| An operator interface to classify threats (memory learns only from `resolved` and `false_positive`, which only `ThreatRepository.update_status` can set today) | OD-29, with the threat endpoints of Phase 6 |
+| Similarity matching (behavior that differs in one activity level is another fingerprint) | A future fingerprint version or matcher, with its own evaluation |
+| Memory-derived DQN state components | A new observation version, retraining and the candidate lifecycle (never automatic) |
 
 ## Known gaps and debt
 
@@ -1007,6 +1069,7 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-10-02 | Phase 5 implementation, steps 5.0 to 5.5 (commits `dd7da20`, `abb9141`, `eeb3302`, `9b9140a`, `6cfab78` and the 5.5 commit): `packages/immune_memory` (fingerprints `behavior/v1`, memory aggregates and `best-action-v1`, learning eligibility and `action-outcome-v1`, `recognition-v1`, the Redis cache document), migrations `c4a8e2f61b07`, `d5b9f3a27c18`, `e6c1a4b8d392` (fingerprints, memory, encounters, learning bookkeeping, audit resource type `immune_memory`), `ImmuneMemoryRepository`, versioned Redis writes, the immune engine's memory store, learner, lookup and `memory` commands, `ImmuneMemorySettings` (`IMMUNE_MEMORY_*`). **Behavior changes:** rule decisions are `rule-input-v2` (memory signal and context); `known_threat` is the analyst's mark or memory recognition, which escalates through the existing known-threat rules and adds `IMMUNE_MEMORY_RECOGNIZED` or `IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY`; the shadow DQN's `known_threat` component receives the same value. Phase 4 is unchanged. Plan renumbered (API and dashboard are Phase 6). Docs: IMMUNE_MEMORY.md; RESPONSE_POLICY, IMMUNE_ENGINE, THREATS, DQN, ARCHITECTURE, DATA_MODEL, DEVELOPMENT, README and this file. |
 | 2026-10-02 | Phase 4 audit and fixes. The [audit](PHASE_4_AUDIT.md) (kept as pre-fix evidence) found PARTIAL: 0 critical, 2 high, 6 medium, 6 low, each confirmed by a probe. Fixes ([report](PHASE_4_FIX_VERIFICATION.md)), each with a regression test that fails on the old code: worker crash at INFO (reserved log key); the configured approval mode now governs admitted responses (kill switch, `approval_required`); execution claims serialized per target and action; rollback verified by the response's own control; permanent per-response errors fail that response; settings refuse human-required safe actions and an execution timeout under 4 × the adapter timeout; operator commands use the database clock and print only their result; stuck responses no longer flood logs with lab mode off; the status gauge resets emptied statuses; the Supabase fidelity test covers every table and CI runs the Phase 4 suite on the Supabase image; compose service, Prometheus job and Grafana row. New tests: `tests/e2e/test_phase4_pipeline.py` (full lab path with duplicate delivery, PostgreSQL stopped after a lab mutation, worker killed mid-execution, Kafka stopped), a response run in `test_full_chain.py`, `tests/integration/response_engine/test_cli.py`. Docs: RESPONSE_ENGINE (§9, §10), ARCHITECTURE (OD-6 and OD-33 resolved; OD-35 to OD-37), DATA_MODEL (Phase 4 tables, retention order), DEVELOPMENT, README, this file. Verification: at `daa0521`, unit 4,221 passed (2 Windows-only skips); integration 333 passed (3 Supabase-role skips on plain PostgreSQL) on PostgreSQL 17, Kafka 3.9.1 and Redis 7.4 with `ADIS_REQUIRE_SERVICES=1`; 15 end-to-end passed; database and response engine suites on the Supabase image 263 passed in each pooler mode; lint, format, strict mypy and pip check clean. |
 | 2026-10-02 | Phase 4 implementation (commit `1830bec`): `apps/response_engine` (worker, effects, simulated lab, notifications, operator CLI), `packages/execution` (contracts, state machine, plans, central safety gate, identities, operations), `packages/security` (authorization, audit contract), migration `b8e1f4c2d7a9` (responses, approvals, safe-effect records, append-only audit log), `ResponseEngineSettings` (`RESPONSE_*`), RESPONSE_ENGINE.md. |
 | 2026-10-01 | Execution eligibility interlock before Phase 4: `packages/response/eligibility.py` (`eligibility-v1`), ground-truth labels and detection calibration (`packages/calibration`, `ml/datasets`, `ml/evaluation/calibration`), migration `a7d3c9e1f2b4`, the immune engine records a verdict per decision; `IMMUNE_CALIBRATION_ENVIRONMENT`, `IMMUNE_ACTION_TRUSTED_CLIENTS`; EXECUTION_ELIGIBILITY.md. |

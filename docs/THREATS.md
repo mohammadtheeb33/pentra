@@ -4,7 +4,7 @@ A **threat** is ADIS's unit of incident tracking. It groups one or more stored s
 events into something that can be assessed, investigated and closed. It starts from its
 first event and may gather more. A security event may belong to several threats.
 
-This is the first piece of Phase 3 (immune memory). It consists of:
+This is the first piece of Phase 3 (the immune learning core). It consists of:
 
 - the `adis.threats` and `adis.threat_events` tables (Alembic revision `f6f3db091eeb`);
 - `ThreatRepository` (`packages/database/repositories/threats.py`);
@@ -31,7 +31,7 @@ references threats from their dominant cluster. REST endpoints are future work (
 | `first_seen`, `last_seen` | timestamptz | Earliest and latest event time of the linked events. |
 | `event_count` | integer ≥ 1 | Number of linked events. |
 | `cluster_id` | UUID, nullable, FK → `clusters.id` (`SET NULL`) | Behavior cluster ([CLUSTERING.md](CLUSTERING.md)); set by clustering runs or by an analyst. |
-| `known_threat` | boolean | Recognized by immune memory. |
+| `known_threat` | boolean | An analyst's mark that the threat is known. Immune memory never sets it: recognition (Phase 5) is evaluated for each decision and stored with the decision ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §6). |
 | `metadata` | jsonb object | Bounded, free-form context (at most 64 keys, 16 KiB, finite numbers). |
 | `created_at`, `updated_at` | timestamptz | Creation; last change (maintained by the database). |
 

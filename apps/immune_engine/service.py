@@ -21,7 +21,7 @@ from typing import Self
 from aiokafka.errors import KafkaError
 
 from apps.immune_engine.learning import MemoryLearner
-from apps.immune_engine.memory import MemoryStore, cache_from_settings
+from apps.immune_engine.memory import MemoryLookup, MemoryStore, cache_from_settings
 from apps.immune_engine.metrics import ImmuneMetrics
 from apps.immune_engine.pipeline import ImmunePipeline
 from apps.immune_engine.processor import ImmuneProcessor, LoadedDQN
@@ -31,6 +31,7 @@ from packages.database import Database
 from packages.database.errors import is_transient_database_error
 from packages.dqn.artifacts import deserialize_policy
 from packages.dqn.errors import DQNError
+from packages.immune_memory import RecognitionPolicy
 from packages.kafka import FINAL_ANOMALIES_TOPIC, KafkaBatchConsumer, KafkaProducer, RetryPolicy
 from packages.model_registry.errors import RegistryError
 from packages.model_registry.service import ModelRegistry
@@ -86,6 +87,13 @@ class ImmuneService:
             None
             if memory is None
             else MemoryLearner(memory, settings=settings, metrics=self._metrics)
+        )
+        self._lookup = (
+            None
+            if memory is None
+            else MemoryLookup(
+                memory, policy=RecognitionPolicy.from_settings(settings), metrics=self._metrics
+            )
         )
         self._policy = ResponsePolicy.from_settings(settings)
         self._processor: ImmuneProcessor | None = None
@@ -245,6 +253,7 @@ class ImmuneService:
                 settings=self._settings,
                 policy=self._policy,
                 dqn=await self._load_dqn(),
+                memory=self._lookup,
             )
             logger.info(
                 "immune engine starting",

@@ -20,7 +20,13 @@ For each accepted final anomaly, :class:`ImmuneProcessor`:
    ``threat_anomalies`` records the relation once per anomaly.
 4. **Records the authoritative rule recommendation.** The inputs come from the sources in
    :mod:`packages.immune.context` and are stored with the decision, together with the
-   reason codes and the policy version.
+   reason codes and the policy version. With immune memory (Phase 5), the threat's
+   behavior fingerprint is ensured (from its opening anomaly) and looked up; the typed
+   memory context is stored with the decision, ``known_threat`` becomes the analyst's
+   flag *or* memory recognition, and the memory signal adds its visible reason codes. A
+   lookup that cannot reach Supabase raises (the pipeline retries it): no decision is
+   recorded with an invented memory state. Memory is advisory: it decides nothing about
+   execution, which stays with the eligibility interlock and Phase 4.
 5. **Records whether the rule decision may be executed** (``execution_eligibility``, the
    pre-Phase-4 interlock of :mod:`packages.response.eligibility`). An active response is
    executable only with an approved calibration for this environment whose threshold the
@@ -40,7 +46,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +57,7 @@ from packages.database import Database
 from packages.database.repositories import (
     CalibrationRepository,
     DecisionRow,
+    ImmuneMemoryRepository,
     ImmuneRepository,
     StoredAnomaly,
     ThreatRepository,
@@ -69,6 +76,7 @@ from packages.immune.context import (
     threat_severity,
 )
 from packages.immune.intake import FinalAnomaly
+from packages.immune_memory import FingerprintError, MemoryContext
 from packages.response import (
     ACTIVE_RESPONSES,
     RESPONSE_TIERS,
@@ -84,6 +92,9 @@ from packages.response import (
 )
 from packages.response.eligibility import MAX_LISTED_CLIENTS
 from packages.threats import ThreatCreate, ThreatUpdate
+
+if TYPE_CHECKING:
+    from apps.immune_engine.memory import MemoryLookup
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +134,11 @@ class Outcome:
     dqn_created: bool | None = None
     gate_violations: tuple[str, ...] = ()
     dqn_skipped: str | None = None
+    memory_status: str | None = None
+    memory_recognition: str | None = None
+    memory_fingerprint: str | None = None
+    memory_revision: int | None = None
+    memory_reason_codes: tuple[str, ...] = ()
 
     @property
     def duplicate(self) -> bool:
@@ -149,6 +165,7 @@ class ImmuneProcessor:
         settings: ImmuneSettings,
         policy: ResponsePolicy,
         dqn: LoadedDQN | None = None,
+        memory: "MemoryLookup | None" = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._database = database
@@ -156,6 +173,7 @@ class ImmuneProcessor:
         self._policy = policy
         self._engine = BaselinePolicyEngine(policy)
         self._dqn = dqn
+        self._memory = memory
         self._clock = clock
         self._trusted_clients = settings.action_trusted_clients()
         self._calibrations: dict[str, tuple[float, _Calibration | None]] = {}
@@ -164,6 +182,11 @@ class ImmuneProcessor:
     def dqn(self) -> LoadedDQN | None:
         """The shadow DQN, if one is loaded."""
         return self._dqn
+
+    @property
+    def memory(self) -> "MemoryLookup | None":
+        """The immune memory lookup (``None``: memory disabled)."""
+        return self._memory
 
     async def process(self, anomaly: FinalAnomaly) -> Outcome:
         """Process one accepted final anomaly in one transaction (idempotent).
@@ -200,7 +223,7 @@ class ImmuneProcessor:
         await repo.lock_host(stored.host_id)
         threat_id, relation = await self._threat(repo, threats, stored, anomaly)
         known = await repo.threat_known(threat_id) if threat_id is not None else False
-        rule, inputs = await self._rule(repo, stored, anomaly, threat_id, known)
+        rule, inputs, context = await self._rule(repo, stored, anomaly, threat_id, known)
         eligible, blockers, eligibility_created = await self._eligibility(
             session, repo, stored, rule
         )
@@ -214,6 +237,11 @@ class ImmuneProcessor:
             execution_eligible=eligible,
             execution_blockers=blockers,
             eligibility_created=eligibility_created,
+            memory_status=None if context is None else context.status,
+            memory_recognition=None if context is None else context.recognition,
+            memory_fingerprint=None if context is None else context.fingerprint,
+            memory_revision=None if context is None else context.memory_revision,
+            memory_reason_codes=memory_reason_codes(inputs),
         )
         if self._dqn is None:
             return outcome
@@ -267,6 +295,32 @@ class ImmuneProcessor:
         await repo.link(stored.id, opened.id, "opened")
         return opened.id, "opened"
 
+    async def _memory_context(
+        self, session: AsyncSession, threat_id: UUID | None, stored: StoredAnomaly
+    ) -> MemoryContext | None:
+        """The threat's memory context; ``None`` without a threat (nothing to look up)."""
+        if threat_id is None:
+            return None
+        if self._memory is None:
+            return MemoryContext.unavailable("disabled")
+        try:
+            fingerprint = await ImmuneMemoryRepository(session).ensure_fingerprint(threat_id)
+        except FingerprintError as error:
+            logger.warning(
+                "the threat's behavior cannot be fingerprinted; deciding without memory",
+                extra={
+                    "action": "memory_no_fingerprint",
+                    "threat_id": str(threat_id),
+                    "error_type": type(error).__name__,
+                },
+            )
+            fingerprint = None
+        if fingerprint is None:
+            context = MemoryContext.unavailable("no_fingerprint")
+            self._memory.count(context)
+            return context
+        return await self._memory.lookup(fingerprint.fingerprint, as_of=stored.observed_at)
+
     async def _rule(
         self,
         repo: ImmuneRepository,
@@ -274,23 +328,27 @@ class ImmuneProcessor:
         anomaly: FinalAnomaly,
         threat_id: UUID | None,
         known: bool,
-    ) -> tuple[DecisionRow, PolicyInput]:
+    ) -> tuple[DecisionRow, PolicyInput, MemoryContext | None]:
         existing = await repo.decision(stored.id, "rule", self._policy.version)
         if existing is not None:
-            return existing, PolicyInput.model_validate(existing.state["inputs"])
+            return existing, PolicyInput.model_validate(existing.state["inputs"]), None
         settings = self._settings
         criticality, criticality_source = settings.asset_criticality_of(stored.host_id)
         window = timedelta(seconds=settings.immune_recent_alert_window_seconds)
         recent = await repo.recent_detecting_count(
             stored.host_id, since=stored.observed_at - window, until=stored.observed_at
         )
+        context = await self._memory_context(repo.session, threat_id, stored)
+        signal = None if context is None else context.signal()
+        recognized = signal is not None and signal.recognized
         result = anomaly.result
         inputs = PolicyInput(
             anomaly_score=result.final_anomaly_score,
             confidence=evidence_coverage(result),
-            known_threat=known,
+            known_threat=known or recognized,
             asset_criticality=criticality,
             recent_alert_count=recent,
+            memory=signal,
         )
         recommendation = self._engine.recommend(inputs)
         row = await repo.record_decision(
@@ -314,10 +372,15 @@ class ImmuneProcessor:
                     "sources": {
                         "anomaly_score": "fusion.final_anomaly_score",
                         "confidence": CONFIDENCE_SOURCE,
-                        "known_threat": "threat.known_threat" if threat_id else "no_threat",
+                        "known_threat": known_threat_source(threat_id, context),
                         "asset_criticality": criticality_source,
                         "recent_alert_count": "policy_decisions",
                     },
+                    "known_threat": {
+                        "analyst": known,
+                        "immune_memory": None if signal is None else signal.recognized,
+                    },
+                    "memory": None if context is None else context.model_dump(mode="json"),
                     "algorithm": recommendation.algorithm,
                     "fusion": {
                         "fusion_version": result.fusion_version,
@@ -331,7 +394,7 @@ class ImmuneProcessor:
                 "trace_id": anomaly.trace_id,
             }
         )
-        return row, inputs
+        return row, inputs, context
 
     async def _eligibility(
         self,
@@ -524,6 +587,9 @@ class ImmuneProcessor:
                     "observation": [float(value) for value in observation],
                     "sources": {
                         "policy_inputs": "rule decision inputs",
+                        "known_threat": rule.state.get("sources", {}).get(
+                            "known_threat", "threat.known_threat"
+                        ),
                         "rates": "feature_vector: failed_logins_5m/5, connection_count_5m/5, "
                         "event_rate",
                         "response_success_rate": "no_executed_responses",
@@ -539,6 +605,27 @@ class ImmuneProcessor:
             }
         )
         return _with_dqn(outcome, row, violations)
+
+
+def memory_reason_codes(inputs: PolicyInput) -> tuple[str, ...]:
+    """The reason codes immune memory added to the rule decision on ``inputs``."""
+    if inputs.memory is None:
+        return ()
+    codes: list[str] = []
+    if inputs.memory.recognized:
+        codes.append("IMMUNE_MEMORY_RECOGNIZED")
+    if inputs.memory.false_positive_history:
+        codes.append("IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY")
+    return tuple(codes)
+
+
+def known_threat_source(threat_id: UUID | None, context: MemoryContext | None) -> str:
+    """Where ``known_threat`` came from: the analyst's flag, immune memory, or no threat."""
+    if threat_id is None:
+        return "no_threat"
+    if context is not None and context.recognition is not None:
+        return "threat.known_threat|immune_memory"
+    return "threat.known_threat"
 
 
 def _tier_threshold(tiers: dict[str, Any], tier: ResponseTier) -> float | None:

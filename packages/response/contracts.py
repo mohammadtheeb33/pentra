@@ -70,6 +70,9 @@ ReasonCode = Literal[
     "ISOLATION_CORROBORATED_BY_REPEATED_ALERTS",
     # An unknown threat's containment replaced by deception.
     "UNKNOWN_THREAT_DIVERTED_TO_HONEYPOT",
+    # What immune memory contributed (Phase 5; advisory context, never an authorization).
+    "IMMUNE_MEMORY_RECOGNIZED",
+    "IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY",
 ]
 """The bounded, stable vocabulary of explanations."""
 
@@ -88,6 +91,26 @@ def disruption_rank(decision: Decision) -> int:
     return DECISIONS.index(decision)
 
 
+class MemorySignal(BaseModel):
+    """What immune memory adds to a policy input: advisory context, never an authorization.
+
+    Attributes:
+        recognized: Immune memory recognized the threat's behavior (``recognition-v1``).
+        false_positive_history: The behavior's history is dominated by false positives
+            (never recognized then).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    recognized: StrictBool
+    false_positive_history: StrictBool
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.recognized and self.false_positive_history:
+            raise ValueError("a false-positive history is never recognized")
+        return self
+
+
 class PolicyInput(BaseModel):
     """What a response policy knows about one assessed threat.
 
@@ -95,9 +118,12 @@ class PolicyInput(BaseModel):
         anomaly_score: The final fused anomaly score, 0..1.
         confidence: Confidence in the assessment, 0..1. There is no default: a caller
             without a calibrated confidence must choose a value explicitly.
-        known_threat: Whether immune memory recognized the threat.
+        known_threat: Whether the threat is known: marked by an analyst, or recognized by
+            immune memory (then ``memory.recognized`` says so).
         asset_criticality: How critical the affected asset is.
         recent_alert_count: Alerts recently raised for the same asset or source.
+        memory: What immune memory reported, or ``None`` when it was not consulted
+            (inputs recorded before Phase 5, memory disabled, behavior not fingerprinted).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
@@ -106,6 +132,13 @@ class PolicyInput(BaseModel):
     known_threat: StrictBool
     asset_criticality: AssetCriticalityLevel
     recent_alert_count: Annotated[StrictInt, Field(ge=0, le=MAX_RECENT_ALERTS)]
+    memory: MemorySignal | None = None
+
+    @model_validator(mode="after")
+    def _memory_is_part_of_known(self) -> Self:
+        if self.memory is not None and self.memory.recognized and not self.known_threat:
+            raise ValueError("a threat immune memory recognized is a known threat")
+        return self
 
 
 class Recommendation(BaseModel):

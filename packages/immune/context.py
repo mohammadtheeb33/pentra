@@ -9,7 +9,8 @@ now derives them as follows and stores both value and source in the decision's s
   missing). Phase 2 stores no calibrated confidence (``anomaly_results.confidence IS
   NULL``); this is an availability measure, not a probability.
 - ``known_threat``: the ``known_threat`` flag of the threat the anomaly opened or joined
-  (set by analysts or future recognition; a new threat starts unknown); ``False``
+  (an analyst's mark) *or* immune-memory recognition of the threat's behavior (Phase 5,
+  ``recognition-v1``; the decision stores the memory context and both parts); ``False``
   without a threat.
 - ``asset_criticality``: ``IMMUNE_ASSET_CRITICALITY`` for listed hosts, else the
   configured default; the recorded source says which.
@@ -36,7 +37,8 @@ from packages.fusion.contracts import FusionResult
 from packages.response import ResponsePolicy, score_band
 from packages.threats.schemas import ThreatSeverity
 
-RULE_STATE_VERSION: Final = "rule-input-v1"
+RULE_STATE_VERSION: Final = "rule-input-v2"
+"""v2 (Phase 5): the inputs carry the memory signal, and the state the memory context."""
 CONFIDENCE_SOURCE: Final = "fusion_evidence_coverage"
 NO_EXECUTED_RESPONSES_SUCCESS_RATE: Final = 0.5
 """The environment's Laplace prior (1 + 0) / (2 + 0) when no containment outcome exists."""

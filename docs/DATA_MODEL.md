@@ -349,6 +349,10 @@ Alembic revision `9c4e2b7a1d35` adds the tables the immune engine writes
 - Indexes serve a host's decisions by policy and observation time (the recent-alert
   count and the DQN's own history) and a threat's decisions (partial, `threat_id IS NOT
   NULL`).
+- `state_version` names the layout of `state`: rule decisions are `rule-input-v2` since
+  Phase 5 (the inputs carry the immune memory signal; `state.known_threat` and
+  `state.memory` hold its two parts and the memory context, [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)
+  §4), earlier rows `rule-input-v1`. Rows are never rewritten: both layouts stay valid.
 
 ## Execution eligibility, labels and calibrations
 

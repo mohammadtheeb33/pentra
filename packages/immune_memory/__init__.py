@@ -4,9 +4,11 @@ Memory is long-term defensive experience: for a behavior (a fingerprint), which 
 showed it, how analysts classified them, which responses were executed and whether they
 were verified to work. Supabase holds it (``packages.database``); Redis may cache it.
 This package holds the rules: ``fingerprint`` (deterministic, versioned, privacy-safe
-behavior fingerprints) and ``memory`` (aggregates of encounters, the outcome vocabulary
-and ``best-action-v1``), without I/O; and ``cache``, the revision-guarded Redis copy
-through the shared client (imported explicitly, never by this package). Nothing here
+behavior fingerprints), ``memory`` (aggregates of encounters, the outcome vocabulary
+and ``best-action-v1``), ``learning`` (eligibility and ``action-outcome-v1``) and
+``recognition`` (``recognition-v1`` and the typed memory context of a decision), without
+I/O; and ``cache``, the revision-guarded Redis copy through the shared client (imported
+explicitly, never by this package). Nothing here
 executes or authorizes a response. See docs/IMMUNE_MEMORY.md.
 """
 
@@ -53,6 +55,16 @@ from packages.immune_memory.memory import (
     best_action,
     sample_success,
 )
+from packages.immune_memory.recognition import (
+    RECOGNITION_RULE,
+    ActionHistory,
+    EvidenceStrength,
+    MemoryContext,
+    MemoryStatus,
+    Recognition,
+    RecognitionPolicy,
+    recognize,
+)
 
 __all__ = [
     "ACTION_OUTCOMES",
@@ -68,10 +80,12 @@ __all__ = [
     "FINGERPRINT_TYPES",
     "MAX_SEVERITY_RANK",
     "OUTCOME_RULE",
+    "RECOGNITION_RULE",
     "SAMPLE_OUTCOMES",
     "SEVERITY_RANKS",
     "SEVERITY_SCALE",
     "SUPPORTED_VERSIONS",
+    "ActionHistory",
     "ActionOutcome",
     "ActionStats",
     "Aggregate",
@@ -80,11 +94,16 @@ __all__ = [
     "Classification",
     "ContainmentAction",
     "Contribution",
+    "EvidenceStrength",
     "Fingerprint",
     "FingerprintError",
     "FingerprintInputError",
     "FingerprintType",
+    "MemoryContext",
     "MemorySnapshot",
+    "MemoryStatus",
+    "Recognition",
+    "RecognitionPolicy",
     "Severity",
     "UnsupportedFingerprintVersionError",
     "behavior_evidence",
@@ -92,6 +111,7 @@ __all__ = [
     "canonical_json",
     "evidence_from_event",
     "fingerprint_behavior",
+    "recognize",
     "require_supported",
     "sample_success",
 ]

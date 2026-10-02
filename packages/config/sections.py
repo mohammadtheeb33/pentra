@@ -1003,6 +1003,7 @@ class ImmuneMemorySettings(ADISSettings):
     @field_validator(
         "immune_memory_known_min_verified",
         "immune_memory_max_false_positive_ratio",
+        "immune_memory_recognition_max_age_days",
         "immune_memory_cache_ttl_seconds",
         mode="before",
     )

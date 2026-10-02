@@ -148,6 +148,20 @@ class ImmuneMetrics:
             ["error"],
             registry=self.registry,
         )
+        self.memory_recognitions = Counter(
+            "adis_immune_memory_recognitions_total",
+            "Memory contexts given to new rule decisions, by status (found, not_found, "
+            "no_fingerprint, invalid) and recognition (recognized, no_memory, "
+            "false_positive_history, insufficient_evidence, stale_memory, none).",
+            ["status", "recognition"],
+            registry=self.registry,
+        )
+        self.memory_policy_influence = Counter(
+            "adis_immune_memory_policy_influence_total",
+            "Rule decisions whose reason codes show immune memory, by reason code.",
+            ["reason_code"],
+            registry=self.registry,
+        )
         self.memory_learning_seconds = Histogram(
             "adis_immune_memory_learning_seconds",
             "Duration of one learning cycle.",

@@ -3,6 +3,8 @@
 import asyncio
 import contextlib
 import json
+import logging
+import re
 import socket
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -178,7 +180,9 @@ async def test_redelivery_through_kafka_is_idempotent(
     producer: KafkaProducer,
     unique_group: str,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level(logging.INFO, logger="apps.immune_engine.pipeline")
     settings = worker_settings(monkeypatch, unique_group)
     anomaly = await stored(migrated_database, host="h1", at=NOW, score=0.9)
     final = await envelope_of(migrated_database, anomaly.anomaly_id)
@@ -196,6 +200,17 @@ async def test_redelivery_through_kafka_is_idempotent(
     registry = service.metrics.registry
     assert registry.get_sample_value("adis_immune_anomalies_total", {"outcome": "processed"}) == 1
     assert registry.get_sample_value("adis_immune_anomalies_total", {"outcome": "duplicate"}) == 9
+    # Immune memory (on by default) was looked up once: a redelivery reuses the decision.
+    looked_up = {"status": "not_found", "recognition": "no_memory"}
+    assert registry.get_sample_value("adis_immune_memory_recognitions_total", looked_up) == 1
+    lookups = {"source": "database", "result": "not_found"}
+    assert registry.get_sample_value("adis_immune_memory_lookups_total", lookups) == 1
+    assessed = [record for record in caplog.records if record.msg == "final anomaly assessed"]
+    assert len(assessed) == 10
+    first = assessed[0].__dict__
+    assert (first["memory_status"], first["memory_recognition"]) == ("not_found", "no_memory")
+    assert re.fullmatch(r"[0-9a-f]{64}", first["memory_fingerprint"])
+    assert (first["memory_revision"], first["memory_reason_codes"]) == (None, [])
 
 
 async def test_transient_database_failures_are_retried(
