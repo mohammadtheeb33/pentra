@@ -1682,6 +1682,11 @@ class ResponseEngine:
                         "a response is stuck but lab mode is off: it stays unreconciled",
                         extra={"action": "response_unreconciled", "response_id": str(row.id)},
                     )
+                    # Looked at again after the execution timeout, not on every cycle
+                    # (ADIS-P4-014); the attempt count, the fencing token, is unchanged.
+                    await repo.update_if(
+                        row.id, status=row.status, attempts=row.attempts, values={}
+                    )
                     continue
                 attempts = row.attempts + 1
                 await repo.update_if(

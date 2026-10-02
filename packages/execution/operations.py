@@ -14,16 +14,22 @@ mutation, after re-evaluating the safety gate. Each command:
 A refused authorization is audited in its own transaction (``authorization.denied``)
 and re-raised. Expiry is applied, committed and then reported, so an expired approval
 window is recorded as such even though the command fails.
+
+Time is the database's, like every deadline the engine applies (ADIS-P4-012): the
+approval window, ``approved_at``, ``completed_at`` and ``acknowledged_at`` never depend on
+the clock of the host that runs the command.
 """
 
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Final, Literal, cast
 from uuid import UUID
 
 from pydantic import JsonValue
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from packages.database import Database
 from packages.database.ids import uuid7
@@ -91,11 +97,19 @@ class ResponseOperations:
         database: Database,
         policy: OperatorPolicy,
         *,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
+        """Commands on ``database``; ``clock`` overrides the database's clock (tests only)."""
         self._database = database
         self._policy = policy
         self._clock = clock
+
+    async def _now(self, session: AsyncSession) -> datetime:
+        """The database's time (the transaction's start), unless a clock was injected."""
+        if self._clock is not None:
+            return self._clock()
+        now: datetime = (await session.execute(select(func.now()))).scalar_one()
+        return now
 
     def principal(self, actor: str) -> Principal:
         """The operator ``actor`` with its configured role (no role: no permission)."""
@@ -129,7 +143,7 @@ class ResponseOperations:
             if current not in CANCELLABLE:
                 raise InvalidRequestError(f"a response that is {current} cannot be cancelled")
             ensure_transition(current, "cancelled")
-            now = self._clock()
+            now = await self._now(session)
             await self._update(
                 repo,
                 response,
@@ -189,7 +203,7 @@ class ResponseOperations:
             if current == "rollback_failed" and permission != "responses:emergency_rollback":
                 raise InvalidRequestError("retrying a failed rollback is an emergency rollback")
             ensure_transition(current, "rollback_pending")
-            now = self._clock()
+            now = await self._now(session)
             await self._update(
                 repo,
                 response,
@@ -235,7 +249,9 @@ class ResponseOperations:
                 raise NotFoundError("no such alert")
             if alert.status != "open":
                 raise InvalidRequestError(f"the alert is already {alert.status}")
-            await repo.acknowledge_alert(alert_id, actor=principal.actor_id, at=self._clock())
+            await repo.acknowledge_alert(
+                alert_id, actor=principal.actor_id, at=await self._now(session)
+            )
             response = await repo.get(alert.response_id)
             if response is None:  # pragma: no cover - the foreign key keeps it
                 raise NotFoundError("the alert's response vanished")
@@ -282,7 +298,7 @@ class ResponseOperations:
                 raise InvalidRequestError(
                     f"a response that is {current} is not waiting for approval"
                 )
-            now = self._clock()
+            now = await self._now(repo.session)
             if response.expires_at is not None and now >= response.expires_at:
                 expired = True
                 await self._expire(repo, response, principal, now)

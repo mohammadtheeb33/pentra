@@ -26,6 +26,7 @@ from tests.integration.response_engine.support import (
     audit_events,
     audit_rows,
     build_engine,
+    engine_settings,
     json_of,
     lab_settings,
     make_decision,
@@ -539,6 +540,28 @@ async def test_an_action_disabled_while_executing_is_not_retried(
     assert (response.status, response.status_reason) == ("failed", "action_disabled")
     assert lab.applies == [execution_id(response.id)]  # only the attempt that failed
     assert await control_ids(lab) == []
+
+
+async def test_with_lab_mode_off_a_stuck_response_is_looked_at_once_per_timeout(
+    migrated_database: Database, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No warning flood on every cycle (ADIS-P4-014); nothing resolves it without the lab."""
+    lab = FaultyLab()
+    lab.transient_applies = 1
+    _, decision = await executed(migrated_database, tmp_path, lab)
+    response = await response_for(migrated_database, decision)
+    assert response.status == "executing"
+    await stale(migrated_database, response.id)
+    engine = build_engine(migrated_database, engine_settings(), lab=None)  # lab mode off
+    caplog.set_level("WARNING", logger="adis.response_engine")
+
+    for _ in range(3):
+        await engine.run_once()
+
+    stuck = [r for r in caplog.records if r.getMessage().startswith("a response is stuck")]
+    assert len(stuck) == 1
+    after = await response_for(migrated_database, decision)
+    assert (after.status, after.attempts) == ("executing", response.attempts)
 
 
 async def _only_response(database: Database) -> Any:  # noqa: ANN401

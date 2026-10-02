@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from apps.response_engine.lab import TargetState
 from packages.database import Database
@@ -30,6 +30,7 @@ from tests.integration.response_engine.support import (
     FaultyLab,
     age_response,
     audit_events,
+    audit_rows,
     build_engine,
     count,
     engine_settings,
@@ -556,6 +557,37 @@ async def test_no_approval_after_cancellation_or_expiry(
     assert (expired.status, expired.status_reason) == ("cancelled", "approval_expired")
     await engine.run_once()
     assert await untouched(lab)
+
+
+async def test_operator_commands_record_the_database_time(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """Approval windows and timestamps never depend on the CLI host's clock (ADIS-P4-012)."""
+    first = await make_decision(migrated_database, action="block", seed=1)
+    second = await make_decision(migrated_database, action="block", seed=2)
+    await build_engine(migrated_database, lab_settings(tmp_path), lab=FaultyLab()).run_once()
+    ops = operations(migrated_database)
+    approved = await response_for(migrated_database, first.decision_id)
+    cancelled = await response_for(migrated_database, second.decision_id)
+
+    await ops.approve(approved.id, actor="alice", reason=REASON)
+    await ops.cancel(cancelled.id, actor="alice", reason="Not needed, false alarm")
+
+    approved = await response_for(migrated_database, first.decision_id)
+    cancelled = await response_for(migrated_database, second.decision_id)
+    async with migrated_database.session() as session:
+        approval = (
+            await session.execute(
+                select(ResponseApprovalRecord).where(
+                    ResponseApprovalRecord.response_id == approved.id
+                )
+            )
+        ).scalar_one()
+    # One transaction, one database time.
+    assert approved.approved_at == approval.created_at
+    cancellation = (await audit_rows(migrated_database, cancelled.id))[-1]
+    assert cancellation.event_type == "response.cancelled"
+    assert cancelled.completed_at == cancellation.occurred_at
 
 
 async def test_pending_approvals_expire_on_their_own(
