@@ -19,6 +19,7 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `9c4e2b7a1d35` | `threat_anomalies` (threat lineage), `policy_decisions` (recommendation-only decisions), `cluster_noise` (noise per clustering run), the `adis.guard_append_only()` update trigger on all three, RLS |
 | `a7d3c9e1f2b4` | `event_labels` (ground truth, append-only), `detection_calibrations` (forward-only lifecycle, one approved per fusion version and environment), `execution_eligibility` (one immutable verdict per decision), RLS ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)) |
 | `b8e1f4c2d7a9` | Phase 4: `response_actions`, `response_approvals`, `defensive_events`, `alerts`, `operator_notifications`, `monitoring_requests`, the append-only `audit_log` and its guard triggers, the intake index `ix_policy_decisions_actionable`, RLS ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)) |
+| `c4a8e2f61b07` | Phase 5.1: `threat_fingerprints` (one behavior fingerprint per threat and scheme, append-only), its lookup index, RLS ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 
 ## Model registry tables
 
@@ -399,6 +400,25 @@ status changes) and `monitoring_requests`.
 
 `ix_policy_decisions_actionable` (partial: rule decisions other than `no_action`) serves
 the response engine's intake.
+
+## Immune memory (Phase 5)
+
+Revision `c4a8e2f61b07` adds the first immune memory table
+([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §2).
+
+`adis.threat_fingerprints`: a threat's behavior fingerprint, computed from its opening
+anomaly.
+
+- Identity: `id = uuid5(threat_id/type/version)`; UNIQUE `(threat_id, fingerprint_type,
+  fingerprint_version)`, so concurrent writers insert one row.
+- `fingerprint_type` (`behavior`), `fingerprint_version` (≥ 1) and `fingerprint` (64
+  lowercase hex) are CHECKed; `normalized_input` is the canonical input that was hashed
+  (a JSON object of controlled values, port classes and activity levels, never raw
+  telemetry); `source_anomaly_result_id` names the opening anomaly.
+- References `threats` (`CASCADE`: the fingerprint is derived data) and
+  `anomaly_results` (`RESTRICT`).
+- Index `(fingerprint_type, fingerprint_version, fingerprint)`: which threats showed a
+  behavior. A trigger refuses updates.
 
 ## Access control
 

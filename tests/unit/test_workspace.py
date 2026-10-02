@@ -25,6 +25,7 @@ WORKSPACE_PACKAGES = (
     "packages.clustering",
     "packages.dqn",
     "packages.immune",
+    "packages.immune_memory",
     "packages.response",
     "packages.threats",
     "packages.security",

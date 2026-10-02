@@ -125,13 +125,35 @@ looks up) a threat, or by the learner for threats opened before Phase 5:
 | `threat_id` | FK → `threats.id` (`CASCADE`: a fingerprint is derived data) |
 | `fingerprint_type`, `fingerprint_version`, `fingerprint` | the identity (CHECK: `behavior`, ≥ 1, 64 hex) |
 | `source_anomaly_result_id` | FK → the opening anomaly the behavior was taken from (`RESTRICT`) |
-| `input` | the normalized input (§2.1): safe by construction, bounded, for investigators |
+| `normalized_input` | the normalized input (§2.1): safe by construction, bounded, for investigators |
 | `created_at` | |
 
 `UNIQUE (threat_id, fingerprint_type, fingerprint_version)` makes creation idempotent
 (concurrent creators insert once); an index on `(fingerprint_type, fingerprint_version,
 fingerprint)` answers "which threats share this behavior". Rows are append-only (a
 trigger refuses updates).
+
+### 2.4 Code and tests
+
+- `packages/immune_memory/fingerprint.py`: `BehaviorEvidence` (validated evidence),
+  `fingerprint_behavior` (normalize, canonicalize, hash), `Fingerprint.of` and
+  `require_supported` (version checks), `evidence_from_event` (from a canonical event and
+  its feature vector). No I/O.
+- `ImmuneMemoryRepository.ensure_fingerprint(threat_id)` reads the opening anomaly's
+  stored event and vector, computes the fingerprint and stores it once;
+  `threats_with(fingerprint)` lists the threats a fingerprint stands for.
+- `tests/unit/immune_memory/test_fingerprint.py`: golden vectors and the documented
+  formula, repetition, feature order, protocol and method case, irrelevant fields
+  (timestamps, trace and event ids, addresses, users, hosts, metadata, calendar and byte
+  features), material differences, level and port-class boundaries, version separation,
+  unsupported types and versions, malformed evidence (never echoed), canonical JSON, and
+  the absence of sensitive values.
+- `tests/integration/immune_memory/test_fingerprints.py` (PostgreSQL): computed once from
+  the opening anomaly (also through the real immune processor), shared and traceable
+  across hosts, 8 concurrent creators → 1 row, no opening anomaly → none, malformed
+  stored evidence refused with nothing stored, unsupported versions, scans, nothing raw
+  persisted, and the database's refusals (duplicate scheme, CHECKs, foreign keys,
+  updates) and indexes.
 
 ## 3. Persistent memory (5.2)
 
