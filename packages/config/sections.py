@@ -992,6 +992,10 @@ _RESPONSE_ACTIONS: Final[tuple[ResponseActionName, ...]] = (
     "isolate",
 )
 _NEVER_AUTOMATIC: Final = frozenset({"block", "isolate", "deploy_honeypot"})
+_SAFE_ACTIONS: Final = frozenset({"monitor", "alert"})
+_LAB_CALLS_PER_STEP: Final = 4
+"""Lab calls one execution or rollback step may make (apply or remove, find, describe), plus
+one of margin: the execution timeout must outlast them all."""
 OperatorRole = Literal["viewer", "analyst", "admin"]
 """Roles of response operators (``packages.security.Role``)."""
 HoneypotTemplateName = Literal["ssh-decoy", "http-decoy"]
@@ -1088,6 +1092,20 @@ class ResponseEngineSettings(ADISSettings):
             raise ValueError(
                 "block, isolate and deploy_honeypot always need a human approval and "
                 "cannot be listed in RESPONSE_AUTOMATIC_ACTIONS"
+            )
+        if (enabled - automatic) & _SAFE_ACTIONS:
+            raise ValueError(
+                "monitor and alert only write ADIS's own records and never wait for a human: "
+                "list every enabled one in RESPONSE_AUTOMATIC_ACTIONS, or disable it"
+            )
+        if (
+            self.response_execution_timeout_seconds
+            < _LAB_CALLS_PER_STEP * self.response_adapter_timeout_seconds
+        ):
+            raise ValueError(
+                "RESPONSE_EXECUTION_TIMEOUT_SECONDS must be at least "
+                f"{_LAB_CALLS_PER_STEP} times RESPONSE_ADAPTER_TIMEOUT_SECONDS, so that "
+                "reconciliation never takes over a response whose lab calls are still running"
             )
         if self.response_lab_mode and self.app_env is Environment.PRODUCTION:
             raise ValueError("RESPONSE_LAB_MODE is refused in production: the lab is isolated")

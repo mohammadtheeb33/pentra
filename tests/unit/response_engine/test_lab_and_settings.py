@@ -236,6 +236,35 @@ def test_automatic_actions_must_be_enabled() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("enabled", "automatic"),
+    [("monitor,alert", "none"), ("monitor,alert", "monitor"), ("alert,block", "none")],
+)
+def test_enabled_safe_actions_never_wait_for_a_human(enabled: str, automatic: str) -> None:
+    """A human-required monitor or alert would run unapproved anyway (ADIS-P4-009)."""
+    with pytest.raises(ValidationError, match="never wait for a human"):
+        settings(response_enabled_actions=enabled, response_automatic_actions=automatic)
+
+
+@pytest.mark.parametrize(
+    ("enabled", "automatic"),
+    [("none", "none"), ("alert", "alert"), ("monitor,alert,block", "monitor,alert")],
+)
+def test_safe_actions_are_automatic_or_disabled(enabled: str, automatic: str) -> None:
+    loaded = settings(response_enabled_actions=enabled, response_automatic_actions=automatic)
+    for action in ("monitor", "alert"):
+        assert loaded.approval_mode_of(action) in {"automatic", "disabled"}
+
+
+def test_the_execution_timeout_outlasts_the_lab_calls_of_a_step() -> None:
+    """Reconciliation must not take over a step whose lab calls still run (ADIS-P4-013)."""
+    with pytest.raises(ValidationError, match="at least 4 times"):
+        settings(response_execution_timeout_seconds=30, response_adapter_timeout_seconds=10)
+    assert settings(
+        response_execution_timeout_seconds=40, response_adapter_timeout_seconds=10
+    ).response_execution_timeout_seconds == pytest.approx(40)
+
+
 @pytest.mark.parametrize("value", ["no_action", "Block", "shutdown", "alert,alert", "*"])
 def test_unknown_actions_are_refused(value: str) -> None:
     with pytest.raises(ValidationError):
