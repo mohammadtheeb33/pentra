@@ -431,6 +431,24 @@ async def test_a_looser_configuration_never_removes_a_requirement(
 # --------------------------------------------------------------------------- approval
 
 
+async def test_the_status_gauge_follows_responses_out_of_a_status(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """A status that empties reads 0, not its last count (ADIS-P4-016)."""
+    decision = await make_decision(migrated_database, action="block")
+    engine = build_engine(migrated_database, lab_settings(tmp_path), lab=FaultyLab())
+
+    def gauge(status: str) -> float | None:
+        return engine.metrics.registry.get_sample_value("adis_response_status", {"status": status})
+
+    await engine.run_once()
+    assert (gauge("pending_approval"), gauge("successful")) == (1, 0)
+    response = await response_for(migrated_database, decision.decision_id)
+    await operations(migrated_database).approve(response.id, actor="alice", reason=REASON)
+    await engine.run_once()
+    assert (gauge("pending_approval"), gauge("successful")) == (0, 1)
+
+
 async def test_without_an_approval_nothing_runs(
     migrated_database: Database, tmp_path: Path
 ) -> None:

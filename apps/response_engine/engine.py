@@ -64,6 +64,7 @@ from packages.database.repositories import (
 from packages.execution.auditing import response_entry
 from packages.execution.contracts import (
     ACTION_TYPES,
+    RESPONSE_STATUSES,
     ActionParameters,
     ActionType,
     ApprovalMode,
@@ -305,8 +306,9 @@ class ResponseEngine:
         await self._reconcile(summary)
         async with self._database.session() as session:
             summary.statuses = await ResponseRepository(session).count_by_status()
-        for status, count in summary.statuses.items():
-            self._metrics.in_status.labels(status).set(count)
+        # Every status, so one that empties reads 0 instead of its last count (ADIS-P4-016).
+        for status in RESPONSE_STATUSES:
+            self._metrics.in_status.labels(status).set(summary.statuses.get(status, 0))
         self._metrics.cycle_seconds.observe(time.perf_counter() - started)
         return summary
 
