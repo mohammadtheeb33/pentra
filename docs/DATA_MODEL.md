@@ -20,6 +20,7 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `a7d3c9e1f2b4` | `event_labels` (ground truth, append-only), `detection_calibrations` (forward-only lifecycle, one approved per fusion version and environment), `execution_eligibility` (one immutable verdict per decision), RLS ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)) |
 | `b8e1f4c2d7a9` | Phase 4: `response_actions`, `response_approvals`, `defensive_events`, `alerts`, `operator_notifications`, `monitoring_requests`, the append-only `audit_log` and its guard triggers, the intake index `ix_policy_decisions_actionable`, RLS ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)) |
 | `c4a8e2f61b07` | Phase 5.1: `threat_fingerprints` (one behavior fingerprint per threat and scheme, append-only), its lookup index, RLS ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
+| `d5b9f3a27c18` | Phase 5.2: `immune_memory` (one aggregate per fingerprint; counter CHECKs; identity, monotonic seen interval and +1 revision guard) and `immune_memory_encounters` (append-only evidence, one sequence per threat, one encounter per memory revision), RLS |
 
 ## Model registry tables
 
@@ -419,6 +420,34 @@ anomaly.
   `anomaly_results` (`RESTRICT`).
 - Index `(fingerprint_type, fingerprint_version, fingerprint)`: which threats showed a
   behavior. A trigger refuses updates.
+
+Revision `d5b9f3a27c18` adds the memory itself ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §3).
+
+`adis.immune_memory`: one aggregate per fingerprint (UNIQUE `(fingerprint_type,
+fingerprint_version, fingerprint)`, `id = uuid5(type/version/fingerprint)`).
+
+- Counters: `encounter_count = verified_threat_count + false_positive_count`; per
+  containment action `<action>_samples` and `<action>_successes` with
+  `0 <= successes <= samples`; `response_sample_count` is their sum and at most
+  `verified_threat_count`; `severity_rank_sum` lies between 0 and 4 × verified (the
+  `severity-rank-v1` scale). All CHECKed, so impossible counters cannot be stored.
+- `best_action` (a containment action or `NULL`, rule `best-action-v1`), `revision`,
+  `first_seen <= last_seen`, `metadata` (the fingerprint's normalized input).
+- Trigger `guard_immune_memory`: identity and `created_at` immutable, `revision` grows by
+  exactly one per update, the seen interval only grows, `updated_at` maintained.
+
+`adis.immune_memory_encounters`: what memory concluded about one threat (append-only).
+
+- UNIQUE `(memory_id, threat_id, sequence)`: the threat's current encounter is its
+  highest sequence. UNIQUE `(memory_id, memory_revision)`: every revision was produced by
+  exactly one encounter, so two writers cannot both claim one. Index on `threat_id`.
+- References `immune_memory`, `threats` and `response_actions` (all `RESTRICT`: evidence
+  keeps its provenance, and retention must handle memory before threats).
+- CHECKs: classification matches the threat status (`verified_threat` ⇔ `resolved`,
+  `false_positive` ⇔ `false_positive`, otherwise `retracted`); a response, an action and
+  an outcome come together; a retraction carries none; `action_success` is exactly
+  `outcome = 'verified_success'` for a verified threat's real-execution outcome and
+  `NULL` otherwise; `outcome_rule`, hash format and JSON object.
 
 ## Access control
 

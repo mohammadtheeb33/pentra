@@ -6,13 +6,15 @@ immune engine does. :func:`engine_threat` runs the real immune processor instead
 Every value is synthetic.
 """
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from packages.database import Database
+from packages.database.models import ResponseActionRecord
 from packages.database.repositories import (
     FeatureVectorRepository,
     ImmuneRepository,
@@ -143,3 +145,80 @@ async def engine_threat(
     assert outcome.relation == "opened"
     assert outcome.threat_id is not None
     return OpenedThreat(outcome.threat_id, behavior)
+
+
+async def response_row(
+    database: Database,
+    opened: OpenedThreat,
+    *,
+    action: str = "block",
+    status: str = "successful",
+    dry_run: bool = False,
+    status_reason: str | None = None,
+    started: bool = True,
+    rollback_requested_by: str | None = None,
+) -> UUID:
+    """A Phase 4 response row written directly (schema tests; learning uses the engine).
+
+    The row satisfies every ``response_actions`` constraint for the given status.
+    """
+    now = datetime.now(UTC)
+    high = action in {"rate_limit", "deploy_honeypot", "block", "isolate"}
+    finished = status in {"successful", "failed", "cancelled", "rolled_back", "rollback_failed"}
+    async with database.transaction() as session:
+        decision = await ImmuneRepository(session).record_decision(
+            {
+                "anomaly_result_id": opened.behavior.anomaly_id,
+                "threat_id": opened.threat_id,
+                "host_id": opened.behavior.event.host_id,
+                "observed_at": now,
+                "policy_type": "rule",
+                "role": "authoritative",
+                "policy_version": f"v1:memory-test-{uuid4().hex[:8]}",
+                "model_version_id": None,
+                "decision": action,
+                "disruptive": action in {"block", "isolate", "deploy_honeypot"},
+                "execution": "recommendation_only",
+                "reason_codes": ["SCORE_IN_BLOCK_BAND"],
+                "constraint_violations": [],
+                "state_version": "rule-input-v1",
+                "state": {},
+                "trace_id": "e" * 32,
+            }
+        )
+        identity = uuid4()
+        session.add(
+            ResponseActionRecord(
+                id=identity,
+                decision_id=decision.id,
+                generation=1,
+                anomaly_result_id=opened.behavior.anomaly_id,
+                threat_id=opened.threat_id,
+                host_id=str(opened.behavior.event.host_id),
+                action_type=action,
+                impact="high" if high else "safe",
+                target_type="host",
+                target_id=str(opened.behavior.event.host_id),
+                status=status,
+                status_reason=status_reason,
+                approval_mode="human_required" if high else "automatic",
+                dry_run=dry_run,
+                lab_mode=True,
+                requested_by="system:response-engine",
+                approved_by="alice" if high else None,
+                approved_at=now if high else None,
+                rollback_requested_by=rollback_requested_by,
+                rollback_requested_at=now if rollback_requested_by else None,
+                policy_version="v1:memory-test",
+                config_version="c" * 16,
+                idempotency_key=hashlib.sha256(identity.bytes).hexdigest(),
+                parameters={},
+                plan={},
+                attempts=1,
+                trace_id="e" * 32,
+                observed_at=now,
+                started_at=now if started else None,
+                completed_at=now if finished else None,
+            )
+        )
+    return identity

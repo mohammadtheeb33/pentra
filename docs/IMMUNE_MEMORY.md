@@ -240,6 +240,29 @@ classification and evidence hash, and the watermarks the learner last saw (the t
 changed without re-evaluating every resolved threat, and is rebuildable from the
 encounters. It is not evidence.
 
+### 3.6 Code and tests
+
+- `packages/immune_memory/memory.py`: `Contribution`, `Aggregate` (integer counters whose
+  invariants are validated; `replace(old, new)` for supersession; `of(...)` to
+  recompute), `best_action` (`best-action-v1`), `sample_success` (the database's
+  `action_success` rule), `MemorySnapshot` (refuses a stored best action that disagrees
+  with its counts). No I/O.
+- `ImmuneMemoryRepository.append_encounter(fingerprint, encounter)` creates or locks the
+  memory and appends; `memory`, `current_encounter`, `encounters(current_only=)`,
+  `threat_encounters` and `recompute` read it back.
+- `tests/unit/immune_memory/test_memory.py`: impossible aggregates and contributions
+  refused, removal of what was never counted refused, supersession and retraction,
+  300 random learning histories where step-by-step updates equal recomputation, and
+  every best-action case (insufficient evidence, majority, ratio, samples, disruption,
+  exact fractions).
+- `tests/integration/immune_memory/test_memory_store.py` (PostgreSQL): creation with the
+  first encounter, the same evidence ten times → one encounter, a second threat, false
+  positives never sampled (also refused by the database), best action appearing at the
+  third verified success, reclassification and retraction without rewriting history,
+  12 concurrent threats → exact counts and revisions 1–12, 6 concurrent replays → one
+  encounter, a rolled-back transaction → nothing, provenance and recompute parity, and
+  each impossible row or update refused by its named constraint or guard.
+
 ## 4. Learning (5.4)
 
 The learner runs inside the immune engine (`IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS`) and as

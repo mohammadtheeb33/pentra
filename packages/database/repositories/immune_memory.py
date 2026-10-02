@@ -1,40 +1,68 @@
-"""Persistence of immune memory (docs/IMMUNE_MEMORY.md): threat fingerprints.
+"""Persistence of immune memory (docs/IMMUNE_MEMORY.md): fingerprints, memory, evidence.
 
-A threat's fingerprint is computed from its *opening anomaly* (``threat_anomalies``
-relation ``opened``): the scored security event and its feature vector, both stored. The
-row is written once per threat and scheme with ``ON CONFLICT DO NOTHING`` and read back,
-so concurrent writers converge on one row, and recomputing an existing fingerprint never
-rewrites it. Like every repository, this one never commits.
+- **Fingerprints.** A threat's fingerprint is computed from its *opening anomaly*
+  (``threat_anomalies`` relation ``opened``): the scored security event and its feature
+  vector, both stored. The row is written once per threat and scheme with ``ON CONFLICT
+  DO NOTHING`` and read back, so concurrent writers converge on one row, and recomputing
+  an existing fingerprint never rewrites it.
+- **Memory and encounters.** :meth:`ImmuneMemoryRepository.append_encounter` makes an
+  encounter a threat's current one: it creates the memory with its first encounter, or
+  locks the memory row and replaces the threat's old contribution by the new one,
+  appending the encounter with the next sequence and the new revision. Equal evidence
+  appends nothing. Encounters are never updated.
+
+Like every repository, this one never commits.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 from uuid import UUID, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import Row, Table, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
     AnomalyResultRecord,
     FeatureVectorRecord,
+    ImmuneMemoryEncounterRecord,
+    ImmuneMemoryRecord,
     SecurityEventRecord,
     ThreatAnomalyRecord,
     ThreatFingerprintRecord,
 )
 from packages.database.repository import Repository
 from packages.immune_memory import (
+    BEST_ACTION_RULE,
+    CONTAINMENT_ACTIONS,
     CURRENT_BEHAVIOR_VERSION,
+    OUTCOME_RULE,
+    ActionOutcome,
+    ActionStats,
+    Aggregate,
     BehaviorEvidence,
+    Classification,
+    ContainmentAction,
+    Contribution,
     Fingerprint,
     FingerprintType,
+    MemorySnapshot,
+    Severity,
     behavior_evidence,
     fingerprint_behavior,
     require_supported,
+    sample_success,
 )
 
 FINGERPRINT_NAMESPACE: Final = UUID("bb0bd42f-0b79-4532-9b66-bc51eccf66ac")
 MAX_TRACE: Final = 10_000
+_MEMORY: Final[Table] = ImmuneMemoryRecord.__table__  # type: ignore[assignment]
+_ENCOUNTERS: Final[Table] = ImmuneMemoryEncounterRecord.__table__  # type: ignore[assignment]
+
+
+class MemoryConflictError(RuntimeError):
+    """A memory changed although its row lock was held (a broken invariant)."""
 
 
 def fingerprint_row_id(threat_id: UUID, fingerprint_type: str, fingerprint_version: int) -> UUID:
@@ -60,6 +88,124 @@ class StoredFingerprint:
     source_anomaly_result_id: UUID
     normalized_input: Mapping[str, Any]
     created: bool = False
+
+
+MEMORY_NAMESPACE: Final = UUID("0dffa6c0-9993-4299-87f7-be0d7498d524")
+ENCOUNTER_NAMESPACE: Final = UUID("e532d169-811b-4a58-87a0-141f39c58387")
+MAX_ENCOUNTERS: Final = 100_000
+
+
+def memory_row_id(fingerprint: Fingerprint) -> UUID:
+    """The deterministic id of the memory of a fingerprint (type, version and digest)."""
+    return uuid5(
+        MEMORY_NAMESPACE,
+        f"{fingerprint.fingerprint_type}/{fingerprint.fingerprint_version}/{fingerprint.value}",
+    )
+
+
+def encounter_row_id(memory_id: UUID, threat_id: UUID, sequence: int) -> UUID:
+    """The deterministic id of a threat's ``sequence``-th encounter in a memory."""
+    return uuid5(ENCOUNTER_NAMESPACE, f"{memory_id}/{threat_id}/{sequence}")
+
+
+@dataclass(frozen=True, slots=True)
+class NewEncounter:
+    """What the learner concluded about one threat, ready to be appended."""
+
+    threat_id: UUID
+    classification: Classification
+    threat_status: str
+    threat_type: str
+    severity: Severity
+    threat_first_seen: datetime
+    threat_last_seen: datetime
+    classified_at: datetime
+    evidence: Mapping[str, Any]
+    evidence_sha256: str
+    response_id: UUID | None = None
+    action: ContainmentAction | None = None
+    action_outcome: ActionOutcome | None = None
+    outcome_rule: str = OUTCOME_RULE
+
+    @property
+    def action_success(self) -> bool | None:
+        """Derived, never supplied: see :func:`packages.immune_memory.sample_success`."""
+        return sample_success(self.classification, self.action_outcome)
+
+    def contribution(self) -> Contribution:
+        """What this encounter adds to its memory's aggregate when current."""
+        return Contribution(
+            classification=self.classification,
+            severity=self.severity,
+            action=self.action,
+            action_success=self.action_success,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class EncounterRow:
+    """A stored encounter (evidence)."""
+
+    id: UUID
+    memory_id: UUID
+    threat_id: UUID
+    sequence: int
+    memory_revision: int
+    classification: Classification
+    threat_status: str
+    threat_type: str
+    severity: Severity
+    threat_first_seen: datetime
+    threat_last_seen: datetime
+    classified_at: datetime
+    response_id: UUID | None
+    action: ContainmentAction | None
+    action_outcome: ActionOutcome | None
+    action_success: bool | None
+    outcome_rule: str
+    evidence: Mapping[str, Any]
+    evidence_sha256: str
+    created_at: datetime
+
+    def contribution(self) -> Contribution:
+        """What this encounter adds to its memory's aggregate when current."""
+        return Contribution(
+            classification=self.classification,
+            severity=self.severity,
+            action=self.action,
+            action_success=self.action_success,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class AppendResult:
+    """What appending an encounter did to a memory."""
+
+    memory: MemorySnapshot
+    previous: MemorySnapshot | None
+    encounter: EncounterRow | None
+    superseded: EncounterRow | None
+    created_memory: bool
+
+    @property
+    def changed(self) -> bool:
+        """Whether an encounter was appended (``False``: the evidence was already current)."""
+        return self.encounter is not None
+
+    @property
+    def best_action_changed(self) -> bool:
+        """Whether the best action differs from before (a new memory counts from none)."""
+        before = None if self.previous is None else self.previous.best_action
+        return self.changed and before != self.memory.best_action
+
+
+@dataclass(frozen=True, slots=True)
+class Recomputed:
+    """A memory's aggregate and seen interval rebuilt from its encounters."""
+
+    aggregate: Aggregate
+    first_seen: datetime | None
+    last_seen: datetime | None
 
 
 class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
@@ -213,6 +359,215 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
         )
         return list(rows.scalars())
 
+    # --- memory and encounters (5.2) ------------------------------------------------------
+
+    async def memory(
+        self, fingerprint: Fingerprint, *, for_update: bool = False
+    ) -> MemorySnapshot | None:
+        """The memory of a fingerprint (type, version and digest), or ``None``.
+
+        ``for_update`` takes the row lock that serializes every writer of this memory.
+        """
+        statement = select(_MEMORY).where(
+            _MEMORY.c.fingerprint_type == fingerprint.fingerprint_type,
+            _MEMORY.c.fingerprint_version == fingerprint.fingerprint_version,
+            _MEMORY.c.fingerprint == fingerprint.value,
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        row = (await self.session.execute(statement)).one_or_none()
+        return None if row is None else _snapshot(row)
+
+    async def current_encounter(self, memory_id: UUID, threat_id: UUID) -> EncounterRow | None:
+        """The threat's current (highest sequence) encounter in the memory, if any."""
+        row = (
+            await self.session.execute(
+                select(_ENCOUNTERS)
+                .where(_ENCOUNTERS.c.memory_id == memory_id, _ENCOUNTERS.c.threat_id == threat_id)
+                .order_by(_ENCOUNTERS.c.sequence.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        return None if row is None else _encounter(row)
+
+    async def append_encounter(
+        self,
+        fingerprint: Fingerprint,
+        encounter: NewEncounter,
+        *,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> AppendResult:
+        """Make ``encounter`` the threat's current encounter in the fingerprint's memory.
+
+        - The first encounter of a fingerprint creates its memory (revision 1); concurrent
+          creators insert one row, the others update it.
+        - Otherwise the memory row is locked (``FOR UPDATE``): every writer of one memory
+          serializes, so the aggregate is read, changed and written without lost updates.
+        - Evidence equal to the threat's current encounter (same hash), or a retraction of
+          a threat that has nothing to retract, appends nothing.
+        - Otherwise the encounter is appended with the next sequence; the aggregate
+          replaces the old current encounter's contribution by the new one; the revision
+          grows by one and is recorded on the encounter.
+
+        Raises:
+            LookupError: A retraction for a fingerprint without memory.
+            MemoryConflictError: The locked row changed (impossible unless the lock or the
+                database guarantees were bypassed).
+        """
+        identity = memory_row_id(fingerprint)
+        if encounter.classification != "retracted":
+            first = Aggregate().replace(None, encounter.contribution())
+            inserted = (
+                await self.session.execute(
+                    insert(_MEMORY)
+                    .values(
+                        id=identity,
+                        fingerprint_type=fingerprint.fingerprint_type,
+                        fingerprint_version=fingerprint.fingerprint_version,
+                        fingerprint=fingerprint.value,
+                        first_seen=encounter.threat_first_seen,
+                        last_seen=encounter.threat_last_seen,
+                        best_action=first.best_action,
+                        best_action_rule=BEST_ACTION_RULE,
+                        revision=1,
+                        metadata=dict(metadata or {}),
+                        **_counters(first),
+                    )
+                    .on_conflict_do_nothing(
+                        index_elements=["fingerprint_type", "fingerprint_version", "fingerprint"]
+                    )
+                    .returning(_MEMORY.c.id)
+                )
+            ).scalar_one_or_none()
+            if inserted is not None:
+                row = await self._insert_encounter(identity, encounter, sequence=1, revision=1)
+                created = await self.memory(fingerprint)
+                if created is None:  # pragma: no cover - inserted in this transaction
+                    raise MemoryConflictError("the new memory vanished inside its transaction")
+                return AppendResult(created, None, row, None, created_memory=True)
+        previous = await self.memory(fingerprint, for_update=True)
+        if previous is None:
+            raise LookupError("nothing to retract: the fingerprint has no memory")
+        current = await self.current_encounter(previous.memory_id, encounter.threat_id)
+        retracting = encounter.classification == "retracted"
+        if (current is not None and current.evidence_sha256 == encounter.evidence_sha256) or (
+            retracting and (current is None or current.classification == "retracted")
+        ):
+            return AppendResult(previous, previous, None, None, created_memory=False)
+        aggregate = previous.aggregate.replace(
+            None if current is None else current.contribution(), encounter.contribution()
+        )
+        revision = previous.revision + 1
+        changed = await self.session.execute(
+            update(_MEMORY)
+            .where(_MEMORY.c.id == previous.memory_id, _MEMORY.c.revision == previous.revision)
+            .values(
+                first_seen=min(previous.first_seen, encounter.threat_first_seen),
+                last_seen=max(previous.last_seen, encounter.threat_last_seen),
+                best_action=aggregate.best_action,
+                revision=revision,
+                **_counters(aggregate),
+            )
+        )
+        if getattr(changed, "rowcount", 0) != 1:
+            raise MemoryConflictError("the memory changed under its row lock")
+        row = await self._insert_encounter(
+            previous.memory_id,
+            encounter,
+            sequence=1 if current is None else current.sequence + 1,
+            revision=revision,
+        )
+        updated = await self.memory(fingerprint)
+        if updated is None:  # pragma: no cover - locked in this transaction
+            raise MemoryConflictError("the memory vanished under its row lock")
+        return AppendResult(updated, previous, row, current, created_memory=False)
+
+    async def _insert_encounter(
+        self, memory_id: UUID, encounter: NewEncounter, *, sequence: int, revision: int
+    ) -> EncounterRow:
+        row = (
+            await self.session.execute(
+                insert(_ENCOUNTERS)
+                .values(
+                    id=encounter_row_id(memory_id, encounter.threat_id, sequence),
+                    memory_id=memory_id,
+                    threat_id=encounter.threat_id,
+                    sequence=sequence,
+                    memory_revision=revision,
+                    classification=encounter.classification,
+                    threat_status=encounter.threat_status,
+                    threat_type=encounter.threat_type,
+                    severity=encounter.severity,
+                    threat_first_seen=encounter.threat_first_seen,
+                    threat_last_seen=encounter.threat_last_seen,
+                    classified_at=encounter.classified_at,
+                    response_id=encounter.response_id,
+                    action=encounter.action,
+                    action_outcome=encounter.action_outcome,
+                    action_success=encounter.action_success,
+                    outcome_rule=encounter.outcome_rule,
+                    evidence=dict(encounter.evidence),
+                    evidence_sha256=encounter.evidence_sha256,
+                )
+                .returning(*_ENCOUNTERS.c)
+            )
+        ).one()
+        return _encounter(row)
+
+    async def encounters(
+        self, memory_id: UUID, *, current_only: bool = False, limit: int = 10_000
+    ) -> list[EncounterRow]:
+        """The memory's encounters in revision order, or only each threat's current one.
+
+        Provenance: every aggregate can be traced to these rows and their threats and
+        responses.
+        """
+        if not 1 <= limit <= MAX_ENCOUNTERS:
+            raise ValueError(f"limit must be between 1 and {MAX_ENCOUNTERS}")
+        statement = select(_ENCOUNTERS).where(_ENCOUNTERS.c.memory_id == memory_id)
+        if current_only:
+            later = _ENCOUNTERS.alias("later")
+            statement = statement.where(
+                ~select(later.c.id)
+                .where(
+                    later.c.memory_id == _ENCOUNTERS.c.memory_id,
+                    later.c.threat_id == _ENCOUNTERS.c.threat_id,
+                    later.c.sequence > _ENCOUNTERS.c.sequence,
+                )
+                .exists()
+            )
+        statement = statement.order_by(_ENCOUNTERS.c.memory_revision).limit(limit)
+        return [_encounter(row) for row in (await self.session.execute(statement)).all()]
+
+    async def threat_encounters(self, threat_id: UUID) -> list[EncounterRow]:
+        """Everything memory concluded about one threat, oldest first."""
+        rows = await self.session.execute(
+            select(_ENCOUNTERS)
+            .where(_ENCOUNTERS.c.threat_id == threat_id)
+            .order_by(_ENCOUNTERS.c.created_at, _ENCOUNTERS.c.sequence)
+        )
+        return [_encounter(row) for row in rows.all()]
+
+    async def recompute(self, memory_id: UUID) -> Recomputed:
+        """The memory's aggregate rebuilt from its current encounters (read only).
+
+        The seen interval is the span of every encounter ever appended (it never shrinks).
+        """
+        current = await self.encounters(memory_id, current_only=True, limit=MAX_ENCOUNTERS)
+        span = (
+            await self.session.execute(
+                select(
+                    func.min(_ENCOUNTERS.c.threat_first_seen),
+                    func.max(_ENCOUNTERS.c.threat_last_seen),
+                ).where(_ENCOUNTERS.c.memory_id == memory_id)
+            )
+        ).one()
+        return Recomputed(
+            aggregate=Aggregate.of(row.contribution() for row in current),
+            first_seen=span[0],
+            last_seen=span[1],
+        )
+
 
 def _stored(row: ThreatFingerprintRecord, *, created: bool) -> StoredFingerprint:
     return StoredFingerprint(
@@ -222,4 +577,71 @@ def _stored(row: ThreatFingerprintRecord, *, created: bool) -> StoredFingerprint
         source_anomaly_result_id=row.source_anomaly_result_id,
         normalized_input=dict(row.normalized_input),
         created=created,
+    )
+
+
+def _counters(aggregate: Aggregate) -> dict[str, int]:
+    values = {
+        "encounter_count": aggregate.encounter_count,
+        "verified_threat_count": aggregate.verified_threat_count,
+        "false_positive_count": aggregate.false_positive_count,
+        "response_sample_count": aggregate.response_sample_count,
+        "severity_rank_sum": aggregate.severity_rank_sum,
+    }
+    for action, stats in aggregate.actions.items():
+        values[f"{action}_samples"] = stats.samples
+        values[f"{action}_successes"] = stats.successes
+    return values
+
+
+def _snapshot(row: Row[Any]) -> MemorySnapshot:
+    mapping = row._mapping
+    aggregate = Aggregate(
+        encounter_count=mapping["encounter_count"],
+        verified_threat_count=mapping["verified_threat_count"],
+        false_positive_count=mapping["false_positive_count"],
+        severity_rank_sum=mapping["severity_rank_sum"],
+        actions={
+            action: ActionStats(
+                samples=mapping[f"{action}_samples"], successes=mapping[f"{action}_successes"]
+            )
+            for action in CONTAINMENT_ACTIONS
+        },
+    )
+    return MemorySnapshot(
+        memory_id=mapping["id"],
+        fingerprint=Fingerprint.of(
+            mapping["fingerprint_type"], mapping["fingerprint_version"], mapping["fingerprint"]
+        ),
+        revision=mapping["revision"],
+        first_seen=mapping["first_seen"],
+        last_seen=mapping["last_seen"],
+        aggregate=aggregate,
+        best_action=mapping["best_action"],
+    )
+
+
+def _encounter(row: Row[Any]) -> EncounterRow:
+    mapping = row._mapping
+    return EncounterRow(
+        id=mapping["id"],
+        memory_id=mapping["memory_id"],
+        threat_id=mapping["threat_id"],
+        sequence=mapping["sequence"],
+        memory_revision=mapping["memory_revision"],
+        classification=mapping["classification"],
+        threat_status=mapping["threat_status"],
+        threat_type=mapping["threat_type"],
+        severity=mapping["severity"],
+        threat_first_seen=mapping["threat_first_seen"],
+        threat_last_seen=mapping["threat_last_seen"],
+        classified_at=mapping["classified_at"],
+        response_id=mapping["response_id"],
+        action=mapping["action"],
+        action_outcome=mapping["action_outcome"],
+        action_success=mapping["action_success"],
+        outcome_rule=mapping["outcome_rule"],
+        evidence=dict(mapping["evidence"]),
+        evidence_sha256=mapping["evidence_sha256"],
+        created_at=mapping["created_at"],
     )

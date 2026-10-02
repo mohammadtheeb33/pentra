@@ -109,6 +109,8 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.monitoring_requests",
         "adis.audit_log",
         "adis.threat_fingerprints",
+        "adis.immune_memory",
+        "adis.immune_memory_encounters",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -145,6 +147,8 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "monitoring_requests",
         "audit_log",
         "threat_fingerprints",
+        "immune_memory",
+        "immune_memory_encounters",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 
@@ -166,6 +170,12 @@ def test_downgrade_drops_every_table() -> None:
     assert downgrade_sql.index("DROP TABLE adis.threat_fingerprints") < downgrade_sql.index(
         "DROP TABLE adis.threats"
     )
+    assert (
+        downgrade_sql.index("DROP TABLE adis.immune_memory_encounters")
+        < downgrade_sql.index("DROP TABLE adis.immune_memory;")
+        < downgrade_sql.index("DROP TABLE adis.response_actions")
+    )
+    assert "DROP FUNCTION adis.guard_immune_memory()" in downgrade_sql
 
 
 def test_single_head_revision() -> None:
