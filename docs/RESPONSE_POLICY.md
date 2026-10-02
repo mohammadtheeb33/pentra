@@ -11,9 +11,9 @@ learned DQN policy ([DQN.md](DQN.md)) is also recommendation-only. It takes the
 reinforcement-learning observation instead of `PolicyInput` and is compared against this
 baseline, offline and in shadow at runtime.
 
-This is step 3.1 of Phase 3. Executing any decision is Phase 4 work for
-`apps/response_engine`, behind `DRY_RUN=true` and the not-yet-defined lab allowlist
-(ARCHITECTURE §6, OD-6).
+This is step 3.1 of Phase 3. Executing a decision is the Phase 4 response engine's work,
+behind its central safety gate: `DRY_RUN`, lab mode and the lab allowlist (ARCHITECTURE
+§6), the eligibility verdict and a human approval ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)).
 
 ```python
 from packages.config import ResponsePolicySettings, load_settings

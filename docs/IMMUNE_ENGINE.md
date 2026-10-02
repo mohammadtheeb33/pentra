@@ -15,7 +15,9 @@ adis.anomalies (detector.anomaly_fused v1)
 
 **Nothing is executed.** Every stored decision has `execution = 'recommendation_only'`,
 which a database CHECK enforces, and the runtime imports nothing that could act (tested).
-Executing recommendations is Phase 4 work, behind `DRY_RUN` and the lab allowlist (OD-6).
+The Phase 4 response engine acts on the authoritative decisions only, through its central
+safety gate (`DRY_RUN`, lab mode, the lab allowlist, the eligibility verdict recorded with
+each decision, and a human approval); see [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
 
 The worker was added by the Phase 3 remediation
 ([PHASE_3_REMEDIATION_REPORT.md](PHASE_3_REMEDIATION_REPORT.md)), which fixed audit

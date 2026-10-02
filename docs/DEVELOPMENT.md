@@ -851,7 +851,7 @@ place. `tests/unit/observability` pins these guarantees.
 |---|---|---|---|
 | Unit | `tests/unit` | none | `python -m pytest tests/unit` |
 | Integration | `tests/integration` | Disposable PostgreSQL via `TEST_DATABASE_URL` ([details](#integration-tests)), a disposable Kafka broker via `TEST_KAFKA_BOOTSTRAP_SERVERS` ([details](#kafka-integration-tests)) and Redis via `TEST_REDIS_URL` (e.g. `redis://:<REDIS_PASSWORD>@127.0.0.1:6379/15`; keys use a unique prefix and are deleted). The normalizer tests need Kafka and PostgreSQL | `python -m pytest tests/integration` |
-| End-to-end | `tests/e2e` | Kafka, PostgreSQL and Redis containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the Phase 1 report ([VERIFICATION.md](VERIFICATION.md)). `tests/e2e/test_phase2_resilience.py` stops PostgreSQL during the fusion worker's statistical history read, Kafka before a saved result is published, and Redis under the rate limiter (also needs `TEST_REDIS_URL`). `tests/e2e/test_phase3_pipeline.py` runs the real fusion and immune workers from stored feature vectors to rule and shadow-DQN decisions, and stops PostgreSQL during immune processing and Kafka at immune start-up. `tests/e2e/test_full_chain.py` runs all three layers together, in-process, with events entering only through HTTP (API, normalizer, feature generator, fusion with real Isolation Forest, Autoencoder and statistical detectors, immune engine), for an established host and a new host in statistical warm-up, and for a host-bound token (OD-34); it stops nothing |
+| End-to-end | `tests/e2e` | Kafka, PostgreSQL and Redis containers, which it stops and restarts; it also runs a real agent | `TEST_E2E=1 python -m pytest tests/e2e`, or `make verify-phase1` for the Phase 1 report ([VERIFICATION.md](VERIFICATION.md)). `tests/e2e/test_phase2_resilience.py` stops PostgreSQL during the fusion worker's statistical history read, Kafka before a saved result is published, and Redis under the rate limiter (also needs `TEST_REDIS_URL`). `tests/e2e/test_phase3_pipeline.py` runs the real fusion and immune workers from stored feature vectors to rule and shadow-DQN decisions, and stops PostgreSQL during immune processing and Kafka at immune start-up. `tests/e2e/test_full_chain.py` runs all three layers together, in-process, with events entering only through HTTP (API, normalizer, feature generator, fusion with real Isolation Forest, Autoencoder and statistical detectors, immune engine), for an established host and a new host in statistical warm-up, and for a host-bound token (OD-34), and once more with the response engine behind it (one dry-run response per actionable decision, the trace id in every audit entry); it stops nothing. `tests/e2e/test_phase4_pipeline.py` runs the real immune engine and response worker against the simulated lab: duplicate delivery, approval, execution, rollback, PostgreSQL stopped between the lab mutation and the status update, the worker killed inside a lab call, and Kafka stopped |
 
 - **Missing services skip locally, fail in CI.** A test whose service variable is unset
   is skipped. With `ADIS_REQUIRE_SERVICES=1` (set in CI) it fails instead, so the
@@ -864,7 +864,9 @@ place. `tests/unit/observability` pins these guarantees.
   to stdout and the variables to the file `$GITHUB_ENV`. Written to that file, the mask
   is an invalid format, which failed both service jobs before a single test ran (found
   on 2026-09-30; fixed in the workflow, see the change log). The end-to-end step also
-  needs `TEST_REDIS_URL`.
+  needs `TEST_REDIS_URL`. The Supabase job runs `tests/integration/database` and
+  `tests/integration/response_engine` (Phase 4's audit-log triggers and row-level
+  security on the Supabase image), in both pooler modes.
 
 - Pytest runs with `--strict-markers`, `--strict-config`, `--import-mode=importlib` and
   warnings treated as errors.
@@ -1106,7 +1108,8 @@ decisions and their eligibility verdicts from PostgreSQL (no Kafka), runs each a
 fixed plan (defensive event, alert, operator notification, monitoring request) and lets a
 high-impact action reach the simulated lab controller only through the central safety gate.
 It needs the database only (`SUPABASE_DB_URL`, migrated to head) and serves `/health`,
-`/ready` and `/metrics` on `RESPONSE_ENGINE_HEALTH_PORT`. The operator commands
+`/ready` and `/metrics` on `RESPONSE_ENGINE_HEALTH_PORT` (compose service
+`response-engine`, profile `app`; Prometheus job `adis-response-engine`). The operator commands
 (`list`, `show`, `approve`, `reject`, `cancel`, `rollback`, `ack-alert`) use the same
 settings. `DRY_RUN` (default `true`) is the global switch: while it is set nothing outside
 ADIS's database can change. See [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
@@ -1121,12 +1124,12 @@ ADIS's database can change. See [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
 | `RESPONSE_LAB_MODE` | `false` | This deployment is the isolated lab: only then can a high-impact action pass the gate. Refused in production; needs `RESPONSE_LAB_STATE_PATH`. |
 | `RESPONSE_LAB_TARGETS` | empty | Comma-separated exact host ids of lab targets (the allowlist). Wildcards, patterns and subnets are refused. |
 | `RESPONSE_LAB_STATE_PATH` | (none) | JSON file holding the simulated lab controller's state (written atomically). |
-| `RESPONSE_ENABLED_ACTIONS` | `monitor,alert` | Actions that may run at all; `none` disables every action. High-impact actions are disabled unless listed. |
-| `RESPONSE_AUTOMATIC_ACTIONS` | `monitor,alert` | Enabled actions that run without a human; every other enabled action needs an approval. `block`, `isolate` and `deploy_honeypot` are refused here. |
+| `RESPONSE_ENABLED_ACTIONS` | `monitor,alert` | Actions that may run at all; `none` disables every action. High-impact actions are disabled unless listed. Disabling an action also stops responses already admitted or approved (the kill switch; they are cancelled `action_disabled`). |
+| `RESPONSE_AUTOMATIC_ACTIONS` | `monitor,alert` | Enabled actions that run without a human; every other enabled action needs an approval. `block`, `isolate` and `deploy_honeypot` are refused here; an enabled `monitor` or `alert` must be listed (they never wait for a human). Removing an action also applies to responses approved automatically but not yet executed (cancelled `approval_required`). |
 | `RESPONSE_OPERATORS` | `{}` | JSON object of operator id to `viewer`, `analyst` or `admin`. Analysts approve, reject, cancel and request rollbacks; only admins approve isolation and retry failed rollbacks. |
 | `RESPONSE_APPROVAL_TTL_SECONDS` | `3600` | A pending approval expires after this long, and an approval must be acted on within it. |
 | `RESPONSE_DECISION_MAX_AGE_SECONDS` | `900` | A high-impact recommendation whose observation is older than this when first processed is not executed (`stale_recommendation`). |
-| `RESPONSE_EXECUTION_TIMEOUT_SECONDS` | `60` | A response left `executing` or `rolling_back` this long (crash, outage) is reconciled against the lab. |
+| `RESPONSE_EXECUTION_TIMEOUT_SECONDS` | `60` | A response left `executing` or `rolling_back` this long (crash, outage) is reconciled against the lab. Must be at least 4 × `RESPONSE_ADAPTER_TIMEOUT_SECONDS`. |
 | `RESPONSE_MAX_ATTEMPTS` | `3` | Attempts to apply or remove a lab control (and to process a response on transient failures) before giving up. |
 | `RESPONSE_ADAPTER_TIMEOUT_SECONDS` | `10` | Timeout of each lab controller call. |
 | `RESPONSE_RATE_LIMIT_PER_MINUTE` | `60` | `rate_limit`: new inbound connections per minute allowed to the lab host. |

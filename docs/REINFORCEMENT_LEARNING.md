@@ -33,7 +33,8 @@ The environment is a scoring and simulation harness. It can never act on a syste
 - **No service imports it.** A test checks that no module under `apps/` or `packages/`
   imports `ml`. A learned policy can reach services only as a reviewed registry
   artifact ([DQN.md](DQN.md)). Today that means shadow recommendations in the immune
-  engine; anything more is subject to `DRY_RUN`, the lab allowlist (OD-6) and OD-32.
+  engine; the response engine never reads them, and anything more is subject to
+  `DRY_RUN`, the lab allowlist and OD-32.
 - **Ground truth stays out of the observation.** Two situations that differ only in their
   hidden truth encode identically (tested). `info` does carry the ground truth of the
   step just taken, for evaluation; it must never be fed to an agent.

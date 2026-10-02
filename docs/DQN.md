@@ -49,10 +49,11 @@ are never acted on.
   (`apps/immune_engine/processor.py` and `service.py`). Another test fails if any module
   under `apps/` imports `ml`.
 
-Executing a recommendation is Phase 4 response-engine work, behind `DRY_RUN`, the lab
-allowlist (OD-6) and decision audit. Each shadow decision already records the operator
-gates it would violate (`packages/response/gates.py`), and an executor must never act
-on a decision with violations.
+The Phase 4 response engine executes only authoritative rule decisions, behind its central
+safety gate and audit trail ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)); it never reads a
+shadow DQN decision. Each shadow decision records the operator gates it would violate
+(`packages/response/gates.py`), and any future executor of learned recommendations must
+never act on a decision with violations (OD-32).
 
 ## 2. Algorithm
 

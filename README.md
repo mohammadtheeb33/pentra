@@ -68,8 +68,22 @@ rule-policy recommendation per anomaly, plus an optional shadow recommendation f
 explicitly activated DQN. It executes nothing. Offline, it adds DBSCAN threat
 clustering, an RL environment, DQN training and gated rule-vs-DQN evaluation (see the
 [Phase 3 audit](docs/PHASE_3_AUDIT.md) and [remediation](docs/PHASE_3_REMEDIATION_REPORT.md)).
-`apps/response_engine`, `packages/security` and `frontend/` remain placeholders for
-later phases. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+Phase 4 adds the [response engine](docs/RESPONSE_ENGINE.md). `python -m apps.response_engine run`
+turns authoritative recommendations into controlled responses, read from PostgreSQL:
+- it validates and plans each response, and records the safe effects (defensive journal,
+  alert, operator notification, monitoring request);
+- a high-impact action (rate limit, block, isolation, honeypot) reaches the simulated lab
+  controller only through one central safety gate: `DRY_RUN=false`, lab mode, an
+  allowlisted lab target, the action enabled, an eligible decision, authorization and a
+  human approval;
+- every execution and rollback is verified against observed state;
+- every step is written to an append-only audit log (`packages/security`);
+- operators approve, reject, cancel and roll back with the same command.
+
+With the defaults nothing outside ADIS's own database can change. See the
+[Phase 4 audit](docs/PHASE_4_AUDIT.md) and its
+[fix verification](docs/PHASE_4_FIX_VERIFICATION.md). `frontend/` remains a placeholder
+for Phase 5. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Pipeline
 
@@ -130,8 +144,11 @@ Without GNU make, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the equival
 - [Statistical host baselines and independent scores](docs/STATISTICAL_DETECTOR.md)
 - [Autoencoder training, calibration and inference](docs/AUTOENCODER.md)
 - [Anomaly fusion, durable results and recovery](docs/FUSION.md)
+- [Immune engine: threats and recommendations](docs/IMMUNE_ENGINE.md) and the [execution eligibility interlock](docs/EXECUTION_ELIGIBILITY.md)
+- [Response engine: safety gate, lab actions, rollback and audit trail](docs/RESPONSE_ENGINE.md)
 - [End-to-end verification](docs/VERIFICATION.md) and the latest [Phase 1 report](docs/PHASE1_VERIFICATION_REPORT.md)
 - [Phase 0–1 audit](docs/PHASE_0_1_AUDIT.md) and its [remediation](docs/PHASE_0_1_REMEDIATION.md)
+- [Phase 4 audit](docs/PHASE_4_AUDIT.md) and its [fix verification](docs/PHASE_4_FIX_VERIFICATION.md)
 - [Development guide](docs/DEVELOPMENT.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Engineering rules for contributors and AI agents](CLAUDE.md)

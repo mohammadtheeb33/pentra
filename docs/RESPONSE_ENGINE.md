@@ -24,7 +24,10 @@ outside ADIS's own database.
 
 This document is the Phase 4 architecture note (preflight, step 4.0) and the runtime
 guide. The interlock it relies on is described in
-[EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md).
+[EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md). Phase 4 was audited on 2026-10-02
+([PHASE_4_AUDIT.md](PHASE_4_AUDIT.md), 14 findings) and every finding was fixed and
+verified ([PHASE_4_FIX_VERIFICATION.md](PHASE_4_FIX_VERIFICATION.md)); this document
+describes the fixed behavior.
 
 ## 1. Responsibilities
 
@@ -120,9 +123,9 @@ stateDiagram-v2
     pending_approval --> approved: operator approves
     pending_approval --> cancelled: rejected · expired · cancelled
     approved --> executing: gates pass at execution
-    approved --> cancelled: gate denied · approval expired · cancelled
+    approved --> cancelled: gate denied · approval expired or now required · cancelled
     executing --> successful: executed and verified (or simulated)
-    executing --> failed: permanent failure · attempts exhausted
+    executing --> failed: permanent failure · attempts exhausted · gate denied on retry
     executing --> rolling_back: verification failed or partial effect
     successful --> rollback_pending: operator requests rollback
     failed --> rollback_pending: operator requests rollback
@@ -134,7 +137,10 @@ stateDiagram-v2
 ```
 
 `cancelled` and `rolled_back` are final. `status_reason` (bounded vocabulary) says why a
-response was cancelled, failed or rolled back.
+response was cancelled, failed or rolled back. A permanent error while processing one
+response (a notification provider refusing a message, a lab controller refusing a
+target) fails that response (`execution_failed`, audited with the error's category); the
+worker carries on with the others.
 
 ## 5. Safety architecture
 
@@ -146,7 +152,7 @@ response was cancelled, failed or rolled back.
 | `RESPONSE_LAB_MODE` | `false` (refused in production) | No high-impact effect may run |
 | `RESPONSE_LAB_TARGETS` | empty (no wildcards accepted) | No target is allowlisted |
 | `RESPONSE_ENABLED_ACTIONS` | `monitor,alert` | High-impact actions are disabled |
-| `RESPONSE_AUTOMATIC_ACTIONS` | `monitor,alert` | Every other enabled action needs a human (`human_required`) |
+| `RESPONSE_AUTOMATIC_ACTIONS` | `monitor,alert` | Every other enabled action needs a human (`human_required`). Enabled safe actions must be listed (they never wait for a human) |
 | `RESPONSE_OPERATORS` | empty | Nobody can approve |
 
 A fresh deployment cannot modify a target: five independent defaults each deny it.
@@ -165,17 +171,26 @@ that passed and failed, and one outcome:
   the effect is recorded as `simulated` and no adapter is called;
 - `execute` — every gate passed.
 
+The approval mode the gate applies is the **governing** one
+(`governing_approval_mode`): the stricter of the mode recorded when the response was
+created and the mode configured now. Disabling an action is therefore a kill switch for
+responses already admitted or approved, and withdrawing an action's automatic approval
+applies to responses approved automatically (they are cancelled with `approval_required`:
+an approved response cannot wait again); a looser configuration never removes a
+requirement a response was created under. The governing mode is written to the response
+and stated in every gate report.
+
 | Gate | Applies to | Passes when |
 |---|---|---|
-| `action_enabled` | every response | the action's approval mode is not `disabled` |
+| `action_enabled` | every response | the governing approval mode is not `disabled` |
 | `target_valid` | every response | the target is a canonical host id |
 | `eligibility` | high impact | the decision's eligibility verdict is `eligible` |
 | `fresh_recommendation` | high impact, at admission | `observed_at` is at most `RESPONSE_DECISION_MAX_AGE_SECONDS` old |
-| `preconditions` | high impact | the threat (if any) is `open`/`investigating`; no other live control of the same action on the target; the lab knows the target (at execution) |
+| `preconditions` | high impact | the threat (if any) is `open`/`investigating`; no other live control of the same action on the target (claims of one action on one target are serialized, so concurrent workers see each other); the lab knows the target (at execution) |
 | `lab_mode` | high impact | `RESPONSE_LAB_MODE=true` |
 | `target_allowlisted` | high impact | the target is listed in `RESPONSE_LAB_TARGETS` |
 | `authorized` | every response | the acting principal holds the permission (§5.4) |
-| `approval` | high impact | not required (`automatic`), or approved and within `RESPONSE_APPROVAL_TTL_SECONDS` |
+| `approval` | high impact | not required (governing mode `automatic`), or approved and within `RESPONSE_APPROVAL_TTL_SECONDS` |
 | `idempotency` | every mutation | this worker won the claim on the response (compare-and-set) |
 | `dry_run` | every mutation | `DRY_RUN=false` and the response was not created in dry-run |
 
@@ -199,6 +214,9 @@ that only the engine calls adapter mutations.
   cancelled, expired), approval after `expires_at` (the response is expired instead).
 - At execution the approver must still hold the permission (a revoked operator's approval
   no longer counts) and the approval must be younger than the TTL.
+- Operator commands take their time from the database, like every deadline of the engine:
+  the approval window, `approved_at`, `completed_at` and `acknowledged_at` never depend on
+  the clock of the host running the command.
 
 ### 5.4 Authorization (`packages/security/authorization.py`)
 
@@ -246,17 +264,26 @@ recorded decisions. A refused operator command is audited (`authorization.denied
   existing response.
 - **Claims.** Every step that may mutate first moves the response with a compare-and-set
   on `(status, attempts)` and increments `attempts`, which acts as a fencing token: a
-  worker whose claim was taken over cannot record a result.
+  worker whose claim was taken over cannot record a result. An execution claim (and a
+  reconciliation retry) also holds a transaction-scoped advisory lock on the target and
+  action while it reads its preconditions, so two workers can never both place a control
+  of one action on one target.
 - **Order.** Claim (`executing`, pre-state captured, audited, committed) → apply with a
   fresh permit → verify against the controller's observed state → record (`successful`,
   or `rolling_back` when verification fails). Success is never recorded from the
   adapter's return value alone.
 - **Transient failures** leave the response `executing`; reconciliation retries it after
   `RESPONSE_EXECUTION_TIMEOUT_SECONDS`, up to `RESPONSE_MAX_ATTEMPTS`, re-evaluating every
-  gate (a gate that now fails ends it as `failed`, `safety_gate_denied`).
+  gate (a gate that now fails ends it as `failed`, with that gate's reason, for example
+  `action_disabled` or `safety_gate_denied`).
 - **Reconciliation** inspects responses stuck in `executing` or `rolling_back` and compares
   them with the controller by execution id, so a crash between the mutation and the
-  database update never mutates twice (§7.3).
+  database update never mutates twice (§7.3). A retry re-applies the gate with the
+  configuration in force (an action disabled meanwhile fails it, `action_disabled`). With
+  lab mode off nothing can be reconciled: the response is left as it is, warned about once
+  per execution timeout. `RESPONSE_EXECUTION_TIMEOUT_SECONDS` must be at least four times
+  `RESPONSE_ADAPTER_TIMEOUT_SECONDS` (one step's lab calls), so reconciliation never takes
+  over a step whose lab calls are still running.
 
 ## 7. Rollback
 
@@ -264,11 +291,17 @@ recorded decisions. A refused operator command is audited (`authorization.denied
 
 | Action | Pre-state captured | Rollback | Verified when |
 |---|---|---|---|
-| `rate_limit` | the target's rate-limit controls | remove this response's control | the target's rate-limit state equals the pre-state |
-| `block` | the target's block controls | remove this response's control | the block state equals the pre-state |
-| `isolate` | the target's isolation state | remove this response's quarantine | the isolation state equals the pre-state (connections dropped meanwhile are not restored) |
-| `deploy_honeypot` | the target's decoys | tear down this response's decoy | the decoys equal the pre-state (captured interactions are kept) |
+| `rate_limit` | the target's rate-limit controls | remove this response's control | this response's control is neither recorded nor in force |
+| `block` | the target's block controls | remove this response's control | as for `rate_limit` |
+| `isolate` | the target's isolation state | remove this response's quarantine | as for `rate_limit` (connections dropped meanwhile are not restored) |
+| `deploy_honeypot` | the target's decoys | tear down this response's decoy | as for `rate_limit` (captured interactions are kept) |
 | `monitor`, `alert` | — | not applicable (internal records) | — |
+
+A rollback undoes this response's change, and only that. Other controls of the action on
+the target may have been placed or may have lapsed since the pre-state was captured (a
+temporary block expires, and another response may then block again): they belong to other
+responses, are never removed by this rollback and do not decide whether it happened. They
+are recorded as evidence with the result (`pre_state`, `added_since`, `lapsed_since`).
 
 ### 7.2 Triggers and authority
 
@@ -326,18 +359,84 @@ decision and state change of the response system, with its actor.
 
 ## 9. Tests
 
-Listed in §11 of this document once implemented.
+| Suite | What it proves |
+|---|---|
+| `tests/unit/execution` | The state machine (every one of the 121 status pairs), the action registry bound to Phase 3's domain, identities, the error taxonomy, every gate denying alone, permits only from `execute`, the governing approval mode, and static guarantees: only the gate refers to the permit token, only the engine calls `issue_permit` and adapter mutations, and the engine imports no remote-execution capability |
+| `tests/unit/response_engine` | The simulated lab (idempotent apply and remove, permits, inventory, restart), the log provider, and the settings: safe defaults, exact-id allowlist, never-automatic actions, safe actions automatic or disabled, the execution timeout against the adapter timeout, configuration fingerprint |
+| `tests/unit/security` | Roles and permissions, principals, self-approval, redaction and bounds of audit entries |
+| `tests/unit/observability/test_monitoring_config.py` | The dashboard's response panels use exported metrics; Prometheus scrapes port 9109 |
+| `tests/integration/response_engine` (PostgreSQL 17 and the Supabase image) | Intake from real Phase 3 decisions, idempotency over 1/2/10 cycles and concurrent engines, every safe effect, each gate alone, approvals (authorization, self-approval, races, expiry, revocation), the configuration in force governing admitted responses, concurrent workers and conflicting controls, rollback of every action, compensation, crash recovery at all five points, the audit trail (append-only, redaction, lineage, concurrency), the worker at production log level, the operator CLI run as real processes (one JSON result on stdout, refusals audited) |
+| `tests/e2e/test_phase4_pipeline.py` | Real immune engine and response worker: a final anomaly delivered three times becomes one decision and one response, approved, executed in the lab once, verified and rolled back, under one trace id; PostgreSQL stopped between the lab mutation and the status update; the worker killed inside the lab call; Kafka stopped |
+| `tests/e2e/test_full_chain.py::test_http_events_become_audited_dry_run_responses` | Events posted over HTTP through the real API, normalizer, feature generator, fusion and immune engine become one dry-run response per actionable decision; the default configuration denies containment; the request's trace id reaches every response and audit entry |
+
+Every mutation in every test is against the simulated controller, in memory or in a
+temporary file: nothing outside the test database, broker and temporary directories
+changes.
 
 ## 10. Configuration and operation
 
-Listed in §12 once implemented.
+Every setting is listed in [DEVELOPMENT.md](DEVELOPMENT.md#response-engine-phase-4) and
+in `.env.example`. Start-up refuses: lab mode in production or without a state file;
+wildcards, patterns or subnets in the allowlist; `block`, `isolate` or `deploy_honeypot`
+in `RESPONSE_AUTOMATIC_ACTIONS`; an enabled safe action that is not automatic; an
+execution timeout shorter than four adapter timeouts.
 
-## 11. Open decisions
+```bash
+python -m apps.response_engine run                     # the worker (health, metrics: 9109)
+python -m apps.response_engine list --status pending_approval
+python -m apps.response_engine show <response-id>      # lineage, gate report, audit trail
+python -m apps.response_engine approve <response-id> --actor alice --reason "Lab drill 42 reviewed"
+python -m apps.response_engine reject <response-id> --actor alice --reason "False positive"
+python -m apps.response_engine cancel <response-id> --actor alice --reason "Not needed anymore"
+python -m apps.response_engine rollback <response-id> --actor alice --reason "Drill finished"
+python -m apps.response_engine ack-alert <alert-id> --actor alice
+```
+
+Exit codes: 0 success, 1 refused (authorization, state) or failed, 2 bad configuration.
+Commands only record decisions; the worker performs every change after the gate.
+
+- **Compose.** `response-engine` in the `app` profile (`docker compose --profile app up -d
+  response-engine`); health on 9109 inside the compose network. Lab mode is not meant for
+  that read-only container: the simulated lab's state needs a writable volume.
+- **Health.** `/health` (process), `/ready` (a cycle succeeded and the database answers;
+  reports `dry_run`, `lab_mode` and `config_version`), `/metrics`.
+- **Metrics** (low-cardinality labels only): `adis_response_created_total{action}`,
+  `adis_response_transitions_total{action,status}`, `adis_response_effects_total`,
+  `adis_response_gate_denials_total{gate}`, `adis_response_verifications_total`,
+  `adis_response_reconciled_total`, `adis_response_transient_failures_total`,
+  `adis_response_execution_seconds`, `adis_response_cycle_seconds`,
+  `adis_response_status{status}`, `adis_response_dry_run`, `adis_response_lab_mode`.
+  Prometheus job `adis-response-engine`; the Grafana dashboard has a Phase 4 row.
+- **Logs.** One JSON line per state change with `response_id`, `decision_id`,
+  `response_action`, `status`, `dry_run`, `approval_mode`, `trace_id`, `host_id` and
+  `threat_id`; one cycle summary when a cycle did work.
+
+## 11. Open decisions and limits
 
 - **OD-35 Response events on Kafka.** `adis.responses` stays empty in Phase 4; publishing
   response lifecycle events (an outbox over `audit_log` or `response_actions`) belongs to
   Phase 5 with its consumer, the API's WebSocket.
+- **OD-36 Calibration retirement and pending responses.** An eligibility verdict is
+  immutable, so a calibration retired after a decision does not stop responses that relied
+  on it. Retirement does not distinguish "superseded by a newer calibration" from "found
+  wrong"; re-checking at execution needs that distinction first.
+- **OD-37 Rollback authority for isolation.** Only an admin can approve an isolation, but
+  an analyst (`responses:rollback`) can undo it. Whether undoing a quarantine needs the
+  same authority is a policy decision.
+- **Monitoring requests have no consumer yet.** `increase_monitoring` records the host's
+  enhanced observation; nothing in ADIS changes its collection from it (no such mechanism
+  exists). The dashboard (Phase 5) is its first reader.
+- **Operator identity.** The CLI authenticates nobody beyond the database credentials;
+  the worker re-checks every approver against its own `RESPONSE_OPERATORS`. Binding actors
+  to Supabase Auth is Phase 5 work.
+- **External notification providers.** Only the internal `log` provider exists. An
+  external one would be called inside the response's transaction, so a commit failure
+  after delivery would deliver again; it should use the deterministic notification id as
+  its idempotency key.
 - **Alert grouping.** One alert per response; grouping by threat and notification
   suppression are dashboard and Phase 6 work.
 - **Real lab controller.** Only the simulated controller exists; no isolated lab network
   has been provisioned.
+- **Audit retention.** `RESPONSE_AUDIT_RETENTION_DAYS` records the intended period; no
+  deletion job exists (OD-15). The order that works is in
+  [DATA_MODEL.md](DATA_MODEL.md#retention).

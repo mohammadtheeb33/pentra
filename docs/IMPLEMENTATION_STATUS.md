@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-09-27
+Last updated: 2026-10-02
 
 ## Phase overview
 
@@ -17,7 +17,7 @@ streaming) are now Phase 1, and detection is Phase 2.
 | 1 | Foundations and ingestion pipeline: configuration, structured logging and metrics, event envelope and canonical schema, database and migrations, Redis, Kafka transport, ingestion API, endpoint agent, agent registry, normalization and storage | ✅ Passing on PostgreSQL 17 and the Supabase Postgres image, verified end to end on 2026-09-26 ([report](PHASE1_VERIFICATION_REPORT.md), [audit](PHASE_0_1_AUDIT.md), [remediation](PHASE_0_1_REMEDIATION.md)). Also verified on the owner's hosted Supabase project (migrations at head, database suite in session and transaction pooler modes, normalizer suite). |
 | 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data) and production throughput remain unverified. The pipeline was exercised on the hosted Supabase project on 2026-09-30 (functionally correct, but about 0.16 events per second from the development machine; [follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). |
 | 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
-| 4 | Response execution: recommendation hand-off (OD-33), response engine, dry-run executor, lab allowlist (OD-6), action audit | ⬜ Not started |
+| 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. |
 | 5 | API and dashboard: REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
 | 6 | Evaluation and hardening: decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
 
@@ -793,13 +793,88 @@ document is kept unchanged as evidence of the state before the fixes.
 | Cluster lineage across runs (OD-30), threat status workflow (OD-29) | Investigation workflow |
 | Threat and decision endpoints | Phase 5 |
 
-## Phase 4: response execution ⬜
+## Phase 4: adaptive response engine ✅
+
+Scope, as defined by the owner's Phase 4 prompts: preflight (4.0), response engine core
+(4.1), safe response actions (4.2), high-impact safety architecture (4.3), rollback and
+recovery (4.4) and the audit trail (4.5). The execution eligibility interlock, ground-truth
+labels and detection calibration were added first (2026-10-01,
+[EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)). The architecture note and runtime
+guide is [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
+
+The [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02) found **PARTIAL, not ready for Phase
+5**: two high, six medium and six low findings, none of them a way to change anything
+outside ADIS by default. All were fixed the same day, and two more were found and fixed
+while verifying; see the [fix verification](PHASE_4_FIX_VERIFICATION.md). The audit is
+kept unchanged as evidence of the state before the fixes.
+
+### 4.0 Preflight
 
 | Deliverable | Location | Status |
 |---|---|---|
-| Recommendation hand-off from `policy_decisions` (OD-33) | `apps/immune_engine`, `apps/response_engine` | ⬜ Not started |
-| Response engine service, dry-run executor, lab allowlist (OD-6), action audit persistence | `apps/response_engine` | ⬜ Not started |
-| Executing learned recommendations (OD-32: reward trade-off, authority of a DQN) | `apps/response_engine` | ⬜ Not started; only DQN decisions without gate violations could ever qualify |
+| Input contract (authoritative rule decision and its eligibility verdict), action domain (Phase 3's, no new action), safety levels, approval modes, DRY_RUN, lab mode, allowlist, idempotency, rollback and audit strategies, Kafka and database boundaries | [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md) §1–§8 | ✅ |
+| Hand-off decision (OD-33): PostgreSQL intake, not Kafka | RESPONSE_ENGINE.md §2, ARCHITECTURE.md §11 | ✅ Resolved |
+
+### 4.1 Response engine core
+
+| Deliverable | Location | Status |
+|---|---|---|
+| One state model (11 statuses, explicit transitions, invalid ones raise) | `packages/execution/states.py` | ✅ |
+| Response contract: context, effects, results, verification, the action registry (exact Phase 3 names only) | `packages/execution/contracts.py`, `plans.py` | ✅ |
+| Error taxonomy (11 categories, only `transient` retried) | `packages/execution/errors.py` | ✅ |
+| DRY_RUN enforced centrally: mutation permits only the gate can mint | `packages/execution/safety.py` | ✅ |
+| Approval modes (`automatic`, `human_required` by default, `disabled`); the stricter of the recorded and the configured mode governs | `packages/execution/safety.py`, `ResponseEngineSettings` | ✅ (fixed: P4-002) |
+| Persistence and idempotency: UNIQUE `(decision_id, generation)` and `idempotency_key`, compare-and-set with an attempt fence | migration `b8e1f4c2d7a9`, `packages/database/repositories/responses.py` | ✅ |
+| Worker with health, readiness and metrics; operator CLI | `apps/response_engine` | ✅ (fixed: P4-001, P4-010, P4-015, P4-016) |
+
+### 4.2 Safe response actions
+
+| Deliverable | Location | Status |
+|---|---|---|
+| `log_event` (defensive journal), `create_alert`, `notify_operator` (provider protocol; internal `log` provider; external delivery never in dry-run), `increase_monitoring` (internal record) | `apps/response_engine/effects.py`, `notifications.py` | ✅ Each idempotent and verified by reading its record back |
+| Enabled safe actions never wait for a human (configuration refuses it) | `ResponseEngineSettings` | ✅ (fixed: P4-009) |
+
+### 4.3 High-impact safety architecture
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Central gate: action enabled, target valid, eligibility, fresh recommendation, preconditions, lab mode, allowlist, authorization, approval, claim, DRY_RUN | `packages/execution/safety.py`, `apps/response_engine/engine.py` | ✅ |
+| Safe defaults: DRY_RUN on, lab mode off (refused in production), empty allowlist (no wildcard, pattern or subnet), high-impact actions disabled, no operator | `ResponseEngineSettings` | ✅ Five gates deny on a fresh deployment |
+| Approvals: one per response, roles (isolation needs an admin), no self-approval, no double approval, expiry, approver re-checked at execution | `packages/execution/operations.py`, `packages/security/authorization.py` | ✅ (fixed: P4-002, P4-012) |
+| Lab adapter protocol and the simulated controller (no command, socket or container) | `apps/response_engine/lab.py` | ✅ Only controller |
+| Conflicting controls serialized per target and action across workers | `ResponseRepository.lock_target` | ✅ (fixed: P4-004) |
+
+### 4.4 Rollback and recovery
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Reversibility per action, pre-state committed before the mutation, explicit verified rollback, compensation only after a failed verification or a partial effect, operator and emergency rollback with their permissions | `apps/response_engine/engine.py`, `effects.py` | ✅ (fixed: P4-005) |
+| Crash recovery at five points and reconciliation by execution id | `apps/response_engine/engine.py` | ✅ (fixed: P4-013, P4-014) |
+
+### 4.5 Audit trail
+
+| Deliverable | Location | Status |
+|---|---|---|
+| `adis.audit_log`: append and read only; triggers refuse UPDATE, DELETE and TRUNCATE except in a retention transaction; 24 event types; redacted, bounded metadata; configuration version; written in the change's transaction | `packages/security/audit.py`, `packages/database/repositories/audit.py`, migration `b8e1f4c2d7a9` | ✅ |
+| Lineage from the security event to the rollback under one trace id | integration and end-to-end tests | ✅ |
+
+### Runtime, tests and documentation
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Compose service, Prometheus job, Grafana row | `docker-compose.yml`, `infrastructure/` | ✅ (fixed: P4-008); the image itself could not be built in the verification environment (see the fix verification's limits) |
+| Tests | `tests/unit/execution`, `tests/unit/response_engine`, `tests/unit/security`, `tests/integration/response_engine`, `tests/e2e/test_phase4_pipeline.py`, `tests/e2e/test_full_chain.py` | ✅ See the [fix verification](PHASE_4_FIX_VERIFICATION.md) for the counts |
+| Documentation | RESPONSE_ENGINE, EXECUTION_ELIGIBILITY, ARCHITECTURE, DATA_MODEL, DEVELOPMENT, README | ✅ (fixed: P4-007) |
+
+### Deferred beyond Phase 4
+
+| Item | Where it belongs |
+|---|---|
+| Response events on Kafka (OD-35) and response or approval endpoints | Phase 5, with the API's WebSocket and user authentication |
+| Executing learned recommendations | Not before OD-32 is decided (the reward trade-off, whether a DQN may ever be authoritative). The response engine reads authoritative rule decisions only, never a shadow DQN decision; only DQN decisions without gate violations could ever qualify |
+| A controller for a real, isolated lab network | When such a lab is provisioned (OD-6, still open part) |
+| Calibration retirement and pending responses (OD-36); rollback authority for isolation (OD-37) | Owner decisions |
+| Audit and response retention job | OD-15 |
 
 ## Known gaps and debt
 
@@ -815,13 +890,22 @@ document is kept unchanged as evidence of the state before the fixes.
   event and no retention job exists. Run the workers near the database, reduce round trips,
   and build retention before real data ([AUDIT_FOLLOW_UP_REPORT.md](AUDIT_FOLLOW_UP_REPORT.md)).
 - **Host binding (OD-34).** Clients listed in `API_INGEST_CLIENT_HOSTS` can only write their
-  hosts. Unlisted clients (connectors) may still name any host, and Phase 4 should not act
-  on one client's telemetry alone.
+  hosts. Unlisted clients (connectors) may still name any host; the eligibility interlock
+  makes an active response ineligible when any event of its evidence came from such a
+  client (`UNTRUSTED_SOURCE_IN_EVIDENCE`).
+- **Phase 4 limits.** Only the simulated lab controller exists: nothing has been executed
+  against a real lab network. Operators are configuration (`RESPONSE_OPERATORS`) and the
+  CLI authenticates nobody beyond the database credentials (Phase 5 binds them to Supabase
+  Auth). Monitoring requests have no consumer yet. Responses are not published to Kafka
+  (OD-35). The audit trail has no retention job (OD-15). Only the internal `log`
+  notification provider exists.
 - Open architectural decisions: see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt).
-  Resolved: OD-1, OD-2, OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23,
-  OD-24, OD-28, OD-30 and OD-34. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
-  OD-32 (the reward trade-off and DQN authority remain). New: OD-33 (recommendation
-  hand-off to Phase 4).
+  Resolved: OD-1, OD-2, OD-6 (the lab declaration and allowlist; verifying real isolation
+  remains), OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23, OD-24, OD-28,
+  OD-30, OD-33 and OD-34. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
+  OD-32 (the reward trade-off and DQN authority remain). New: OD-35 (response events on
+  Kafka), OD-36 (calibration retirement and pending responses), OD-37 (rollback authority
+  for isolation).
 - Grafana alerting rules do not exist yet (Phase 6); the dashboard does.
 - Dead-letter replay tooling does not exist yet (OD-13).
 - The Redis rate limiter uses fixed windows, which allow a burst of up to twice the
@@ -832,8 +916,6 @@ document is kept unchanged as evidence of the state before the fixes.
   still to come (OD-11).
 - `supabase/config.toml` does not exist yet. Run `supabase init` once the Supabase CLI is
   installed.
-- The lab allowlist setting for response actions is not defined (OD-6). Until it is,
-  `DRY_RUN` must stay `true`.
 - Feature extraction limits affecting model evaluation:
   - the allowed lateness is static: reordering beyond it, for example after an
     upstream backlog, makes vectors miss events. These are counted (`late`), never
@@ -890,13 +972,14 @@ document is kept unchanged as evidence of the state before the fixes.
   - asset criticality comes from configuration (no inventory);
   - `known_threat` is set by analysts only (no automatic recognition);
   - the DQN's response success rate is the training prior, because nothing executes.
-  Recommendations are persisted, not published (OD-33). Threat status changes are
-  unjournaled (OD-29).
+  Recommendations are persisted, not published; the response engine reads them from
+  PostgreSQL (OD-33). Threat status changes are unjournaled (OD-29).
 - Policy-evaluation rate gates compare point estimates with fixed tolerances (only the
   reward gate is statistical); partial overlap of historical training and evaluation
   data cannot be detected from the recorded fingerprint.
-- Settings reserved for later phases include `SUPABASE_ANON_KEY`, `AuthSettings` and
-  `DRY_RUN`. Registry services now use the Supabase URL, backend key and bucket.
+- Settings reserved for later phases include `SUPABASE_ANON_KEY` and `AuthSettings`.
+  `DRY_RUN` is now the response engine's global switch. Registry services use the
+  Supabase URL, backend key and bucket.
 
 ## Local environment (current development machine)
 
@@ -917,6 +1000,9 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-10-02 | Phase 4 audit and fixes. The [audit](PHASE_4_AUDIT.md) (kept as pre-fix evidence) found PARTIAL: 0 critical, 2 high, 6 medium, 6 low, each confirmed by a probe. Fixes ([report](PHASE_4_FIX_VERIFICATION.md)), each with a regression test that fails on the old code: worker crash at INFO (reserved log key); the configured approval mode now governs admitted responses (kill switch, `approval_required`); execution claims serialized per target and action; rollback verified by the response's own control; permanent per-response errors fail that response; settings refuse human-required safe actions and an execution timeout under 4 × the adapter timeout; operator commands use the database clock and print only their result; stuck responses no longer flood logs with lab mode off; the status gauge resets emptied statuses; the Supabase fidelity test covers every table and CI runs the Phase 4 suite on the Supabase image; compose service, Prometheus job and Grafana row. New tests: `tests/e2e/test_phase4_pipeline.py` (full lab path with duplicate delivery, PostgreSQL stopped after a lab mutation, worker killed mid-execution, Kafka stopped), a response run in `test_full_chain.py`, `tests/integration/response_engine/test_cli.py`. Docs: RESPONSE_ENGINE (§9, §10), ARCHITECTURE (OD-6 and OD-33 resolved; OD-35 to OD-37), DATA_MODEL (Phase 4 tables, retention order), DEVELOPMENT, README, this file. Verification: at `daa0521`, unit 4,221 passed (2 Windows-only skips); integration 333 passed (3 Supabase-role skips on plain PostgreSQL) on PostgreSQL 17, Kafka 3.9.1 and Redis 7.4 with `ADIS_REQUIRE_SERVICES=1`; 15 end-to-end passed; database and response engine suites on the Supabase image 263 passed in each pooler mode; lint, format, strict mypy and pip check clean. |
+| 2026-10-02 | Phase 4 implementation (commit `1830bec`): `apps/response_engine` (worker, effects, simulated lab, notifications, operator CLI), `packages/execution` (contracts, state machine, plans, central safety gate, identities, operations), `packages/security` (authorization, audit contract), migration `b8e1f4c2d7a9` (responses, approvals, safe-effect records, append-only audit log), `ResponseEngineSettings` (`RESPONSE_*`), RESPONSE_ENGINE.md. |
+| 2026-10-01 | Execution eligibility interlock before Phase 4: `packages/response/eligibility.py` (`eligibility-v1`), ground-truth labels and detection calibration (`packages/calibration`, `ml/datasets`, `ml/evaluation/calibration`), migration `a7d3c9e1f2b4`, the immune engine records a verdict per decision; `IMMUNE_CALIBRATION_ENVIRONMENT`, `IMMUNE_ACTION_TRUSTED_CLIENTS`; EXECUTION_ELIGIBILITY.md. |
 | 2026-09-30 | Audit follow-up ([report](AUDIT_FOLLOW_UP_REPORT.md)) after a cross-layer review of Phases 1-3. **CI:** the service jobs had never run a test (mask command written into `$GITHUB_ENV`); fixed, plus a missing `TEST_REDIS_URL` in the end-to-end step. **Host binding (OD-34):** `API_INGEST_CLIENT_HOSTS` restricts a client to its hosts (`422 host_mismatch`); start-up fails on unknown clients and, in staging and production, on an unlisted `agent-<uuid>` client. **Tests:** `tests/e2e/test_full_chain.py` runs API, normalizer, feature generator, fusion and immune engine together from HTTP; 34 unit tests for host binding. **Measured on the hosted Supabase project:** migrated to head; about 0.16 events per second from the development machine; data growth and the only working retention order documented (OD-15). **Documentation:** dated status updates on the three audit documents (findings and verdicts unchanged), API, agent, architecture, data model and development guides. Unit tests 3,764; 223 integration passed (3 skipped: Supabase roles) and 10 end-to-end passed on PostgreSQL 17, Kafka 3.9.1 and Redis 7.4 with `ADIS_REQUIRE_SERVICES=1`; lint, format and strict mypy clean. |
 | 2026-09-27 | Phase 3 audit and remediation. The [audit](PHASE_3_AUDIT.md) (kept as pre-fix evidence) found FAIL: 1 critical, 4 high, 5 medium, 4 low. Fixes ([report](PHASE_3_REMEDIATION_REPORT.md)): immune engine worker `python -m apps.immune_engine run` (strict `detector.anomaly_fused` v1 intake, verification against `anomaly_results`, per-host join-or-open threats with `threat_anomalies` lineage, authoritative rule and shadow DQN decisions in append-only `policy_decisions` with input sources and gate violations, at-least-once offsets, bounded retries, quarantine, health/metrics on 9108, compose, Prometheus, Grafana); migration `9c4e2b7a1d35` (also `cluster_noise`); `ImmuneSettings` (`IMMUNE_*`); `packages/immune`; `packages/response/gates.py`; `packages/dqn/observation.py` and the encoding in DQN artifacts. **Behavior changes:** RL episode ends are truncations (`terminated` always false, reason in `info["truncation"]`); the simulator draws false immune-memory matches on benign bursts and takes its signals and severity weights from `SimulationConfig`. New toy DQN learning test. Reference DQN and evaluation regenerated (still rejected by the default gates). Docs: IMMUNE_ENGINE.md; THREATS, CLUSTERING, REINFORCEMENT_LEARNING, DQN, POLICY_EVALUATION, ARCHITECTURE (OD-32 updated, OD-33), DATA_MODEL, DEVELOPMENT and this file restructured by the Phase 3 scope. Verification: 3,730 unit, 223 PostgreSQL 17, 226 Supabase image, 10 Storage and 7 E2E tests pass (5 environment skips); 18/18 remediation mutations caught. |
 | 2026-09-27 | Phase 4 (owner's request): rule-versus-DQN policy evaluation `ml/evaluation/policies`. Both policies play identical scenarios; the six requested measures plus unsafe actions and missed attack steps; a paired bootstrap bound on reward. Configurable, fingerprinted acceptance gates with strict defaults. JSON and Markdown reports (create-only). `gate_version` and the CLI `python -m ml.evaluation.policies`. **Behavior change:** DQN `train_registered` now stops at a sealed artifact in `training`; only passing the gates makes a candidate, and failing marks the version failed. Nothing activates a model. 103 unit, 7 gating and 2 Storage/CLI tests; 18 mutations caught; earlier DQN tests updated for the new lifecycle. Docs: POLICY_EVALUATION.md. |

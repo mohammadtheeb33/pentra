@@ -17,6 +17,8 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `f6f3db091eeb` | `threats`, `threat_events`, lifecycle/range/format constraints, identity and aggregate guard trigger, event foreign keys and RLS |
 | `1f2c3adc231c` | `cluster_runs`, `clusters`, `cluster_members` (immutable clustering snapshots, one cluster per run per anomaly), `threats.cluster_id` foreign key and index, RLS |
 | `9c4e2b7a1d35` | `threat_anomalies` (threat lineage), `policy_decisions` (recommendation-only decisions), `cluster_noise` (noise per clustering run), the `adis.guard_append_only()` update trigger on all three, RLS |
+| `a7d3c9e1f2b4` | `event_labels` (ground truth, append-only), `detection_calibrations` (forward-only lifecycle, one approved per fusion version and environment), `execution_eligibility` (one immutable verdict per decision), RLS ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)) |
+| `b8e1f4c2d7a9` | Phase 4: `response_actions`, `response_approvals`, `defensive_events`, `alerts`, `operator_notifications`, `monitoring_requests`, the append-only `audit_log` and its guard triggers, the intake index `ix_policy_decisions_actionable`, RLS ([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)) |
 
 ## Model registry tables
 
@@ -156,20 +158,33 @@ extremely selective while staying a few pages in size.
 - **The single-table delete above is only valid while nothing references the rows.**
   Since Phase 2 and 3, `anomaly_results`, `threat_events` and `threats` reference
   `security_events` with `RESTRICT`, and `policy_decisions`, `threat_anomalies` and the
-  cluster tables reference `anomaly_results` and `threats` the same way. A retention pass
-  over the whole schema must delete in this order (verified on 2026-09-30 in a
-  rolled-back transaction on the real schema: no foreign-key violation; 240 events, 240
-  vectors, 60 anomalies, 60 decisions and one threat took 0.05 s on local PostgreSQL 17):
+  cluster tables reference `anomaly_results` and `threats` the same way. Since the
+  eligibility interlock and Phase 4, `execution_eligibility`, `response_actions` and the
+  records of the responses' effects reference decisions, anomalies and threats, and
+  `event_labels` references `security_events`. A retention pass over the whole schema must
+  delete in this order (verified on 2026-10-02 in a rolled-back transaction on PostgreSQL
+  17 with the data of the full-chain end-to-end test: no foreign-key violation, while the
+  earlier order, starting with `policy_decisions`, now fails):
 
-  1. `policy_decisions` older than the cut-off (`observed_at`);
-  2. `cluster_runs` older than the cut-off (cascades clusters, members and noise);
-  3. `threats` whose `last_seen` is older than the cut-off (cascades `threat_events` and
+  1. the records of responses: `operator_notifications`, then `alerts`,
+     `defensive_events`, `monitoring_requests` and `response_approvals`;
+  2. `response_actions`;
+  3. `execution_eligibility`;
+  4. `policy_decisions` older than the cut-off (`observed_at`);
+  5. `cluster_runs` older than the cut-off (cascades clusters, members and noise);
+  6. `threats` whose `last_seen` is older than the cut-off (cascades `threat_events` and
      `threat_anomalies`). A threat with any newer event keeps all its events, so its old
      `security_events` cannot be pruned before the threat is;
-  4. `anomaly_results` that are already published (`published_at IS NOT NULL`): pending
+  7. `anomaly_results` that are already published (`published_at IS NOT NULL`): pending
      results are the outbox and must never be deleted;
-  5. `feature_vectors`;
-  6. `security_events`, last.
+  8. `feature_vectors`;
+  9. `event_labels` (only with their labelled data set: calibrations were measured on
+     them);
+  10. `security_events`, last.
+
+  `audit_log` has no foreign key and outlives the rows it describes. Its own retention
+  must run in a transaction that sets `adis.audit_retention = 'on'`; otherwise its
+  triggers refuse `DELETE` and `TRUNCATE` (§ Response engine below).
 
   Volume: about 13 KB per event across the six tables (measured on 400 events, indexes
   and page overhead included) and up to about 20 KB on a 40-event sample, so roughly
@@ -332,6 +347,59 @@ Alembic revision `9c4e2b7a1d35` adds the tables the immune engine writes
   count and the DQN's own history) and a threat's decisions (partial, `threat_id IS NOT
   NULL`).
 
+## Execution eligibility, labels and calibrations
+
+Revision `a7d3c9e1f2b4`, before Phase 4 (the interlock between recommendations and
+execution). `event_labels` holds one ground-truth label per stored event (append-only);
+`detection_calibrations` holds measured calibrations whose measurements never change and
+whose lifecycle only moves forward (`candidate → approved → retired`, at most one approved
+per fusion version and environment); `execution_eligibility` holds the immune engine's
+verdict on every authoritative decision (one row per decision, a trigger refuses updates;
+CHECKs make `eligible` true exactly for an active response without blockers, with a
+calibration). See [EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md).
+
+## Response engine (Phase 4)
+
+Revision `b8e1f4c2d7a9` adds the tables the response engine writes
+([RESPONSE_ENGINE.md](RESPONSE_ENGINE.md)). Foreign keys are all `RESTRICT`.
+
+`adis.response_actions`: one row per response, its current state.
+
+- Identity: UNIQUE `(decision_id, generation)` (one response per authoritative decision
+  and generation) and UNIQUE `idempotency_key` (64 hex characters).
+- References `policy_decisions`, `anomaly_results` and `threats` (nullable).
+- CHECKs: the action domain and its impact (`high` exactly for `rate_limit`,
+  `deploy_honeypot`, `block`, `isolate`); the eleven statuses; the approval modes; a
+  cancelled response says why; `pending_approval` only for `human_required`, with an
+  expiry; an approved human-required response names its approver; dry-run and safe
+  responses never enter a rollback status; `rollback_pending` names its requester;
+  finished responses have `completed_at`; every JSON column is an object.
+- Indexes: work queue (partial, the six work statuses), host and time, target and action
+  (high impact), threat.
+
+`adis.response_approvals`: at most one human decision per response (UNIQUE), with the
+approver, role, decision, reason (10–1,000 characters) and versions; a trigger refuses
+updates.
+
+The records of the safe effects, each UNIQUE per response (ids derived from it):
+`defensive_events` (append-only), `alerts` (only acknowledgement changes),
+`operator_notifications` (UNIQUE per response, kind and provider; only the delivery
+status changes) and `monitoring_requests`.
+
+`adis.audit_log`: the append-only accountability record.
+
+- `seq` (identity) orders entries; actor type and id (`system:` exactly for system
+  actors, CHECK), event type, resource, request, trace, threat, decision, response and
+  host ids, states before and after, metadata and configuration version.
+- No foreign key: an audit entry must outlive the rows it describes.
+- Triggers refuse `UPDATE`, and refuse `DELETE` and `TRUNCATE` unless the transaction set
+  `adis.audit_retention = 'on'` (the retention hook). The table owner can still disable
+  triggers: this protects against application code and mistakes, it is not
+  cryptographic immutability.
+
+`ix_policy_decisions_actionable` (partial: rule decisions other than `no_action`) serves
+the response engine's intake.
+
 ## Access control
 
 - Every table has **row-level security enabled with no policies**.
@@ -339,10 +407,10 @@ Alembic revision `9c4e2b7a1d35` adds the tables the immune engine writes
   unaffected. Any other role is denied by default, so the tables stay closed even if the
   `adis` schema were ever exposed through the Data API.
 - Verified on the Supabase Postgres image (`tests/integration/database/test_supabase_roles.py`):
-  `anon` and `authenticated` have no privilege on the `adis` schema or its tables
-  (every ADIS table, including `threats`, `threat_events`, `threat_anomalies`,
-  `policy_decisions` and `cluster_noise`), and
-  reading `adis.security_events` as either role fails with "permission denied".
+  `anon` and `authenticated` have no privilege on the `adis` schema or its tables, and
+  reading `adis.security_events` as either role fails with "permission denied". The
+  test takes its tables from the models, so every new table (the Phase 4 tables and
+  `audit_log` included) is checked without editing it.
   `adis.alembic_version` also has RLS (revision `5b8e2c4f1a93`), so every table in the
   schema denies other roles by default, as Supabase's security advisor expects.
 - A least-privilege `adis_app` role (OD-11) will need explicit grants and policies.

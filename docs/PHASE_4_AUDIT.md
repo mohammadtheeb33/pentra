@@ -10,6 +10,13 @@ changed while collecting it; temporary probe tests were written, run and deleted
 their results are quoted below. The fixes are reported in
 [PHASE_4_FIX_VERIFICATION.md](PHASE_4_FIX_VERIFICATION.md).
 
+> **Status update (2026-10-02).** All fourteen findings were fixed the same day, each
+> with a regression test that fails on the code audited here, and two more were found
+> and fixed while verifying (ADIS-P4-015, ADIS-P4-016). Phase 4 then passed the full
+> verification, including new end-to-end tests with real outages
+> ([fix verification](PHASE_4_FIX_VERIFICATION.md)). The verdict below
+> (**PARTIAL, not ready for Phase 5**) is the verdict at audit time.
+
 ## Executive Summary
 
 **Overall: PARTIAL. Ready for Phase 5: NO.**
