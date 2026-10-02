@@ -1,11 +1,11 @@
-"""Async Redis access: namespaced keys, expiring JSON values, window counters, health."""
+"""Async Redis access: namespaced keys, expiring (and versioned) JSON values, windows, health."""
 
 import asyncio
 import json
 import logging
 import re
 import time
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass
 from typing import Final, Protocol, Self, cast
 
@@ -40,6 +40,30 @@ if used == cost then redis.call('PEXPIRE', KEYS[1], ARGV[3]) end
 local ttl = redis.call('PTTL', KEYS[1])
 if ttl < 0 then ttl = tonumber(ARGV[3]) end
 return {1, used, ttl}
+"""
+
+# Atomically: store a JSON value that carries a numeric "version", unless the key already
+# holds an equal or newer version. A fence (a revision about to be committed) blocks every
+# older value and yields to a value of its own version. Anything undecodable, or without a
+# numeric version, counts as absent. Returns 1 when stored, 0 when refused.
+_SET_VERSIONED: Final = """
+local current = redis.call('GET', KEYS[1])
+local version = tonumber(ARGV[2])
+if current then
+  local ok, held = pcall(cjson.decode, current)
+  if ok and type(held) == 'table' and type(held['version']) == 'number' then
+    local stored = held['version']
+    if ARGV[4] == 'fence' then
+      if stored >= version then return 0 end
+    elseif held['fence'] == true then
+      if stored > version then return 0 end
+    elseif stored >= version then
+      return 0
+    end
+  end
+end
+redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[3])
+return 1
 """
 
 
@@ -105,6 +129,8 @@ class RedisClient:
     - Keys are ``<REDIS_KEY_PREFIX>:<namespace>:<part>:...``. Parts are validated, so
       input such as a client id cannot forge another namespace's key.
     - Values are JSON and **always** expire: Redis holds cache and transient state only.
+    - :meth:`set_json_versioned` never replaces a value with an older version, so a cache
+      filled from an old read cannot overwrite a newer one.
     - Commands have connect and socket timeouts (``REDIS_*_TIMEOUT_SECONDS``). Dropped
       connections are re-established transparently, with a couple of quick retries.
     - Failures surface as :class:`RedisUnavailableError`, so callers can degrade.
@@ -170,6 +196,43 @@ class RedisClient:
         await self._call(
             self._connection.set(self.key(*parts), payload, px=max(1, round(ttl_seconds * 1000)))
         )
+
+    async def set_json_versioned(
+        self,
+        *parts: str,
+        value: Mapping[str, JsonValue],
+        version: int,
+        ttl_seconds: float,
+        fence: bool = False,
+    ) -> bool:
+        """Store ``value`` unless the key holds an equal or newer version (atomic).
+
+        The stored document is ``value`` with ``version`` (and ``fence: true`` for a
+        fence) set. A fence of version *n* refuses every value older than *n* and yields
+        to a value of version *n*: a writer fences a revision before committing it, so a
+        reader still holding the previous revision cannot cache it afterwards. Returns
+        whether the value was stored.
+        """
+        if ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be positive: Redis only holds transient data")
+        if isinstance(version, bool) or version < 0:
+            raise ValueError("version must be a non-negative integer")
+        document: dict[str, JsonValue] = {**value, "version": version}
+        if fence:
+            document["fence"] = True
+        payload = json.dumps(document, separators=(",", ":"))
+        reply: object = await self._call(
+            self._connection.eval(
+                _SET_VERSIONED,
+                1,
+                self.key(*parts),
+                payload,
+                version,
+                max(1, round(ttl_seconds * 1000)),
+                "fence" if fence else "value",
+            )
+        )
+        return bool(reply)
 
     async def delete(self, *parts: str) -> bool:
         """Delete the key under ``parts``; whether it existed."""

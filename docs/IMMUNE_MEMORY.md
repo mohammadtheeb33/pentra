@@ -408,6 +408,34 @@ its fence leaves only the fence, which makes lookups read Supabase until it expi
   database read (single flight). Across processes the volume (one lookup per new
   decision on a threat) does not justify a distributed lock.
 
+### 5.5 Code and tests
+
+- `RedisClient.set_json_versioned` (shared client, `packages/redis`): the atomic Lua
+  compare-and-set every cache write uses; values never go back a version, a fence
+  blocks older values and yields to its own revision, garbage counts as absent.
+- `packages/immune_memory/cache.py`: `CachedMemory` (the strict document: value,
+  negative value or fence), `MemoryCache` (`get`, `put`, `fence`, `discard`; keys
+  through `cache_parts`).
+- `apps/immune_engine/memory.py`: `MemoryStore.read` (cache-aside, corrupt values
+  discarded, Redis outage → Supabase, single flight), `MemoryStore.write` (one
+  transaction; fence before, refresh after the commit; failed refreshes queued for
+  `retry_refreshes`), `MemoryStore.invalidate` (explicit), `cache_from_settings`.
+- Metrics: `adis_immune_memory_lookups_total{source,result}`,
+  `adis_immune_memory_lookup_seconds{source}`, `adis_immune_memory_cache_total{event}`,
+  `adis_immune_memory_redis_fallbacks_total`, `adis_immune_memory_database_reads_total`.
+- `tests/integration/redis/test_redis.py`: versions never go back, fences, garbage
+  replaced, expiry, 40 concurrent writes keep the newest.
+- `tests/unit/immune_memory/test_cache.py`: the document's format, negative values,
+  fences, revision consistency and tampered snapshots.
+- `tests/integration/immune_memory/test_cache.py` (real Redis and PostgreSQL): miss →
+  Supabase → fill, negative and positive hits, TTL expiry, explicit invalidation (a
+  change made behind the store's back stays invisible until then), authoritative updates
+  refresh Redis at once, a Redis outage (reads from Supabase, learning commits, the
+  refresh is retried after recovery), four kinds of corrupt values and a tampered
+  snapshot (discarded, Supabase read, refilled), the stale-resurrection race and fences,
+  20 concurrent misses → one database read, an unreachable database fails every waiter
+  instead of answering "no memory", and a wiped cache loses nothing.
+
 ## 6. Lookup contract (5.5)
 
 `ImmuneMemoryLookup.lookup(fingerprint, as_of)` returns a typed `MemoryContext`:

@@ -1,6 +1,7 @@
 """The Redis client and the shared rate limiter against a real Redis."""
 
 import asyncio
+import random
 
 import pytest
 
@@ -110,3 +111,67 @@ async def test_unreachable_server_degrades_to_the_fallback(
     assert health.healthy is False
     assert decision.allowed
     assert fallbacks == [None]
+
+
+async def test_versioned_values_never_go_back(redis_client: RedisClient) -> None:
+    assert await redis_client.set_json_versioned("m", value={"v": "a"}, version=2, ttl_seconds=60)
+    assert not await redis_client.set_json_versioned(
+        "m", value={"v": "b"}, version=2, ttl_seconds=60
+    )
+    assert not await redis_client.set_json_versioned(
+        "m", value={"v": "c"}, version=1, ttl_seconds=60
+    )
+    assert await redis_client.get_json("m") == {"v": "a", "version": 2}
+    assert await redis_client.set_json_versioned("m", value={"v": "d"}, version=3, ttl_seconds=60)
+    assert await redis_client.get_json("m") == {"v": "d", "version": 3}
+
+
+async def test_a_fence_blocks_older_values_and_yields_to_its_own(
+    redis_client: RedisClient,
+) -> None:
+    assert await redis_client.set_json_versioned("m", value={}, version=1, ttl_seconds=60)
+    assert await redis_client.set_json_versioned(
+        "m", value={}, version=2, ttl_seconds=60, fence=True
+    )
+    assert not await redis_client.set_json_versioned(
+        "m", value={"old": True}, version=1, ttl_seconds=60
+    )
+    assert not await redis_client.set_json_versioned(
+        "m", value={}, version=2, ttl_seconds=60, fence=True
+    )
+    assert await redis_client.get_json("m") == {"version": 2, "fence": True}
+    assert await redis_client.set_json_versioned(
+        "m", value={"new": True}, version=2, ttl_seconds=60
+    )
+    assert await redis_client.get_json("m") == {"new": True, "version": 2}
+    # A fence never replaces an equal or newer value.
+    assert not await redis_client.set_json_versioned(
+        "m", value={}, version=2, ttl_seconds=60, fence=True
+    )
+
+
+async def test_versioned_writes_replace_garbage_and_expire(redis_client: RedisClient) -> None:
+    raw = redis_client.key("m")
+    connection = redis_client._connection
+    await connection.set(raw, b"\xff not json", px=60_000)
+    assert await redis_client.set_json_versioned("m", value={}, version=1, ttl_seconds=0.2)
+    await connection.set(raw, b'{"version": "9"}', px=60_000)  # a non-numeric version
+    assert await redis_client.set_json_versioned("m", value={}, version=1, ttl_seconds=0.2)
+    await asyncio.sleep(0.4)
+    assert await redis_client.get_json("m") is None
+    with pytest.raises(ValueError, match="positive"):
+        await redis_client.set_json_versioned("m", value={}, version=1, ttl_seconds=0)
+    with pytest.raises(ValueError, match="non-negative"):
+        await redis_client.set_json_versioned("m", value={}, version=-1, ttl_seconds=1)
+
+
+async def test_concurrent_versioned_writes_keep_the_newest(redis_client: RedisClient) -> None:
+    versions = list(range(1, 41))
+    random.Random(3).shuffle(versions)
+    await asyncio.gather(
+        *(
+            redis_client.set_json_versioned("m", value={"n": n}, version=n, ttl_seconds=60)
+            for n in versions
+        )
+    )
+    assert await redis_client.get_json("m") == {"n": 40, "version": 40}

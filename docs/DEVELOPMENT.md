@@ -1101,6 +1101,33 @@ and uses the registry's active `dqn` version. It serves `/health`, `/ready` and
 | `IMMUNE_ACTION_TRUSTED_CLIENTS` | empty | Comma-separated multi-host clients whose events count as trusted evidence for actions. By default only clients bound to this one host (`API_INGEST_CLIENT_HOSTS` with a single host, typically the host's own agent) are trusted; events of any other client make an active response ineligible (`UNTRUSTED_SOURCE_IN_EVIDENCE`). |
 | `IMMUNE_CALIBRATION_CACHE_SECONDS` | `30` | How long the worker reuses the approved calibration it looked up; an approval takes effect within this time, without a restart. |
 
+## Immune memory (Phase 5)
+
+Immune memory ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) runs inside the immune engine: the
+worker looks up memory for every new rule decision and runs the learner every
+`IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS`. `python -m apps.immune_engine memory
+{learn,rebuild,show}` runs one learning cycle, recomputes aggregates from their
+evidence (a report; `--apply` writes it), or shows a memory and its encounters. Memory is
+advisory: it never executes, approves or authorizes a response.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `IMMUNE_MEMORY_ENABLED` | `true` | Look up memory for decisions and run the learner. With `false`, decisions record `memory.status = disabled` and `known_threat` comes from the analyst's flag alone. |
+| `IMMUNE_MEMORY_CACHE_ENABLED` | `false` | Put Redis (`REDIS_*`, required then) in front of Supabase for lookups. Redis is a cache: losing it loses nothing. |
+| `IMMUNE_MEMORY_CACHE_TTL_SECONDS` | `300` | Lifetime of every cached value. Shorter is fresher with more database reads; longer is faster, with a longer stale window should an explicit refresh be lost. |
+| `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS` | `60` | Period of the learner in the worker; `0` leaves learning to the `memory learn` command. |
+| `IMMUNE_MEMORY_LEARN_BATCH_SIZE` | `100` | Threats evaluated per learning cycle. |
+| `IMMUNE_MEMORY_SETTLE_SECONDS` | `300` | How long a threat must stay unchanged before it is learned or retracted, so a mistaken classification is corrected first. |
+| `IMMUNE_MEMORY_KNOWN_MIN_VERIFIED` | `2` | Verified-threat encounters a fingerprint needs before it is recognized as a known threat. |
+| `IMMUNE_MEMORY_MAX_FALSE_POSITIVE_RATIO` | `0.5` | False-positive share at or above which a fingerprint has a false-positive history and is never recognized. |
+| `IMMUNE_MEMORY_RECOGNITION_MAX_AGE_DAYS` | `365` | Memory last seen longer ago than this is not recognized. |
+
+The recognition thresholds are read at lookup time and recorded with each decision. The
+fingerprint scheme (`behavior/v1`), the outcome rule (`action-outcome-v1`) and the
+best-action rule (`best-action-v1`) are versioned code, not configuration: memory stores
+their results, so two deployments must never derive different values from the same
+evidence.
+
 ## Response engine (Phase 4)
 
 `python -m apps.response_engine run` is the Phase 4 worker. It reads authoritative rule

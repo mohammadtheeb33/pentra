@@ -979,6 +979,40 @@ class ImmuneSettings(ADISSettings):
         return level, "configured_host"
 
 
+class ImmuneMemorySettings(ADISSettings):
+    """Phase 5 immune memory: lookup, recognition thresholds, learning and the Redis cache.
+
+    Recognition thresholds are read at lookup time and stored with each decision, so a
+    change applies at once and needs no rebuild. What memory *stores* (fingerprints, the
+    outcome rule, the best-action rule) is a versioned code contract, not configuration
+    (docs/IMMUNE_MEMORY.md). Redis (``REDIS_*``) is loaded only when the cache is enabled.
+    """
+
+    immune_memory_enabled: bool = True
+    immune_memory_cache_enabled: bool = False
+    immune_memory_cache_ttl_seconds: Annotated[float, Field(gt=0, le=86_400)] = 300.0
+    immune_memory_learn_interval_seconds: Annotated[float, Field(ge=0, le=86_400)] = 60.0
+    immune_memory_learn_batch_size: Annotated[int, Field(ge=1, le=10_000)] = 100
+    immune_memory_settle_seconds: Annotated[int, Field(ge=0, le=30 * 86_400)] = 300
+    immune_memory_known_min_verified: Annotated[int, Field(ge=1, le=1_000_000)] = 2
+    immune_memory_max_false_positive_ratio: Annotated[
+        float, Field(gt=0, le=1, allow_inf_nan=False)
+    ] = 0.5
+    immune_memory_recognition_max_age_days: Annotated[int, Field(ge=1, le=3_650)] = 365
+
+    @field_validator(
+        "immune_memory_known_min_verified",
+        "immune_memory_max_false_positive_ratio",
+        "immune_memory_cache_ttl_seconds",
+        mode="before",
+    )
+    @classmethod
+    def _numeric_not_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("must be a number, not a boolean")
+        return value
+
+
 ResponseActionName = Literal[
     "monitor", "alert", "rate_limit", "deploy_honeypot", "block", "isolate"
 ]
@@ -1155,6 +1189,7 @@ SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     ResponsePolicySettings,
     ClusteringSettings,
     ImmuneSettings,
+    ImmuneMemorySettings,
     ResponseEngineSettings,
 )
 """Every configuration section, in documentation order."""

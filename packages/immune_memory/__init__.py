@@ -1,12 +1,13 @@
-"""Immune memory without I/O: threat fingerprints and the rules memory is built with.
+"""Immune memory: threat fingerprints and the rules memory is built with.
 
 Memory is long-term defensive experience: for a behavior (a fingerprint), which threats
 showed it, how analysts classified them, which responses were executed and whether they
 were verified to work. Supabase holds it (``packages.database``); Redis may cache it.
-This package holds the pure parts: ``fingerprint`` (deterministic, versioned,
-privacy-safe behavior fingerprints) and ``memory`` (aggregates of encounters, the
-outcome vocabulary and ``best-action-v1``). Nothing here executes or authorizes a
-response. See docs/IMMUNE_MEMORY.md.
+This package holds the rules: ``fingerprint`` (deterministic, versioned, privacy-safe
+behavior fingerprints) and ``memory`` (aggregates of encounters, the outcome vocabulary
+and ``best-action-v1``), without I/O; and ``cache``, the revision-guarded Redis copy
+through the shared client (imported explicitly, never by this package). Nothing here
+executes or authorizes a response. See docs/IMMUNE_MEMORY.md.
 """
 
 from packages.immune_memory.fingerprint import (

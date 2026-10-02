@@ -91,3 +91,35 @@ class ImmuneMetrics:
             ["dependency"],
             registry=self.registry,
         )
+        # Immune memory (Phase 5): never labelled with fingerprints or threats.
+        self.memory_lookups = Counter(
+            "adis_immune_memory_lookups_total",
+            "Immune memory lookups by source (cache, database) and result (found, not_found).",
+            ["source", "result"],
+            registry=self.registry,
+        )
+        self.memory_lookup_seconds = Histogram(
+            "adis_immune_memory_lookup_seconds",
+            "Immune memory lookup latency by source.",
+            ["source"],
+            buckets=LATENCY_BUCKETS,
+            registry=self.registry,
+        )
+        self.memory_cache = Counter(
+            "adis_immune_memory_cache_total",
+            "Immune memory cache events: hit, miss, fenced, corrupt, discard, fill, "
+            "fill_refused, fill_failed, fence, fence_failed, refresh, refresh_refused, "
+            "refresh_failed, invalidation.",
+            ["event"],
+            registry=self.registry,
+        )
+        self.memory_redis_fallbacks = Counter(
+            "adis_immune_memory_redis_fallbacks_total",
+            "Lookups that read Supabase because Redis was unavailable.",
+            registry=self.registry,
+        )
+        self.memory_database_reads = Counter(
+            "adis_immune_memory_database_reads_total",
+            "Immune memory reads from Supabase (concurrent misses share one).",
+            registry=self.registry,
+        )
