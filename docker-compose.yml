@@ -11,8 +11,8 @@
 #   (none)         kafka, redis, prometheus, grafana
 #   test           postgres-test: disposable plain PostgreSQL for integration tests
 #   supabase-test  supabase-db-test: disposable Supabase Postgres (roles, grants, RLS)
-#   app            the ADIS api, normalizer and feature generator, restarted by Docker
-#                  when they exit
+#   app            the ADIS api, normalizer, feature generator, fusion, immune engine and
+#                  response engine, restarted by Docker when they exit
 
 name: adis
 
@@ -316,6 +316,29 @@ services:
         - python
         - -c
         - import urllib.request; urllib.request.urlopen('http://127.0.0.1:9108/health', timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Phase 4: authoritative decisions to gated, verified and audited responses. It reads
+  # PostgreSQL only (no Kafka, OD-33): SUPABASE_DB_URL, DRY_RUN and the RESPONSE_*
+  # settings come from .env, and with their defaults nothing outside ADIS's database can
+  # change. Lab mode is not meant for this container: the simulated lab's state
+  # (RESPONSE_LAB_STATE_PATH) needs a writable volume that survives restarts.
+  response-engine:
+    <<: *app
+    command: ["python", "-m", "apps.response_engine", "run"]
+    environment:
+      # Reachable by Prometheus on the compose network only (no published port).
+      RESPONSE_ENGINE_HEALTH_HOST: 0.0.0.0
+      RESPONSE_ENGINE_HEALTH_PORT: 9109
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:9109/health', timeout=3)
       interval: 10s
       timeout: 5s
       retries: 5

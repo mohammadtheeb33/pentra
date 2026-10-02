@@ -1,11 +1,13 @@
 # Prometheus scrape configuration for ADIS.
 #
 # Targets are the services of the compose "app" profile (api, normalizer, feature
-# generator, fusion). When they run on the host instead (make api, make normalizer, make
-# feature-generator, python -m apps.detector --fusion), replace the targets with
-# host.docker.internal:8000, :9102, :9103 and :9107, and bind the workers' listeners
-# where the container can reach them (NORMALIZER_HEALTH_HOST,
-# FEATURE_GENERATOR_HEALTH_HOST, DETECTOR_HEALTH_HOST).
+# generator, fusion, immune engine, response engine). When they run on the host instead
+# (make api, make normalizer, make feature-generator, python -m apps.detector --fusion,
+# python -m apps.immune_engine run, python -m apps.response_engine run), replace the
+# targets with host.docker.internal:8000, :9102, :9103, :9107, :9108 and :9109, and bind
+# the workers' listeners where the container can reach them (NORMALIZER_HEALTH_HOST,
+# FEATURE_GENERATOR_HEALTH_HOST, DETECTOR_HEALTH_HOST, IMMUNE_HEALTH_HOST,
+# RESPONSE_ENGINE_HEALTH_HOST).
 
 global:
   scrape_interval: 15s
@@ -40,3 +42,8 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["immune-engine:9108"]
+
+  - job_name: adis-response-engine
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["response-engine:9109"]
