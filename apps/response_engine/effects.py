@@ -12,7 +12,7 @@ observed state, never against the return value of ``apply``.
 """
 
 import asyncio
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Iterable
 from datetime import datetime, timedelta
 from typing import Final, Protocol, TypeVar, cast
 
@@ -51,6 +51,11 @@ def _verification(
         reason=None if ok else missing,
         observed=observed or {},
     )
+
+
+def _ids(values: Iterable[str]) -> list[JsonValue]:
+    """Sorted ids as JSON."""
+    return [*sorted(values)]
 
 
 def _outcome(created: bool) -> EffectOutcome:
@@ -396,17 +401,28 @@ class LabAction:
     async def verify_rollback(
         self, ctx: ResponseContext, execution_id: str, pre_facet: list[str]
     ) -> VerificationResult:
-        """The control is gone and the target's controls of this action equal the pre-state."""
+        """This response's control is gone: the lab neither records it nor enforces it.
+
+        A rollback undoes this response's change only. Other controls of the action on the
+        target may have been placed or may have lapsed since the pre-state was captured
+        (a temporary block expires; another response may then block again): they belong to
+        other responses, are never removed here, and so do not decide whether this restore
+        happened (ADIS-P4-005). They are recorded as evidence next to the pre-state.
+        """
         control = await self.find(execution_id)
         facet, summary = await self.facet(ctx)
-        ok = control is None and facet == sorted(pre_facet)
+        ok = control is None and execution_id not in facet
+        before = set(pre_facet)
         return _verification(
             cast(EffectName, ctx.action_type),
             ok,
-            missing="the pre-state was not restored",
+            missing="this response's control is still present",
             observed={
                 "control_present": control is not None,
                 "facet": list(facet),
+                "pre_state": _ids(before),
+                "added_since": _ids(set(facet) - before - {execution_id}),
+                "lapsed_since": _ids(before - set(facet)),
                 "target": summary,
             },
         )

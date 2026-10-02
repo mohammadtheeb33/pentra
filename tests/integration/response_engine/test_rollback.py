@@ -3,6 +3,7 @@
 Also recovery from a crash at every point between the lab and the database.
 """
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -303,6 +304,44 @@ async def test_a_transient_rollback_failure_is_retried_by_reconciliation(
 
     assert (await response_for(migrated_database, decision)).status == "rolled_back"
     assert await control_ids(lab) == []
+
+
+async def test_a_later_control_of_another_response_does_not_fail_a_rollback(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """Rollback undoes this response's control only (ADIS-P4-005).
+
+    Block A runs; its temporary block lapses; block B then runs on the same host. Rolling
+    back A removes A's control and is verified, although B's block is now in force.
+    """
+    now = datetime.now(UTC)
+    clock = {"now": now}
+    lab = FaultyLab(clock=lambda: clock["now"])
+    engine = build_engine(migrated_database, lab_settings(tmp_path), lab=lab)
+    ops = operations(migrated_database)
+    first = await make_decision(migrated_database, action="block", seed=1)
+    await engine.run_once()
+    a = await response_for(migrated_database, first.decision_id)
+    await ops.approve(a.id, actor="alice", reason=REASON)
+    await engine.run_once()
+    assert (await response_for(migrated_database, first.decision_id)).status == "successful"
+
+    clock["now"] = now + timedelta(hours=2)  # A's block lapsed (one hour)
+    second = await make_decision(migrated_database, action="block", seed=2)
+    await engine.run_once()
+    b = await response_for(migrated_database, second.decision_id)
+    await ops.approve(b.id, actor="alice", reason=REASON)
+    await engine.run_once()
+    assert (await response_for(migrated_database, second.decision_id)).status == "successful"
+
+    await ops.request_rollback(a.id, actor="alice", reason=REASON)
+    await engine.run_once()
+
+    a = await response_for(migrated_database, first.decision_id)
+    assert (a.status, a.status_reason) == ("rolled_back", "rollback_requested")
+    assert await control_ids(lab) == [execution_id(b.id)]  # B's block untouched
+    observed = json_of(a.rollback_result)["verification"]["observed"]
+    assert (observed["pre_state"], observed["added_since"]) == ([], [execution_id(b.id)])
 
 
 # --------------------------------------------------------------------- crash recovery
