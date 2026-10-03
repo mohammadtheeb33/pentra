@@ -1,6 +1,6 @@
 """Roles, permissions and principals: who may read, approve, cancel or roll back responses.
 
-Roles are the ones ARCHITECTURE §7 proposed (viewer, analyst, admin). Until Phase 5 binds
+Roles are the ones ARCHITECTURE §7 proposed (viewer, analyst, admin). Until Phase 6 binds
 actors to Supabase Auth identities, operators are configured in ``RESPONSE_OPERATORS``
 (actor id → role). The response engine itself acts as the system principal
 ``system:response-engine``: it executes and cancels, but can never approve. Every check
@@ -26,8 +26,10 @@ Permission = Literal[
     "responses:emergency_rollback",
     "responses:execute",
     "alerts:acknowledge",
+    "memory:correct",
 ]
-"""The bounded vocabulary of permissions."""
+"""The bounded vocabulary of permissions. ``memory:correct``: rewrite an immune memory
+aggregate from its evidence (``memory rebuild --apply``, ADIS-P45-008)."""
 
 ActorType = Literal["system", "operator"]
 
@@ -42,6 +44,7 @@ _ANALYST: Final[frozenset[Permission]] = _VIEWER | {
 _ADMIN: Final[frozenset[Permission]] = _ANALYST | {
     "responses:approve_isolation",
     "responses:emergency_rollback",
+    "memory:correct",
 }
 
 ROLE_PERMISSIONS: Final[Mapping[Role, frozenset[Permission]]] = MappingProxyType(

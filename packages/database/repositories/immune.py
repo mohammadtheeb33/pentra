@@ -259,9 +259,9 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
             await self.session.execute(
                 insert(PolicyDecisionRecord)
                 .values(id=identity, **values)
-                .on_conflict_do_nothing(
-                    index_elements=["anomaly_result_id", "policy_type", "policy_version"]
-                )
+                # No conflict target (ADIS-P45-001): the id derives from these columns, so a
+                # racing insert may collide on either unique index.
+                .on_conflict_do_nothing()
                 .returning(PolicyDecisionRecord.id)
             )
         ).scalar_one_or_none()

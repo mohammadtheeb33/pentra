@@ -22,6 +22,7 @@ from packages.immune_memory import (
     Recognition,
     RecognitionPolicy,
     recognize,
+    without,
 )
 from packages.response import MemorySignal
 
@@ -270,3 +271,26 @@ def test_phase4_execution_never_reads_immune_memory(path: Path) -> None:
         assert not module.startswith(("packages.immune_memory", "apps.immune_engine")), (
             f"{path.name} imports {module}"
         )
+
+
+def test_a_memory_without_one_encounter() -> None:
+    """ADIS-P45-003: the deciding threat's own encounter can be left out exactly."""
+    memory = snapshot(verified=3, successes=3)
+    own = Contribution(
+        classification="verified_threat", severity="high", action="block", action_success=True
+    )
+    rest = without(memory, own)
+    assert (rest.revision, rest.first_seen, rest.last_seen) == (
+        memory.revision,
+        memory.first_seen,
+        memory.last_seen,
+    )
+    assert rest.aggregate.verified_threat_count == 2
+    assert (memory.best_action, rest.best_action) == ("block", None)  # 2 samples: too few
+    context = recognize(
+        rest, FINGERPRINT, policy=POLICY, as_of=NOW, source="cache", own_encounter_excluded=True
+    )
+    assert (context.own_encounter_excluded, context.verified_threat_count) == (True, 2)
+    never_counted = Contribution(classification="false_positive", severity="low")
+    with pytest.raises(ValidationError):
+        without(memory, never_counted)

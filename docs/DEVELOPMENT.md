@@ -1107,14 +1107,16 @@ Immune memory ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) runs inside the immune engi
 worker looks up memory for every new rule decision and runs the learner every
 `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS`. `python -m apps.immune_engine memory
 {learn,rebuild,show}` runs one learning cycle, recomputes aggregates from their
-evidence (a report; `--apply` writes it), or shows a memory and its encounters. Memory is
-advisory: it never executes, approves or authorizes a response.
+evidence (a report; `--apply --actor ID --reason TEXT` writes it, for an admin in
+`RESPONSE_OPERATORS`, audited under that operator), or shows a memory and its encounters.
+Memory is advisory: it never executes, approves or authorizes a response.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `IMMUNE_MEMORY_ENABLED` | `true` | Look up memory for decisions and run the learner. With `false`, decisions record `memory.status = disabled` and `known_threat` comes from the analyst's flag alone. |
 | `IMMUNE_MEMORY_CACHE_ENABLED` | `false` | Put Redis (`REDIS_*`, required then) in front of Supabase for lookups. Redis is a cache: losing it loses nothing. |
 | `IMMUNE_MEMORY_CACHE_TTL_SECONDS` | `300` | Lifetime of every cached value. Shorter is fresher with more database reads; longer is faster, with a longer stale window should an explicit refresh be lost. |
+| `IMMUNE_MEMORY_CACHE_RETRY_SECONDS` | `30` | After a Redis failure, how long lookups and writes bypass the cache (Supabase only) instead of each waiting for Redis's timeouts (one failed attempt against a Redis that does not answer costs about 6 s with the default `REDIS_*` timeouts); `0` tries Redis every time. |
 | `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS` | `60` | Period of the learner in the worker; `0` leaves learning to the `memory learn` command. |
 | `IMMUNE_MEMORY_LEARN_BATCH_SIZE` | `100` | Threats evaluated per learning cycle. |
 | `IMMUNE_MEMORY_SETTLE_SECONDS` | `300` | How long a threat must stay unchanged before it is learned or retracted, so a mistaken classification is corrected first. |

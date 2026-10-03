@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from apps.immune_engine.learning import MemoryLearner
 from apps.immune_engine.memory import MemoryStore
@@ -30,7 +30,9 @@ from packages.database.repositories import ImmuneMemoryRepository, memory_row_id
 from packages.execution.operations import OperatorPolicy, ResponseOperations
 from packages.immune_memory import ActionStats, Fingerprint, MemorySnapshot
 from packages.immune_memory.cache import MemoryCache
+from packages.security.authorization import operator_principal
 from packages.threats import ThreatStatus
+from tests.integration.immune_memory.support import open_threat
 from tests.integration.response_engine.support import (
     OPERATORS,
     FaultyLab,
@@ -163,6 +165,40 @@ async def test_unclassified_threats_are_never_learned(
     assert summary.evaluated == 0  # not even candidates
     assert await rows(migrated_database, ImmuneMemoryRecord) == 0
     assert await rows(migrated_database, ImmuneMemoryEncounterRecord) == 0
+
+
+async def test_threats_that_cannot_be_learned_never_starve_the_others(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P45-002: a batch of unlearnable threats must not hide newer ones forever.
+
+    Two classified threats whose opening vectors cannot be fingerprinted are older than a
+    learnable one; with a batch of two they used to fill every cycle. The learner walks
+    the candidates round-robin, so the newer threat is learned within one round and the
+    unlearnable ones are still revisited (never dropped).
+    """
+    broken = [await open_threat(migrated_database, host=f"broken-{index}") for index in range(2)]
+    for item in broken:
+        async with migrated_database.transaction() as session:
+            await session.execute(
+                text(
+                    "UPDATE adis.feature_vectors SET features = features - 'event_rate' "
+                    "WHERE id = :id"
+                ),
+                {"id": item.behavior.vector.id},
+            )
+        await set_threat_status(migrated_database, item.threat_id, ThreatStatus.RESOLVED)
+    good = await open_threat(migrated_database, host="learnable")
+    await set_threat_status(migrated_database, good.threat_id, ThreatStatus.RESOLVED)
+    worker = learner(migrated_database, immune_memory_learn_batch_size=2)
+    first = await worker.run_once()
+    assert (first.evaluated, first.skipped) == (2, {"no_behavior_evidence": 2})
+    second = await worker.run_once()
+    assert second.learned == 1
+    assert await memory_of(migrated_database, good.threat_id) is not None
+    third = await worker.run_once()  # a new round: the unlearnable ones are revisited
+    assert third.skipped == {"no_behavior_evidence": 2}
+    assert await rows(migrated_database, ImmuneMemoryEncounterRecord) == 1
 
 
 async def test_unfinished_responses_hold_learning_back(
@@ -365,6 +401,32 @@ async def test_concurrent_resolutions_lose_no_update(
     assert await rows(migrated_database, ImmuneMemoryEncounterRecord) == 8
 
 
+async def test_ten_threats_of_one_behavior_resolved_at_once(
+    migrated_database: Database,
+) -> None:
+    """Ten threats sharing a fingerprint, learned concurrently: ten encounters, exact counts.
+
+    The first of them creates the memory while the others race it (ADIS-P45-001).
+    """
+    items = [await open_threat(migrated_database, host=f"burst-{index}") for index in range(10)]
+    for item in items:
+        await set_threat_status(migrated_database, item.threat_id, ThreatStatus.RESOLVED)
+    outcomes = await asyncio.gather(*(learner(migrated_database).learn(i.threat_id) for i in items))
+    assert [outcome.outcome for outcome in outcomes] == ["learned"] * 10
+    memory = await memory_of(migrated_database, items[0].threat_id)
+    assert memory is not None
+    aggregate = memory.aggregate
+    assert (aggregate.encounter_count, aggregate.verified_threat_count, memory.revision) == (
+        10,
+        10,
+        10,
+    )
+    assert aggregate.false_positive_count == 0
+    assert aggregate.response_sample_count <= aggregate.verified_threat_count
+    assert memory.first_seen <= memory.last_seen
+    assert await rows(migrated_database, ImmuneMemoryEncounterRecord) == 10
+
+
 async def fingerprint_of_any(database: Database, item: Contained) -> Fingerprint:
     async with database.transaction() as session:
         stored = await ImmuneMemoryRepository(session).ensure_fingerprint(item.threat_id)
@@ -436,6 +498,42 @@ async def test_classifications_must_settle_before_they_are_learned(
     assert (await patient.run_once()).evaluated == 0
     assert (await patient.learn(item.threat_id)).skip == "not_settled"
     assert await rows(migrated_database, ImmuneMemoryRecord) == 0
+
+
+async def test_a_rebuild_reports_and_repairs_an_inconsistent_memory(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P45-006: one inconsistent row no longer stops the rebuild or blocks learning."""
+    first = await open_threat(migrated_database, host="tampered-1")
+    await set_threat_status(migrated_database, first.threat_id, ThreatStatus.RESOLVED)
+    worker = learner(migrated_database)
+    await worker.run_once()
+    async with migrated_database.transaction() as session:
+        await session.execute(
+            text("UPDATE adis.immune_memory SET best_action = 'isolate', revision = revision + 1")
+        )
+    second = await open_threat(migrated_database, host="tampered-2")
+    await set_threat_status(migrated_database, second.threat_id, ThreatStatus.RESOLVED)
+    assert (await worker.run_once()).errors == 1  # learning that memory needs a repair
+
+    report = await worker.rebuild()
+    assert (report.memories, len(report.differences)) == (1, 1)
+    (difference,) = report.differences
+    assert difference["stored"] == {"invalid": True, "revision": 2}
+    repaired = await worker.rebuild(
+        apply=True,
+        operator=operator_principal("olivia", {"olivia": "admin"}),
+        reason="Inconsistent best action found by the audit",
+    )
+    assert repaired.applied is True
+    memory = await memory_of(migrated_database, first.threat_id)
+    assert memory is not None
+    assert (memory.revision, memory.best_action) == (3, None)
+    assert "memory.rebuilt" in await memory_audit(migrated_database)
+    assert (await worker.run_once()).learned == 1  # learning resumes
+    memory = await memory_of(migrated_database, first.threat_id)
+    assert memory is not None
+    assert memory.aggregate.verified_threat_count == 2
 
 
 async def test_rebuilding_from_evidence_matches_incremental_learning(

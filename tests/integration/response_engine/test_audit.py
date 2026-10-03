@@ -212,6 +212,58 @@ async def test_audit_entries_cannot_be_updated_or_deleted(migrated_database: Dat
     assert await count(migrated_database, AuditLogRecord) == entries - 5
 
 
+async def test_the_database_refuses_to_rewrite_a_finished_response(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    """ADIS-P45-009: a verified outcome cannot be rewritten behind the state machine.
+
+    Immune memory learns from these rows, so a failed verification turned into a success
+    by any SQL writer would become false evidence. Only the engine's transitions pass.
+    """
+    decision = await make_decision(migrated_database, action="block")
+    lab = FaultyLab()
+    engine = build_engine(migrated_database, lab_settings(tmp_path), lab=lab)
+    await engine.run_once()
+    response = await response_for(migrated_database, decision.decision_id)
+    with pytest.raises(DBAPIError, match="cannot go from pending_approval to successful"):
+        async with migrated_database.transaction() as session:
+            await session.execute(
+                text("UPDATE adis.response_actions SET status = 'successful' WHERE id = :id"),
+                {"id": response.id},
+            )
+    await operations(migrated_database).approve(
+        response.id, actor="alice", reason="Approved for the lab test"
+    )
+    await engine.run_once()
+    assert (await response_for(migrated_database, decision.decision_id)).status == "successful"
+    for statement, refusal in (
+        ("SET status = 'failed'", "cannot go from successful to failed"),
+        ("SET verification_result = '{}'::jsonb", "finished execution"),
+        ("SET execution_result = '{}'::jsonb", "finished execution"),
+        ("SET approved_by = 'olivia'", "finished execution"),
+        ("SET action_type = 'isolate'", "identity is immutable"),
+        ("SET dry_run = true", "identity is immutable"),
+    ):
+        with pytest.raises(DBAPIError, match=refusal):
+            async with migrated_database.transaction() as session:
+                await session.execute(
+                    text(f"UPDATE adis.response_actions {statement} WHERE id = :id"),
+                    {"id": response.id},
+                )
+    # The engine's own path still works, and a rolled-back response is final.
+    await operations(migrated_database).request_rollback(
+        response.id, actor="alice", reason="The lab test is over"
+    )
+    await engine.run_once()
+    assert (await response_for(migrated_database, decision.decision_id)).status == "rolled_back"
+    with pytest.raises(DBAPIError, match="rolled_back response is final"):
+        async with migrated_database.transaction() as session:
+            await session.execute(
+                text("UPDATE adis.response_actions SET status_reason = NULL WHERE id = :id"),
+                {"id": response.id},
+            )
+
+
 async def test_approvals_and_defensive_events_are_append_only(
     migrated_database: Database, tmp_path: Path
 ) -> None:

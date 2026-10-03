@@ -31,6 +31,7 @@ from packages.immune_memory.memory import (
     OUTCOME_RULE,
     SEVERITY_SCALE,
     ContainmentAction,
+    Contribution,
     MemorySnapshot,
 )
 from packages.response import MemorySignal
@@ -109,6 +110,9 @@ class MemoryContext(BaseModel):
     severity_scale: str = SEVERITY_SCALE
     first_seen: datetime | None = None
     last_seen: datetime | None = None
+    own_encounter_excluded: StrictBool = False
+    """The deciding threat's own learned encounter was left out (its outcome is not
+    evidence about itself, ADIS-P45-003); the counts above are without it."""
     rules: dict[str, str] = Field(
         default_factory=lambda: {
             "recognition": RECOGNITION_RULE,
@@ -145,6 +149,27 @@ class MemoryContext(BaseModel):
         )
 
 
+def without(memory: MemorySnapshot, contribution: Contribution) -> MemorySnapshot:
+    """``memory`` as if one current encounter (``contribution``) had never been learned.
+
+    The revision and seen interval stay those of the stored memory; the best action is
+    recomputed from the remaining evidence.
+
+    Raises:
+        pydantic.ValidationError: ``contribution`` is not part of ``memory``.
+    """
+    aggregate = memory.aggregate.replace(contribution, None)
+    return MemorySnapshot(
+        memory_id=memory.memory_id,
+        fingerprint=memory.fingerprint,
+        revision=memory.revision,
+        first_seen=memory.first_seen,
+        last_seen=memory.last_seen,
+        aggregate=aggregate,
+        best_action=aggregate.best_action,
+    )
+
+
 def _ratio(value: Fraction | None) -> float | None:
     return None if value is None else float(value)
 
@@ -156,8 +181,12 @@ def recognize(
     policy: RecognitionPolicy,
     as_of: datetime,
     source: Source,
+    own_encounter_excluded: bool = False,
 ) -> MemoryContext:
     """``recognition-v1`` over the memory of ``fingerprint`` (``None``: no memory).
+
+    ``own_encounter_excluded`` records that ``memory`` was passed through :func:`without`
+    for the deciding threat.
 
     Raises:
         ValueError: ``memory`` belongs to another fingerprint, type or version: versions
@@ -212,6 +241,7 @@ def recognize(
         false_positive_count=aggregate.false_positive_count,
         false_positive_ratio=_ratio(fp_ratio),
         response_sample_count=aggregate.response_sample_count,
+        own_encounter_excluded=own_encounter_excluded,
         historical_best_action=best,
         historical_success_ratio=None if best_stats is None else _ratio(best_stats.ratio),
         historical_best_action_samples=0 if best_stats is None else best_stats.samples,

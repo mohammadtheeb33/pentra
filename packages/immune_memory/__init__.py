@@ -64,6 +64,7 @@ from packages.immune_memory.recognition import (
     Recognition,
     RecognitionPolicy,
     recognize,
+    without,
 )
 
 __all__ = [
@@ -114,4 +115,5 @@ __all__ = [
     "recognize",
     "require_supported",
     "sample_success",
+    "without",
 ]

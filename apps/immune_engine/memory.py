@@ -22,6 +22,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,7 @@ from packages.immune_memory import (
     MemorySnapshot,
     RecognitionPolicy,
     recognize,
+    without,
 )
 from packages.immune_memory.cache import CACHE_NAMESPACE, MemoryCache
 from packages.redis import RedisClient, RedisUnavailableError
@@ -82,10 +84,22 @@ class MemoryStore:
         *,
         cache: MemoryCache | None,
         metrics: ImmuneMetrics,
+        retry_seconds: float = 0.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """A store over ``database``, with ``cache`` in front of it if given.
+
+        ``retry_seconds``: after a Redis failure, how long the cache is bypassed
+        (``IMMUNE_MEMORY_CACHE_RETRY_SECONDS``; ``0`` tries Redis every time).
+        """
+        if retry_seconds < 0:
+            raise ValueError("retry_seconds must not be negative")
         self._database = database
         self._cache = cache
         self._metrics = metrics
+        self._retry_seconds = retry_seconds
+        self._clock = clock
+        self._redis_retry_at = float("-inf")
         self._inflight: dict[Fingerprint, asyncio.Future[MemorySnapshot | None]] = {}
         self._pending: dict[Fingerprint, int] = {}
 
@@ -99,6 +113,19 @@ class MemoryStore:
         """The Redis cache, if enabled."""
         return self._cache
 
+    def _usable(self) -> MemoryCache | None:
+        """The cache, unless Redis failed within the last ``retry_seconds`` (ADIS-P45-004).
+
+        A Redis that does not answer costs each call its timeouts; after one failure the
+        cache is bypassed for a while instead of every lookup and write waiting for it.
+        """
+        if self._cache is None or self._clock() < self._redis_retry_at:
+            return None
+        return self._cache
+
+    def _redis_failed(self) -> None:
+        self._redis_retry_at = self._clock() + self._retry_seconds
+
     @property
     def pending_refreshes(self) -> int:
         """Memories whose post-commit cache refresh failed and will be retried."""
@@ -108,10 +135,15 @@ class MemoryStore:
         """The memory of ``fingerprint``: Redis if it holds a valid value, else Supabase."""
         started = time.perf_counter()
         fillable = False
-        if self._cache is not None:
+        cache = self._usable()
+        if self._cache is not None and cache is None:
+            self._metrics.memory_redis_fallbacks.inc()
+            self._metrics.memory_cache.labels("bypassed").inc()
+        if cache is not None:
             try:
-                state, cached = await self._cache.get(fingerprint)
+                state, cached = await cache.get(fingerprint)
             except RedisUnavailableError:
+                self._redis_failed()
                 self._metrics.memory_redis_fallbacks.inc()
                 logger.warning(
                     "immune memory cache unavailable; reading Supabase",
@@ -162,21 +194,25 @@ class MemoryStore:
             del self._inflight[fingerprint]
 
     async def _fill(self, fingerprint: Fingerprint, memory: MemorySnapshot | None) -> None:
-        if self._cache is None:
+        cache = self._usable()
+        if cache is None:
             return
         try:
-            stored = await self._cache.put(fingerprint, memory)
+            stored = await cache.put(fingerprint, memory)
         except RedisUnavailableError:
+            self._redis_failed()
             self._metrics.memory_cache.labels("fill_failed").inc()
             return
         self._metrics.memory_cache.labels("fill" if stored else "fill_refused").inc()
 
     async def _discard(self, fingerprint: Fingerprint) -> None:
-        if self._cache is None:
+        cache = self._usable()
+        if cache is None:
             return
         try:
-            await self._cache.discard(fingerprint)
+            await cache.discard(fingerprint)
         except RedisUnavailableError:
+            self._redis_failed()
             return
         self._metrics.memory_cache.labels("discard").inc()
         logger.warning(
@@ -219,9 +255,14 @@ class MemoryStore:
     async def _fence(self, snapshot: MemorySnapshot) -> None:
         if self._cache is None:
             return
+        cache = self._usable()
+        if cache is None:  # Redis failed moments ago: like a failed fence, never waited for
+            self._metrics.memory_cache.labels("fence_failed").inc()
+            return
         try:
-            await self._cache.fence(snapshot.fingerprint, snapshot.revision)
+            await cache.fence(snapshot.fingerprint, snapshot.revision)
         except RedisUnavailableError:
+            self._redis_failed()
             self._metrics.memory_cache.labels("fence_failed").inc()
             return
         self._metrics.memory_cache.labels("fence").inc()
@@ -231,12 +272,17 @@ class MemoryStore:
     ) -> None:
         if self._cache is None:
             return
+        cache = self._usable()
         try:
+            if cache is None:  # Redis failed moments ago: queue it without waiting
+                raise RedisUnavailableError("the memory cache is bypassed after a failure")
             if snapshot is None or snapshot.revision < revision:
                 async with self._database.session() as session:
                     snapshot = await ImmuneMemoryRepository(session).memory(fingerprint)
-            stored = await self._cache.put(fingerprint, snapshot)
+            stored = await cache.put(fingerprint, snapshot)
         except RedisUnavailableError:
+            if cache is not None:
+                self._redis_failed()
             self._metrics.memory_cache.labels("refresh_failed").inc()
             self._pending[fingerprint] = max(revision, self._pending.get(fingerprint, 0))
             logger.warning(
@@ -249,6 +295,8 @@ class MemoryStore:
 
     async def retry_refreshes(self) -> int:
         """Retry the cache refreshes that failed; how many are still pending."""
+        if self._usable() is None:
+            return len(self._pending)
         for fingerprint, revision in list(self._pending.items()):
             await self._refresh(fingerprint, revision, None)
         return len(self._pending)
@@ -278,14 +326,23 @@ class MemoryLookup:
         """The recognition thresholds."""
         return self._policy
 
-    async def lookup(self, fingerprint: Fingerprint, *, as_of: datetime) -> MemoryContext:
+    async def lookup(
+        self, fingerprint: Fingerprint, *, as_of: datetime, threat_id: UUID | None = None
+    ) -> MemoryContext:
         """The memory context of ``fingerprint`` for a decision observed at ``as_of``.
 
-        A stored memory that fails validation (it cannot be written through the
-        repository) is reported as ``invalid`` and never used. Database errors raise.
+        ``threat_id`` is the deciding threat: if memory already learned it (a reopened
+        threat, or an anomaly decided again under a new policy version), its own
+        encounter is left out, so a threat's outcome is never evidence about itself
+        (ADIS-P45-003). A stored memory that fails validation (it cannot be written
+        through the repository) is reported as ``invalid`` and never used. Database
+        errors raise.
         """
         try:
             read = await self._store.read(fingerprint)
+            memory, excluded = read.memory, False
+            if memory is not None and threat_id is not None:
+                memory, excluded = await self._without_own(memory, threat_id)
         except ValidationError:
             logger.error(
                 "stored immune memory failed validation; deciding without it",
@@ -294,10 +351,27 @@ class MemoryLookup:
             context = MemoryContext.unavailable("invalid")
         else:
             context = recognize(
-                read.memory, fingerprint, policy=self._policy, as_of=as_of, source=read.source
+                memory,
+                fingerprint,
+                policy=self._policy,
+                as_of=as_of,
+                source=read.source,
+                own_encounter_excluded=excluded,
             )
         self.count(context)
         return context
+
+    async def _without_own(
+        self, memory: MemorySnapshot, threat_id: UUID
+    ) -> tuple[MemorySnapshot, bool]:
+        """``memory`` without the threat's encounter current at the memory's revision."""
+        async with self._store.database.session() as session:
+            own = await ImmuneMemoryRepository(session).current_encounter_as_of(
+                memory.memory_id, threat_id, memory.revision
+            )
+        if own is None or own.classification == "retracted":
+            return memory, False
+        return without(memory, own.contribution()), True
 
     def count(self, context: MemoryContext) -> None:
         """Count one decision's memory context (also those without a lookup)."""

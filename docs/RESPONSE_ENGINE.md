@@ -136,7 +136,12 @@ stateDiagram-v2
     rollback_failed --> rollback_pending: emergency retry (admin)
 ```
 
-`cancelled` and `rolled_back` are final. `status_reason` (bounded vocabulary) says why a
+`cancelled` and `rolled_back` are final. The database enforces the same machine
+(trigger `guard_response_transition`, ADIS-P45-009): a response's identity never changes,
+a status change must be one of these transitions, final responses refuse every update,
+and once execution is over its record (start, approval, execution and verification
+results) is frozen, so no writer can turn a failed verification into a success that
+immune memory would learn. `status_reason` (bounded vocabulary) says why a
 response was cancelled, failed or rolled back. A permanent error while processing one
 response (a notification provider refusing a message, a lab controller refusing a
 target) fails that response (`execution_failed`, audited with the error's category); the

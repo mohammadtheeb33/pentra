@@ -303,6 +303,7 @@ containment response is recorded for history only. Its outcome:
 | `rollback_failed` | `rollback_failed` | yes | false |
 | any status, `dry_run = true` | `simulated` | no | — |
 | `cancelled`, or `failed` by a gate (`not_eligible`, `action_disabled`, `threat_closed`, `safety_gate_denied`, `approval_*`, …) or before starting | `not_executed` | no | — |
+| `failed` with `integrity_failure`, even after it started (a broken ADIS record or contract: the action's effect is unknown) | `not_executed` | no | — |
 
 Executed is not effective: success needs a verified, standing effect on the decisive
 response of a threat the analyst resolved as real.
@@ -357,6 +358,14 @@ changes nothing unless `--apply` is given (then it writes the recomputed aggrega
 bumps the revision and audits `memory.rebuilt`). Tests assert that the incrementally
 maintained aggregates equal the recomputed ones, including after concurrent learning.
 
+A correction of learned memory is an operator's decision (ADIS-P45-008): `--apply` needs
+`--actor` (an operator in `RESPONSE_OPERATORS` holding `memory:correct`, which only admins
+have) and `--reason` (10 to 1,000 characters); both are recorded in the `memory.rebuilt`
+entry. A row whose stored aggregate is internally inconsistent (for example a best action
+its counts do not support) is reported as `{"invalid": true}` and repaired by `--apply`
+from its evidence; it no longer stops the rebuild (ADIS-P45-006). Until it is repaired,
+lookups report it as `invalid` (never used) and learning that fingerprint fails, counted.
+
 ### 4.8 Runtime, code and tests
 
 - **Candidates** (`ImmuneMemoryRepository.learning_candidates`, one SQL query, oldest
@@ -366,13 +375,18 @@ maintained aggregates equal the recomputed ones, including after concurrent lear
   from the bookkeeping watermarks); and settled, learned, non-retracted threats that are
   no longer classified. A threat that is re-evaluated without new evidence appends
   nothing and only moves its watermarks, so it is not re-selected. Threats opened before
-  Phase 5 get their fingerprint on first learning.
+  Phase 5 get their fingerprint on first learning. A threat that cannot be learned now
+  (no behavior evidence, an error) stays a candidate, so the learner walks the
+  candidates **round-robin**: each cycle continues after the last one's position
+  (`updated_at`, id) and starts over at the end, so such threats are revisited once per
+  round and never starve newer ones (ADIS-P45-002).
 - **The worker** runs a cycle every `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS` beside the
   consumer. A failed cycle is logged and counted and retried with backoff (at most 10
   minutes); it never stops the consumer. Within a cycle, a transient database error ends
   the cycle, and any other error on one threat is counted and the others are learned.
-- **Commands**: `memory learn` (one cycle), `memory rebuild [--apply]`, `memory show
-  (--fingerprint HEX | --threat UUID)`; JSON on stdout, logs on stderr.
+- **Commands**: `memory learn` (one cycle), `memory rebuild [--apply --actor ID --reason
+  TEXT]`, `memory show (--fingerprint HEX | --threat UUID)`; JSON on stdout, logs on
+  stderr.
 - Code: `packages/immune_memory/learning.py` (`blocker`, `outcome_of`,
   `decisive_response`, `conclude`; no I/O), `apps/immune_engine/learning.py`
   (`MemoryLearner.run_once`, `learn`, `rebuild`), migration `e6c1a4b8d392`
@@ -438,7 +452,12 @@ its fence leaves only the fence, which makes lookups read Supabase until it expi
 ### 5.4 Failure and load
 
 - **Redis unavailable:** the lookup reads Supabase (counted as a fallback); correctness
-  is unchanged, only latency degrades. Learning never depends on Redis.
+  is unchanged, only latency degrades. Learning never depends on Redis. After a Redis
+  failure the store bypasses the cache for `IMMUNE_MEMORY_CACHE_RETRY_SECONDS` (30):
+  lookups read Supabase at once, fences are skipped and refreshes queued, instead of each
+  call waiting for Redis's timeouts (ADIS-P45-004: a Redis that accepts connections and
+  never answers cost 6.3 s per lookup; now the first lookup pays it and the next ones
+  take milliseconds until the interval passes).
 - **Stampede:** concurrent misses for one fingerprint within a process share one
   database read (single flight). Across processes the volume (one lookup per new
   decision on a threat) does not justify a distributed lock.
@@ -488,6 +507,7 @@ memory through the store (Redis, else Supabase) and returns the typed `MemoryCon
 | `evidence_strength` | `none` (no verified encounter), `insufficient`, `sufficient` (≥ `IMMUNE_MEMORY_KNOWN_MIN_VERIFIED`) |
 | `mean_severity_rank`, `severity_scale` | verified encounters' mean rank on `severity-rank-v1` |
 | `first_seen`, `last_seen` | |
+| `own_encounter_excluded` | the deciding threat's own learned encounter was left out of every count (below) |
 | `rules`, `thresholds` | `recognition-v1`, `best-action-v1`, `action-outcome-v1` and the thresholds applied |
 
 Every ratio comes with its counts. There is no probability or "memory confidence" field:
@@ -515,6 +535,14 @@ fingerprint of another version never makes a threat known.
 **Versions.** A lookup reads exactly `(type, version, digest)`; nothing matches across
 fingerprint versions, and `recognize()` refuses a memory of another fingerprint. A future
 `behavior/v2` starts with empty memory unless an explicit, documented bridge is written.
+
+**A threat's own outcome is never evidence about itself** (ADIS-P45-003). When the
+deciding threat already has a learned encounter (a reopened threat whose retraction has
+not settled, or an anomaly decided again under a new policy version), recognition uses
+the memory *without* that encounter: the threat's current encounter as of the memory's
+revision (exact, from the append-only evidence) is subtracted, the best action is
+recomputed, and the context says `own_encounter_excluded: true`. Decisions therefore
+never see the label of the incident they decide.
 
 **Read-only.** A lookup never appends, updates or audits memory and never changes a
 threat; at most it fills the Redis cache. Replays and duplicate deliveries reuse the
@@ -629,6 +657,7 @@ proceeds without memory (the analyst's mark alone).
 | `IMMUNE_MEMORY_ENABLED` | `true` | Look up memory for decisions and run the learner |
 | `IMMUNE_MEMORY_CACHE_ENABLED` | `false` | Use Redis (`REDIS_*`) in front of Supabase |
 | `IMMUNE_MEMORY_CACHE_TTL_SECONDS` | `300` | Lifetime of every cached value |
+| `IMMUNE_MEMORY_CACHE_RETRY_SECONDS` | `30` | After a Redis failure, bypass the cache for this long (`0`: try every time) |
 | `IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS` | `60` | Learner period in the worker (`0`: only the command learns) |
 | `IMMUNE_MEMORY_LEARN_BATCH_SIZE` | `100` | Threats evaluated per cycle |
 | `IMMUNE_MEMORY_SETTLE_SECONDS` | `300` | How long a classification must stand before it is learned |

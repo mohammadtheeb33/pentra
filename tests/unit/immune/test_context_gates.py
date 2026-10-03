@@ -264,9 +264,18 @@ def _imports(path: Path) -> set[str]:
 
 RUNTIME: Final = [
     *sorted((ROOT / "packages" / "immune").glob("*.py")),
+    *sorted((ROOT / "packages" / "immune_memory").glob("*.py")),  # ADIS-P45-007
     *(
         ROOT / "apps" / "immune_engine" / name
-        for name in ("processor.py", "pipeline.py", "service.py", "metrics.py", "settings.py")
+        for name in (
+            "processor.py",
+            "pipeline.py",
+            "service.py",
+            "metrics.py",
+            "settings.py",
+            "memory.py",
+            "learning.py",
+        )
     ),
 ]
 

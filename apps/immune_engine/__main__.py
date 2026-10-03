@@ -41,6 +41,7 @@ from packages.database.repositories import ImmuneMemoryRepository, memory_row_id
 from packages.immune_memory import Fingerprint, FingerprintError
 from packages.model_registry.bootstrap import RegistrySettings, create_registry, create_storage
 from packages.observability import configure_logging
+from packages.security.authorization import operator_principal
 
 logger = logging.getLogger("adis.immune_engine")
 
@@ -76,11 +77,20 @@ def main() -> int:
     rebuild.add_argument(
         "--apply", action="store_true", help="Write the recomputed aggregates (audited)"
     )
+    rebuild.add_argument("--actor", help="With --apply: the operator (needs memory:correct)")
+    rebuild.add_argument("--reason", help="With --apply: why memory is corrected")
     show = memory_commands.add_parser("show", help="A memory and its encounters")
     target = show.add_mutually_exclusive_group(required=True)
     target.add_argument("--fingerprint", help="64 hex characters (behavior/v1)")
     target.add_argument("--threat", type=UUID, help="A threat id: its fingerprint's memory")
     args = parser.parse_args()
+    if (
+        args.command == "memory"
+        and args.memory_command == "rebuild"
+        and args.apply
+        and not (args.actor and args.reason)
+    ):
+        parser.error("rebuild --apply needs --actor and --reason (a correction is audited)")
     if args.command == "run":
         return _run()
     if args.command == "memory":
@@ -201,13 +211,26 @@ async def _memory_command(
     async with Database.from_settings(settings, application_name=settings.app_name) as database:
         cache = cache_from_settings(settings, redis_settings)
         metrics = ImmuneMetrics()
-        store = MemoryStore(database, cache=cache, metrics=metrics)
+        store = MemoryStore(
+            database,
+            cache=cache,
+            metrics=metrics,
+            retry_seconds=settings.immune_memory_cache_retry_seconds,
+        )
         try:
             learner = MemoryLearner(store, settings=settings, metrics=metrics)
             if args.memory_command == "learn":
                 return (await learner.run_once()).to_json()
             if args.memory_command == "rebuild":
-                return (await learner.rebuild(apply=args.apply)).to_json()
+                operator = (
+                    operator_principal(args.actor, settings.response_operators)
+                    if args.apply
+                    else None
+                )
+                report = await learner.rebuild(
+                    apply=args.apply, operator=operator, reason=args.reason
+                )
+                return report.to_json()
             return await _show(database, args)
         finally:
             if cache is not None:

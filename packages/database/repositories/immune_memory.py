@@ -24,7 +24,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID, uuid5
 
-from sqlalchemy import Row, Table, and_, func, or_, select, update
+from sqlalchemy import Row, Table, and_, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
@@ -227,6 +227,34 @@ class LearningState:
 
 
 @dataclass(frozen=True, slots=True)
+class MemoryHeader:
+    """A memory's identity, revision and seen interval, read without validating its counts.
+
+    Enough to rebuild a memory whose stored aggregate is internally inconsistent
+    (ADIS-P45-006); everything else reads full :class:`MemorySnapshot` values.
+    """
+
+    memory_id: UUID
+    fingerprint: Fingerprint
+    revision: int
+    first_seen: datetime
+    last_seen: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class LearningCandidate:
+    """A threat the learner should evaluate, and its position in the candidate order."""
+
+    threat_id: UUID
+    updated_at: datetime
+
+    @property
+    def position(self) -> tuple[datetime, UUID]:
+        """The ``(updated_at, id)`` key candidates are ordered by."""
+        return (self.updated_at, self.threat_id)
+
+
+@dataclass(frozen=True, slots=True)
 class Recomputed:
     """A memory's aggregate and seen interval rebuilt from its encounters."""
 
@@ -347,9 +375,9 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
                     source_anomaly_result_id=opening.anomaly_result_id,
                     normalized_input=computed.input,
                 )
-                .on_conflict_do_nothing(
-                    index_elements=["threat_id", "fingerprint_type", "fingerprint_version"]
-                )
+                # No conflict target (ADIS-P45-001): the id derives from the scheme key, so a
+                # racing insert may collide on either unique index; both mean "exists".
+                .on_conflict_do_nothing()
                 .returning(ThreatFingerprintRecord.id)
             )
         ).scalar_one_or_none()
@@ -417,6 +445,29 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
         ).one_or_none()
         return None if row is None else _encounter(row)
 
+    async def current_encounter_as_of(
+        self, memory_id: UUID, threat_id: UUID, revision: int
+    ) -> EncounterRow | None:
+        """The threat's current encounter as the memory stood at ``revision``.
+
+        Encounters are append-only and each records the revision it produced, so this is
+        exact: the highest-sequence encounter of the threat that produced ``revision`` or
+        an earlier one.
+        """
+        row = (
+            await self.session.execute(
+                select(_ENCOUNTERS)
+                .where(
+                    _ENCOUNTERS.c.memory_id == memory_id,
+                    _ENCOUNTERS.c.threat_id == threat_id,
+                    _ENCOUNTERS.c.memory_revision <= revision,
+                )
+                .order_by(_ENCOUNTERS.c.sequence.desc())
+                .limit(1)
+            )
+        ).one_or_none()
+        return None if row is None else _encounter(row)
+
     async def append_encounter(
         self,
         fingerprint: Fingerprint,
@@ -460,9 +511,9 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
                         metadata=dict(metadata or {}),
                         **_counters(first),
                     )
-                    .on_conflict_do_nothing(
-                        index_elements=["fingerprint_type", "fingerprint_version", "fingerprint"]
-                    )
+                    # No conflict target (ADIS-P45-001): the id derives from the fingerprint,
+                    # so a racing insert may collide on either unique index.
+                    .on_conflict_do_nothing()
                     .returning(_MEMORY.c.id)
                 )
             ).scalar_one_or_none()
@@ -726,14 +777,19 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
         *,
         settle_seconds: float,
         limit: int,
+        after: tuple[datetime, UUID] | None = None,
         fingerprint_version: int = CURRENT_BEHAVIOR_VERSION,
-    ) -> list[UUID]:
+    ) -> list[LearningCandidate]:
         """Threats the learner should evaluate now, least recently changed first.
 
         - classified (``resolved``, ``false_positive``), settled, with an opening anomaly
           and no unfinished response, and either never learned or changed (the threat or
           one of its responses) since it was;
         - or learned, not retracted, and no longer classified (reopened), once settled.
+
+        ``after`` continues the order after a position (ADIS-P45-002): a learner walks the
+        candidates round-robin, so threats that cannot be learned now (and stay
+        candidates) are revisited without hiding the ones behind them.
         """
         if not 1 <= limit <= MAX_TRACE:
             raise ValueError(f"limit must be between 1 and {MAX_TRACE}")
@@ -792,14 +848,23 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
                     ),
                 )
             )
-            .where(settled, or_(to_learn, to_retract))
+            .where(
+                settled,
+                or_(to_learn, to_retract),
+                *(
+                    ()
+                    if after is None
+                    else (tuple_(threats.c.updated_at, threats.c.id) > tuple_(*after),)
+                ),
+            )
             .order_by(threats.c.updated_at, threats.c.id)
             .limit(limit)
         )
-        return list((await self.session.execute(statement)).scalars())
+        rows = (await self.session.execute(statement.add_columns(threats.c.updated_at))).all()
+        return [LearningCandidate(threat_id=row[0], updated_at=row[1]) for row in rows]
 
     async def store_recomputed(
-        self, memory: MemorySnapshot, recomputed: Recomputed
+        self, memory: MemoryHeader | MemorySnapshot, recomputed: Recomputed
     ) -> MemorySnapshot:
         """Write a recomputed aggregate (rebuild), one revision later; returns the result.
 
@@ -825,6 +890,27 @@ class ImmuneMemoryRepository(Repository[ThreatFingerprintRecord]):
         if stored is None:  # pragma: no cover - locked in this transaction
             raise MemoryConflictError("the memory vanished under its row lock")
         return stored
+
+    async def memory_headers(
+        self, *, limit: int = 1_000, after: UUID | None = None
+    ) -> list[MemoryHeader]:
+        """Every memory's header, by id (keyset pages), whatever its counts hold."""
+        if not 1 <= limit <= MAX_TRACE:
+            raise ValueError(f"limit must be between 1 and {MAX_TRACE}")
+        statement = select(_MEMORY).order_by(_MEMORY.c.id).limit(limit)
+        if after is not None:
+            statement = statement.where(_MEMORY.c.id > after)
+        return [_header(row) for row in (await self.session.execute(statement)).all()]
+
+    async def memory_header(
+        self, memory_id: UUID, *, for_update: bool = False
+    ) -> MemoryHeader | None:
+        """One memory's header (optionally locked), whatever its counts hold."""
+        statement = select(_MEMORY).where(_MEMORY.c.id == memory_id)
+        if for_update:
+            statement = statement.with_for_update()
+        row = (await self.session.execute(statement)).one_or_none()
+        return None if row is None else _header(row)
 
     async def memories(
         self, *, limit: int = 1_000, after: UUID | None = None
@@ -861,6 +947,19 @@ def _counters(aggregate: Aggregate) -> dict[str, int]:
         values[f"{action}_samples"] = stats.samples
         values[f"{action}_successes"] = stats.successes
     return values
+
+
+def _header(row: Row[Any]) -> MemoryHeader:
+    mapping = row._mapping
+    return MemoryHeader(
+        memory_id=mapping["id"],
+        fingerprint=Fingerprint.of(
+            mapping["fingerprint_type"], mapping["fingerprint_version"], mapping["fingerprint"]
+        ),
+        revision=mapping["revision"],
+        first_seen=mapping["first_seen"],
+        last_seen=mapping["last_seen"],
+    )
 
 
 def _snapshot(row: Row[Any]) -> MemorySnapshot:

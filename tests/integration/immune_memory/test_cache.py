@@ -209,6 +209,99 @@ async def test_a_redis_outage_falls_back_to_supabase_and_recovers(
     assert (after.source, after.memory) == ("cache", result.memory)
 
 
+class CountingConnection(SwitchableConnection):
+    """The switchable connection, counting every command that reaches it."""
+
+    def __init__(self, inner: Redis) -> None:
+        super().__init__(inner)
+        self.calls = 0
+
+    def _check(self) -> None:
+        self.calls += 1
+        super()._check()
+
+
+async def test_after_a_redis_failure_the_cache_is_bypassed_for_the_retry_interval(
+    migrated_database: Database, connection: SwitchableConnection, redis_settings: RedisSettings
+) -> None:
+    """ADIS-P45-004: a Redis that fails is not asked again for every lookup and write.
+
+    A Redis that does not answer costs each call its timeouts (6.3 s per lookup with the
+    defaults, measured). After one failure the store reads Supabase directly and skips
+    the cache for ``retry_seconds``; writes queue their refresh without waiting.
+    """
+    now = [0.0]
+    metrics = ImmuneMetrics()
+    counting = CountingConnection(connection.inner)
+    store = MemoryStore(
+        migrated_database,
+        cache=cache_of(counting, redis_settings),
+        metrics=metrics,
+        retry_seconds=5.0,
+        clock=lambda: now[0],
+    )
+    await learn(store, migrated_database, "web-90")  # revision 1, cached
+    counting.down = True
+    calls = counting.calls
+    first = await store.read(FINGERPRINT)
+    assert (first.source, counting.calls) == ("database", calls + 1)  # one attempt
+    for _ in range(5):
+        read = await store.read(FINGERPRINT)
+        assert read.memory is not None
+        assert (read.source, read.memory.revision) == ("database", 1)
+    assert counting.calls == calls + 1  # bypassed: Redis was not asked again
+    assert cache_events(metrics, "bypassed") == 5
+    assert counted(metrics, "adis_immune_memory_redis_fallbacks_total") == 6
+    result = await learn(store, migrated_database, "web-91")  # revision 2
+    assert (result.memory.revision, counting.calls) == (2, calls + 1)
+    assert store.pending_refreshes == 1
+    assert await store.retry_refreshes() == 1  # still within the interval: not tried
+    assert counting.calls == calls + 1
+    counting.down = False
+    now[0] += 5.0  # the interval passed: Redis is tried again, and answers
+    assert await store.retry_refreshes() == 0
+    after = await store.read(FINGERPRINT)
+    assert after.memory is not None
+    assert (after.source, after.memory.revision) == ("cache", 2)
+
+
+async def test_a_crash_between_commit_and_refresh_never_serves_the_old_revision(
+    migrated_database: Database, connection: SwitchableConnection, redis_settings: RedisSettings
+) -> None:
+    """Crash point H: the memory committed, the process died before refreshing Redis.
+
+    The fence written before the commit outlives the process: the next lookup reads
+    Supabase (the new revision) and fills the cache; the old revision is never served.
+    """
+    cache = cache_of(connection, redis_settings)
+    await learn(
+        MemoryStore(migrated_database, cache=cache, metrics=ImmuneMetrics()),
+        migrated_database,
+        "web-95",
+    )
+    assert (await cached(connection, redis_settings) or {})["version"] == 1
+
+    class DiesAfterCommit(MemoryStore):
+        async def _refresh(self, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401
+            raise SystemExit("the process died after the commit")
+
+    with pytest.raises(SystemExit):
+        await learn(
+            DiesAfterCommit(migrated_database, cache=cache, metrics=ImmuneMetrics()),
+            migrated_database,
+            "web-96",
+        )
+    held = await cached(connection, redis_settings) or {}
+    assert (held["version"], held.get("fence")) == (2, True)
+    restarted = MemoryStore(migrated_database, cache=cache, metrics=ImmuneMetrics())
+    first = await restarted.read(FINGERPRINT)
+    second = await restarted.read(FINGERPRINT)
+    assert first.memory is not None
+    assert second.memory is not None
+    assert (first.source, first.memory.revision) == ("database", 2)
+    assert (second.source, second.memory.revision) == ("cache", 2)
+
+
 @pytest.mark.parametrize(
     "corrupt",
     [

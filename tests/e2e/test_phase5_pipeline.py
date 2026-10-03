@@ -30,14 +30,18 @@ from uuid import UUID, uuid4
 
 import pytest
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from apps.immune_engine.service import ImmuneService
 from apps.immune_engine.settings import ImmuneServiceSettings
 from apps.response_engine.service import ResponseService
 from packages.config import KafkaSettings, RedisSettings, load_settings
 from packages.database import Database
-from packages.database.models import AnomalyResultRecord, PolicyDecisionRecord
+from packages.database.models import (
+    AnomalyResultRecord,
+    ImmuneMemoryEncounterRecord,
+    PolicyDecisionRecord,
+)
 from packages.database.repositories import ImmuneMemoryRepository
 from packages.fusion.contracts import FusionResult
 from packages.immune_memory import (
@@ -61,6 +65,7 @@ from tests.e2e.test_phase4_pipeline import (
     stop_all,
     wait_for,
 )
+from tests.integration.immune_memory.support import open_threat
 from tests.integration.immune_memory.test_learning import contain, learner
 from tests.integration.kafka.helpers import commit_group_offsets, end_offsets
 from tests.integration.response_engine.support import (
@@ -411,3 +416,75 @@ async def test_a_redis_outage_falls_back_to_supabase_and_the_cache_recovers(
         assert (cached.decision, cached.reason_codes) == ("block", ESCALATED)
     finally:
         await stop_all(stop, tasks)
+
+
+# ------------------------------------------------- a real PostgreSQL outage while learning
+
+
+async def test_a_postgres_outage_while_learning_loses_and_doubles_nothing(
+    migrated_database: Database,
+    kafka_settings: KafkaSettings,
+    unique_group: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PostgreSQL stops while the worker learns, one threat per cycle, and comes back.
+
+    Each learning transaction (fingerprint, encounter, aggregate, bookkeeping, audit) is
+    atomic: afterwards every threat is learned exactly once and the aggregate equals its
+    recomputation from the evidence. The worker survives the outage.
+    """
+    database = migrated_database
+    postgres = Container(os.environ.get("TEST_DATABASE_CONTAINER", "adis-postgres-test-1"))
+    items = [await open_threat(database, host=f"outage-{index}") for index in range(12)]
+    for item in items:
+        await set_threat_status(database, item.threat_id, ThreatStatus.RESOLVED)
+    for name, value in {
+        "IMMUNE_CONSUMER_GROUP": unique_group,
+        "IMMUNE_HEALTH_PORT": "0",
+        "IMMUNE_POLL_TIMEOUT_MS": "100",
+        "IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS": "0.2",
+        "IMMUNE_MEMORY_LEARN_BATCH_SIZE": "1",
+        "IMMUNE_MEMORY_SETTLE_SECONDS": "0",
+    }.items():
+        monkeypatch.setenv(name, value)
+    settings = load_settings(ImmuneServiceSettings)
+    await commit_group_offsets(
+        kafka_settings, unique_group, await end_offsets(kafka_settings, [Topic.ANOMALIES])
+    )
+    service = ImmuneService.from_settings(settings, database)
+    stop = asyncio.Event()
+    tasks = [asyncio.create_task(service.run(stop))]
+
+    async def learned(at_least: int) -> bool:
+        try:
+            async with database.session() as session:
+                count = await session.scalar(
+                    select(func.count()).select_from(ImmuneMemoryEncounterRecord)
+                )
+        except Exception:
+            return False
+        return (count or 0) >= at_least
+
+    try:
+        await wait_for(lambda: learned(3), tasks)
+        await postgres.stop()
+        await asyncio.sleep(8)
+        await postgres.start()
+        await postgres.wait_healthy(HEALTHY_WITHIN_SECONDS)
+        await wait_for(lambda: learned(12), tasks)
+        await asyncio.sleep(2)  # any duplicate would show by now
+    finally:
+        await stop_all(stop, tasks)
+    async with database.session() as session:
+        repo = ImmuneMemoryRepository(session)
+        (memory,) = await repo.memories()
+        recomputed = await repo.recompute(memory.memory_id)
+        threats = await session.scalar(
+            select(func.count(func.distinct(ImmuneMemoryEncounterRecord.threat_id)))
+        )
+        encounters = await session.scalar(
+            select(func.count()).select_from(ImmuneMemoryEncounterRecord)
+        )
+    assert (encounters, threats) == (12, 12)
+    assert (memory.aggregate.verified_threat_count, memory.revision) == (12, 12)
+    assert recomputed.aggregate == memory.aggregate

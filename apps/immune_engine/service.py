@@ -137,6 +137,7 @@ class ImmuneService:
                 database,
                 cache=cache_from_settings(settings, redis_settings),
                 metrics=metrics,
+                retry_seconds=settings.immune_memory_cache_retry_seconds,
             )
             if settings.immune_memory_enabled
             else None

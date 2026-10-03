@@ -94,8 +94,11 @@ Phase 5 adds [immune memory](docs/IMMUNE_MEMORY.md) to the immune engine:
 
 Memory is advisory: it never executes, approves or authorizes a response, and Phase 4's
 gates do not read it. `python -m apps.immune_engine memory learn|rebuild|show` inspects
-and repairs it. `frontend/` remains a placeholder for the API and dashboard phase
-(Phase 6). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+and repairs it. Phases 4 and 5 were validated together with Phases 0 to 3 in the
+[Phase 4 + 5 full system validation](docs/PHASE_4_5_FULL_SYSTEM_VALIDATION.md), which is
+also the Phase 5 audit and fix verification. `frontend/` remains a placeholder for the
+API and dashboard phase (Phase 6). See
+[docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Pipeline
 
@@ -162,6 +165,7 @@ Without GNU make, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the equival
 - [End-to-end verification](docs/VERIFICATION.md) and the latest [Phase 1 report](docs/PHASE1_VERIFICATION_REPORT.md)
 - [Phase 0–1 audit](docs/PHASE_0_1_AUDIT.md) and its [remediation](docs/PHASE_0_1_REMEDIATION.md)
 - [Phase 4 audit](docs/PHASE_4_AUDIT.md) and its [fix verification](docs/PHASE_4_FIX_VERIFICATION.md)
+- [Phase 4 + 5 full system validation (Phase 0→5)](docs/PHASE_4_5_FULL_SYSTEM_VALIDATION.md)
 - [Development guide](docs/DEVELOPMENT.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Engineering rules for contributors and AI agents](CLAUDE.md)

@@ -134,7 +134,9 @@ class ResponseRepository(Repository[ResponseActionRecord]):
             await self.session.execute(
                 insert(ResponseActionRecord)
                 .values(**values)
-                .on_conflict_do_nothing(index_elements=["decision_id", "generation"])
+                # No conflict target (ADIS-P45-001): the id and the idempotency key derive
+                # from the decision, so a racing insert may collide on any unique index.
+                .on_conflict_do_nothing()
                 .returning(ResponseActionRecord.id)
             )
         ).scalar_one_or_none()

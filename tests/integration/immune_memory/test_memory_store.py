@@ -250,6 +250,29 @@ async def test_reclassification_supersedes_without_rewriting_history(
     assert recomputed.aggregate == aggregate
 
 
+async def test_the_current_encounter_as_of_a_revision(migrated_database: Database) -> None:
+    """ADIS-P45-003: what a memory at revision r held for a threat, exactly."""
+    opened, item = await blocked(migrated_database, "asof-1")
+    _, other_item = await blocked(migrated_database, "asof-2")
+    await append(migrated_database, item)  # revision 1
+    await append(migrated_database, other_item)  # revision 2
+    await append(migrated_database, encounter(opened, classification="false_positive"))  # 3
+    async with migrated_database.session() as session:
+        repo = ImmuneMemoryRepository(session)
+        memory_id = memory_row_id(FINGERPRINT)
+        at = {
+            revision: await repo.current_encounter_as_of(memory_id, opened.threat_id, revision)
+            for revision in (1, 2, 3)
+        }
+        never = await repo.current_encounter_as_of(memory_id, uuid4(), 3)
+    assert [None if row is None else row.classification for row in at.values()] == [
+        "verified_threat",
+        "verified_threat",
+        "false_positive",
+    ]
+    assert never is None
+
+
 async def test_retraction_withdraws_a_threat_once(migrated_database: Database) -> None:
     opened, first = await blocked(migrated_database, "web-21")
     await append(migrated_database, first)
@@ -286,6 +309,25 @@ async def test_concurrent_learning_loses_no_update(migrated_database: Database) 
     replays = await asyncio.gather(*(append(migrated_database, same) for _ in range(6)))
     assert [result.changed for result in replays].count(True) == 1
     assert await counts(migrated_database) == (1, 13)
+
+
+async def test_racing_first_encounters_of_a_new_behavior_never_fail(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P45-001: the first encounters of a new behavior, learned at once, all land."""
+    opened = [await open_threat(migrated_database, host=f"race-{index}") for index in range(6)]
+    for round_ in range(20):
+        fingerprint = Fingerprint.of(
+            "behavior", 1, hashlib.sha256(f"race-{round_}".encode()).hexdigest()
+        )
+        results = await asyncio.gather(
+            *(append(migrated_database, encounter(item), fingerprint) for item in opened)
+        )
+        assert [result.created_memory for result in results].count(True) == 1
+        async with migrated_database.session() as session:
+            memory = await ImmuneMemoryRepository(session).memory(fingerprint)
+        assert memory is not None
+        assert (memory.revision, memory.aggregate.verified_threat_count) == (6, 6)
 
 
 async def test_a_rolled_back_transaction_leaves_nothing(migrated_database: Database) -> None:

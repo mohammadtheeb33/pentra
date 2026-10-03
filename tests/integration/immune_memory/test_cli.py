@@ -31,6 +31,7 @@ async def memory_cli(*arguments: str) -> tuple[int, Any, str]:
         "LOG_LEVEL": "INFO",
         "IMMUNE_MEMORY_SETTLE_SECONDS": "0",
         "IMMUNE_MEMORY_CACHE_ENABLED": "false",
+        "RESPONSE_OPERATORS": '{"olivia": "admin", "alice": "analyst"}',
     }
     process = await asyncio.create_subprocess_exec(
         sys.executable,
@@ -76,7 +77,21 @@ async def test_learn_rebuild_and_show(migrated_database: Database, tmp_path: Pat
     assert memory is not None
     assert memory.revision == 2  # a report changes nothing
 
-    code, report, _ = await memory_cli("rebuild", "--apply")
+    # A correction is an operator's decision (ADIS-P45-008): who, why, and allowed to.
+    code, out, _ = await memory_cli("rebuild", "--apply")
+    assert (code, out) == (2, None)  # refused before anything runs
+    for actor in ("alice", "mallory"):  # an analyst; someone unknown
+        code, out, err = await memory_cli(
+            "rebuild", "--apply", "--actor", actor, "--reason", "Drift found during the audit"
+        )
+        assert (code, out) == (1, None)
+        assert "memory_command_failed" in err
+    unchanged = await memory_of(migrated_database, item.threat_id)
+    assert unchanged is not None
+    assert unchanged.revision == 2
+    code, report, _ = await memory_cli(
+        "rebuild", "--apply", "--actor", "olivia", "--reason", "Drift found during the audit"
+    )
     assert code == 0
     assert report["applied"] is True
     memory = await memory_of(migrated_database, item.threat_id)
@@ -84,16 +99,15 @@ async def test_learn_rebuild_and_show(migrated_database: Database, tmp_path: Pat
     assert memory.revision == 3
     assert memory.aggregate.actions["block"].successes == 1
     async with migrated_database.session() as session:
-        rebuilt = list(
-            (
+        rebuilt = [
+            (row.actor_type, row.actor_id, row.event_metadata["reason"])
+            for row in (
                 await session.execute(
-                    select(AuditLogRecord.event_type).where(
-                        AuditLogRecord.event_type == "memory.rebuilt"
-                    )
+                    select(AuditLogRecord).where(AuditLogRecord.event_type == "memory.rebuilt")
                 )
             ).scalars()
-        )
-    assert rebuilt == ["memory.rebuilt"]
+        ]
+    assert rebuilt == [("operator", "olivia", "Drift found during the audit")]
     code, report, _ = await memory_cli("rebuild")
     assert (code, report["consistent"]) == (0, 1)
 

@@ -29,6 +29,7 @@ from packages.dqn.contract import OBSERVATION_FIELDS, OBSERVATION_VERSION
 from packages.immune_memory import ActionHistory, Fingerprint, MemoryContext, RecognitionPolicy
 from packages.immune_memory.cache import CACHE_NAMESPACE, MemoryCache
 from packages.redis import RedisClient
+from packages.response import ResponsePolicy
 from packages.threats import ThreatStatus
 from tests.integration.immune_engine.support import always, final, processor, registered_dqn
 from tests.integration.immune_memory.support import (
@@ -294,6 +295,57 @@ async def test_the_best_historical_action_is_advisory_and_phase4_stays_authorita
     assert effect["inbound_blocked"] is False  # the historical best action did not
 
 
+async def test_a_threats_own_outcome_is_never_evidence_about_itself(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P45-003: no decision sees its own threat's classification as history.
+
+    Threats A and B (one behavior) are resolved and learned: two verified encounters.
+    Deciding A's own anomaly again (a new policy version re-decides it) and a new anomaly
+    joining A after it was reopened both leave A's encounter out: one verified encounter,
+    not enough evidence. A new threat C still sees both.
+    """
+    first = await open_threat(migrated_database, host="self-1")
+    second = await open_threat(migrated_database, host="self-2")
+    for item in (first, second):
+        await set_threat_status(migrated_database, item.threat_id, ThreatStatus.RESOLVED)
+    await learner(migrated_database).run_once()
+
+    replayed = await memory_processor(
+        migrated_database, rule_policy=ResponsePolicy(revision="replay")
+    ).process(await final(migrated_database, first.behavior.anomaly_id))
+    assert (replayed.relation, replayed.threat_id) == ("existing", first.threat_id)
+    async with migrated_database.session() as session:
+        rule = (
+            await session.execute(
+                select(PolicyDecisionRecord).where(
+                    PolicyDecisionRecord.anomaly_result_id == first.behavior.anomaly_id
+                )
+            )
+        ).scalar_one()
+    context = context_of(rule)
+    assert (context.own_encounter_excluded, context.verified_threat_count) == (True, 1)
+    assert (context.recognition, context.memory_revision) == ("insufficient_evidence", 2)
+
+    # Reopened, and not yet retracted (the classification has not settled): a new anomaly
+    # joins A, and A's earlier resolution is still not evidence about A.
+    await set_threat_status(migrated_database, first.threat_id, ThreatStatus.OPEN)
+    outcome, joined = await decide(migrated_database, host="self-1")
+    assert (outcome.relation, outcome.threat_id) == ("joined", first.threat_id)
+    assert (context_of(joined).own_encounter_excluded, context_of(joined).recognition) == (
+        True,
+        "insufficient_evidence",
+    )
+    assert joined.decision == "rate_limit"  # not escalated by its own history
+
+    _, other = await decide(migrated_database, host="self-3")
+    assert (context_of(other).own_encounter_excluded, context_of(other).recognition) == (
+        False,
+        "recognized",
+    )
+    assert context_of(other).verified_threat_count == 2
+
+
 async def test_a_redis_outage_falls_back_to_supabase(
     migrated_database: Database, redis_settings: RedisSettings
 ) -> None:
@@ -482,6 +534,26 @@ async def test_disabled_memory_and_unfingerprintable_behavior_are_explicit(
     )
     assert outcome.memory_status == "no_fingerprint"
     assert outcome.rule_decision == "rate_limit"
+
+
+async def test_an_inconsistent_stored_memory_is_reported_and_never_used(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P45-006: a stored memory that fails validation is never used, and says so."""
+    await remember(migrated_database, verified=2)
+    async with migrated_database.transaction() as session:
+        # A best action the counts do not support (no CHECK can express best-action-v1).
+        await session.execute(
+            text("UPDATE adis.immune_memory SET best_action = 'isolate', revision = revision + 1")
+        )
+    metrics = ImmuneMetrics()
+    outcome, rule = await decide(migrated_database, host="new-17", metrics=metrics)
+    context = context_of(rule)
+    assert (context.status, context.recognition, context.known_threat) == ("invalid", None, False)
+    assert rule.state["inputs"]["memory"] is None
+    assert (outcome.memory_status, rule.decision) == ("invalid", "rate_limit")
+    invalid = {"status": "invalid", "recognition": "none"}
+    assert metrics.registry.get_sample_value("adis_immune_memory_recognitions_total", invalid) == 1
 
 
 async def test_an_unreachable_database_records_no_decision(migrated_database: Database) -> None:

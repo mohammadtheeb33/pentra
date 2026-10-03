@@ -132,12 +132,9 @@ class FeatureVectorRepository(Repository[FeatureVectorRecord]):
             return VectorStoreResult(inserted=(), existing=())
         statement = (
             insert(FeatureVectorRecord)
-            .on_conflict_do_nothing(
-                index_elements=[
-                    FeatureVectorRecord.event_id,
-                    FeatureVectorRecord.feature_schema_version,
-                ]
-            )
+            # No conflict target (ADIS-P45-001): the id derives from the event and schema
+            # version, so a racing insert may collide on either unique index.
+            .on_conflict_do_nothing()
             .returning(FeatureVectorRecord.id)
         )
         rows = [feature_vector_row(vector) for vector in unique.values()]

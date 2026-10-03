@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.immune_engine.memory import MemoryStore
@@ -36,12 +36,14 @@ from packages.database.repositories import (
     AppendResult,
     AuditRepository,
     ImmuneMemoryRepository,
+    MemoryHeader,
     NewEncounter,
     StoredFingerprint,
 )
 from packages.immune_memory import Aggregate, FingerprintError, MemorySnapshot
 from packages.immune_memory.learning import Skip, ThreatFacts, blocker, conclude
 from packages.security.audit import AuditEntry, AuditEventType
+from packages.security.authorization import AuthorizationError, Principal, authorize
 
 logger = logging.getLogger(__name__)
 
@@ -159,18 +161,24 @@ class MemoryLearner:
         self._store = store
         self._settings = settings
         self._metrics = metrics
+        self._cursor: tuple[datetime, UUID] | None = None
 
     async def run_once(self) -> LearningSummary:
         """One learning cycle (bounded by ``IMMUNE_MEMORY_LEARN_BATCH_SIZE``)."""
         started = time.perf_counter()
         summary = LearningSummary()
         await self._store.retry_refreshes()
+        limit = self._settings.immune_memory_learn_batch_size
         async with self._store.database.session() as session:
             candidates = await ImmuneMemoryRepository(session).learning_candidates(
                 settle_seconds=self._settings.immune_memory_settle_seconds,
-                limit=self._settings.immune_memory_learn_batch_size,
+                limit=limit,
+                after=self._cursor,
             )
-        for threat_id in candidates:
+        # Round-robin (ADIS-P45-002): continue after this page next time, and start over
+        # once the end is reached, so threats that stay candidates never starve the rest.
+        self._cursor = candidates[-1].position if len(candidates) == limit else None
+        for threat_id in (candidate.threat_id for candidate in candidates):
             try:
                 outcome = await self.learn(threat_id)
             except Exception as error:
@@ -335,75 +343,109 @@ class MemoryLearner:
             },
         )
 
-    async def rebuild(self, *, apply: bool = False) -> RebuildReport:
+    async def rebuild(
+        self,
+        *,
+        apply: bool = False,
+        operator: Principal | None = None,
+        reason: str | None = None,
+    ) -> RebuildReport:
         """Recompute every memory from its encounters and report what differs.
 
         Read-only unless ``apply``: then each differing memory gets the recomputed
-        aggregate one revision later (audited as ``memory.rebuilt``, cache refreshed).
+        aggregate one revision later (audited as ``memory.rebuilt`` under ``operator``
+        with ``reason``, cache refreshed). A correction of learned memory is an
+        operator's decision (ADIS-P45-008): it needs ``memory:correct`` and a reason.
+
+        Raises:
+            AuthorizationError: ``apply`` without an operator holding ``memory:correct``.
+            ValueError: ``apply`` without a reason of 10 to 1,000 characters.
         """
+        if apply:
+            if operator is None:
+                raise AuthorizationError("<nobody>", "memory:correct", "an operator is required")
+            authorize(operator, "memory:correct")
+            if reason is None or not 10 <= len(reason.strip()) <= 1_000:
+                raise ValueError("a memory correction needs a reason of 10 to 1000 characters")
+        correction = None if not apply or operator is None else (operator, (reason or "").strip())
         report = RebuildReport(applied=apply)
         after: UUID | None = None
         while True:
             async with self._store.database.session() as session:
-                page = await ImmuneMemoryRepository(session).memories(limit=500, after=after)
+                page = await ImmuneMemoryRepository(session).memory_headers(limit=500, after=after)
             if not page:
                 return report
             after = page[-1].memory_id
             for listed in page:
                 report.memories += 1
 
-                async def work(session: AsyncSession, memory: MemorySnapshot = listed) -> Rebuilt:
-                    return await self._rebuild_one(session, memory, apply=apply)
+                async def work(session: AsyncSession, header: MemoryHeader = listed) -> Rebuilt:
+                    return await self._rebuild_one(session, header, correction=correction)
 
                 rebuilt = await self._store.write(work, changed=lambda done: done.written)
                 if rebuilt.difference is not None:
                     report.differences.append(rebuilt.difference)
 
     async def _rebuild_one(
-        self, session: AsyncSession, listed: MemorySnapshot, *, apply: bool
+        self,
+        session: AsyncSession,
+        listed: MemoryHeader,
+        *,
+        correction: tuple[Principal, str] | None,
     ) -> Rebuilt:
+        """One memory recomputed; written only with an authorized ``correction``."""
         repo = ImmuneMemoryRepository(session)
-        memory = await repo.memory(listed.fingerprint, for_update=True)
-        if memory is None:  # pragma: no cover - memories are never deleted
+        header = await repo.memory_header(listed.memory_id, for_update=True)
+        if header is None:  # pragma: no cover - memories are never deleted
             return Rebuilt(None, None)
-        recomputed = await repo.recompute(memory.memory_id)
+        try:
+            memory = await repo.memory(header.fingerprint)
+        except ValidationError:
+            # An internally inconsistent row (ADIS-P45-006): reported, and repaired from
+            # its evidence with ``apply``, instead of stopping the whole rebuild.
+            memory = None
+        recomputed = await repo.recompute(header.memory_id)
         same_seen = (recomputed.first_seen, recomputed.last_seen) == (
-            memory.first_seen,
-            memory.last_seen,
+            header.first_seen,
+            header.last_seen,
         )
-        if recomputed.aggregate == memory.aggregate and same_seen:
+        if memory is not None and recomputed.aggregate == memory.aggregate and same_seen:
             return Rebuilt(None, None)
+        stored: dict[str, JsonValue] = (
+            {"invalid": True, "revision": header.revision} if memory is None else _state(memory)
+        )
         difference: dict[str, JsonValue] = {
-            "memory_id": str(memory.memory_id),
-            "fingerprint": memory.fingerprint.value,
-            "revision": memory.revision,
-            "stored": _state(memory),
+            "memory_id": str(header.memory_id),
+            "fingerprint": header.fingerprint.value,
+            "revision": header.revision,
+            "stored": stored,
             "recomputed": {
                 **_aggregate_state(recomputed.aggregate),
                 "first_seen": _iso(recomputed.first_seen),
                 "last_seen": _iso(recomputed.last_seen),
             },
         }
-        if not apply:
+        if correction is None:
             return Rebuilt(difference, None)
-        written = await repo.store_recomputed(memory, recomputed)
+        written = await repo.store_recomputed(header, recomputed)
+        operator, reason = correction
         await AuditRepository(session).append(
             AuditEntry(
                 event_type="memory.rebuilt",
-                actor_type="system",
-                actor_id=MEMORY_ACTOR,
+                actor_type=operator.actor_type,
+                actor_id=operator.actor_id,
                 resource_type="immune_memory",
-                resource_id=str(memory.memory_id),
-                before_state=_state(memory),
+                resource_id=str(header.memory_id),
+                before_state=stored,
                 after_state=_state(written),
-                metadata={"fingerprint": memory.fingerprint.value},
+                metadata={"fingerprint": header.fingerprint.value, "reason": reason},
             )
         )
         logger.warning(
             "immune memory rebuilt from its evidence",
             extra={
                 "action": "memory_rebuilt",
-                "fingerprint": memory.fingerprint.value,
+                "fingerprint": header.fingerprint.value,
                 "memory_revision": written.revision,
             },
         )

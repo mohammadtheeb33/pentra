@@ -991,6 +991,7 @@ class ImmuneMemorySettings(ADISSettings):
     immune_memory_enabled: bool = True
     immune_memory_cache_enabled: bool = False
     immune_memory_cache_ttl_seconds: Annotated[float, Field(gt=0, le=86_400)] = 300.0
+    immune_memory_cache_retry_seconds: Annotated[float, Field(ge=0, le=300)] = 30.0
     immune_memory_learn_interval_seconds: Annotated[float, Field(ge=0, le=86_400)] = 60.0
     immune_memory_learn_batch_size: Annotated[int, Field(ge=1, le=10_000)] = 100
     immune_memory_settle_seconds: Annotated[int, Field(ge=0, le=30 * 86_400)] = 300
@@ -1005,6 +1006,7 @@ class ImmuneMemorySettings(ADISSettings):
         "immune_memory_max_false_positive_ratio",
         "immune_memory_recognition_max_age_days",
         "immune_memory_cache_ttl_seconds",
+        "immune_memory_cache_retry_seconds",
         mode="before",
     )
     @classmethod

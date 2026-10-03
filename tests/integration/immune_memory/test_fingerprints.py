@@ -8,7 +8,7 @@ stored evidence, unsupported versions and what is (not) persisted.
 import asyncio
 import json
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select, text, update
@@ -117,6 +117,28 @@ async def test_concurrent_creation_stores_one_row(migrated_database: Database) -
     assert [created for created, _ in results].count(True) == 1
     assert {value for _, value in results} == {opened.behavior.expected().fingerprint.value}
     assert await rows(migrated_database) == 1
+
+
+async def test_racing_first_creations_never_fail(migrated_database: Database) -> None:
+    """ADIS-P45-001: racing first inserts converge on one row and never raise.
+
+    The row id is derived from the threat and scheme, so two racing inserts collide on
+    the primary key as well as on the unique scheme key; both must count as "already
+    there". Repeated rounds make the narrow race window likely (it failed in about one
+    run in five with a single round).
+    """
+    for round_ in range(20):
+        opened = await open_threat(migrated_database, host=f"race-{round_}")
+
+        async def ensure(threat: UUID = opened.threat_id) -> bool:
+            async with migrated_database.transaction() as session:
+                stored = await ImmuneMemoryRepository(session).ensure_fingerprint(threat)
+            assert stored is not None
+            return stored.created
+
+        created = await asyncio.gather(*(ensure() for _ in range(8)))
+        assert created.count(True) == 1
+    assert await rows(migrated_database) == 20
 
 
 async def test_a_threat_without_an_opening_anomaly_has_no_fingerprint(

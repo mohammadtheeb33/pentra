@@ -517,10 +517,19 @@ async def test_self_approval_is_refused(migrated_database: Database, tmp_path: P
     decision = await make_decision(migrated_database, action="block")
     await build_engine(migrated_database, lab_settings(tmp_path), lab=FaultyLab()).run_once()
     response = await response_for(migrated_database, decision.decision_id)
+    # Fabricated: only the engine requests responses today (operator requests arrive with
+    # the API), and the database refuses to rewrite a response's requester (ADIS-P45-009),
+    # so this setup lifts that guard for its one statement, inside the transaction.
     async with migrated_database.transaction() as session:
+        await session.execute(
+            text("ALTER TABLE adis.response_actions DISABLE TRIGGER guard_response_transition")
+        )
         await session.execute(
             text("UPDATE adis.response_actions SET requested_by = 'alice' WHERE id = :id"),
             {"id": response.id},
+        )
+        await session.execute(
+            text("ALTER TABLE adis.response_actions ENABLE TRIGGER guard_response_transition")
         )
 
     with pytest.raises(AuthorizationError, match="self-approval"):

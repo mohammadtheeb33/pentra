@@ -7,6 +7,7 @@ from packages.config import (
     ImmuneMemorySettings,
     ImmuneSettings,
     KafkaSettings,
+    ResponseEngineSettings,
     ResponsePolicySettings,
 )
 
@@ -32,5 +33,10 @@ class ImmuneServiceSettings(
     """
 
 
-class MemoryCommandSettings(AppSettings, DatabaseSettings, ImmuneMemorySettings):
-    """The immune memory commands (learn, rebuild, show): the database, optionally Redis."""
+class MemoryCommandSettings(
+    AppSettings, DatabaseSettings, ImmuneMemorySettings, ResponseEngineSettings
+):
+    """The immune memory commands (learn, rebuild, show): the database, optionally Redis.
+
+    ``RESPONSE_OPERATORS`` names who may correct memory (``rebuild --apply``: admins).
+    """

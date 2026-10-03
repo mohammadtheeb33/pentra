@@ -319,7 +319,9 @@ class ImmuneProcessor:
             context = MemoryContext.unavailable("no_fingerprint")
             self._memory.count(context)
             return context
-        return await self._memory.lookup(fingerprint.fingerprint, as_of=stored.observed_at)
+        return await self._memory.lookup(
+            fingerprint.fingerprint, as_of=stored.observed_at, threat_id=threat_id
+        )
 
     async def _rule(
         self,

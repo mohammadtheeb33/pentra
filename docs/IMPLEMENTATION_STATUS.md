@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-10-02
+Last updated: 2026-10-03
 
 ## Phase overview
 
@@ -23,8 +23,8 @@ Phase 7 (both provisional until the owner defines them). Reports written before
 | 1 | Foundations and ingestion pipeline: configuration, structured logging and metrics, event envelope and canonical schema, database and migrations, Redis, Kafka transport, ingestion API, endpoint agent, agent registry, normalization and storage | ✅ Passing on PostgreSQL 17 and the Supabase Postgres image, verified end to end on 2026-09-26 ([report](PHASE1_VERIFICATION_REPORT.md), [audit](PHASE_0_1_AUDIT.md), [remediation](PHASE_0_1_REMEDIATION.md)). Also verified on the owner's hosted Supabase project (migrations at head, database suite in session and transaction pooler modes, normalizer suite). |
 | 2 | Detection: feature extraction, anomaly models, anomaly fusion | ✅ Complete after the [Phase 2 audit](PHASE_2_AUDIT.md) (2026-09-27: PARTIAL, not ready) and its remediation, verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image, Redis and the Storage harness ([pre-Phase-3 completion report](PRE_PHASE3_COMPLETION_REPORT.md)): new hosts fused under the default configuration, history outages retried, backlog-correct feature generation, quarantine instead of partition stalls, final results only on `adis.anomalies`. Detection accuracy (no labelled data) and production throughput remain unverified. The pipeline was exercised on the hosted Supabase project on 2026-09-30 (functionally correct, but about 0.16 events per second from the development machine; [follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). |
 | 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
-| 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. |
-| 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | 🟡 Steps 5.0 to 5.5 implemented ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)); the Phase 5 audit has not run yet |
+| 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. Revalidated with Phase 5 on 2026-10-03 ([report](PHASE_4_5_FULL_SYSTEM_VALIDATION.md)); the database now also enforces the response state machine and freezes finished executions (ADIS-P45-009). |
+| 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | ✅ Complete after the [Phase 4 + 5 full system validation](PHASE_4_5_FULL_SYSTEM_VALIDATION.md) (2026-10-03), which also serves as the Phase 5 audit and fix verification: at `e32d29c` PARTIAL (0 critical, 1 high, 4 medium, 5 low), all 10 fixed with regression tests and verified against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image (both pooler modes) and Redis 7.4, including the Phase 0→5 end-to-end tests. Memory is advisory context only; every Phase 4 gate still applies (permanent test). Not run against the hosted Supabase project ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 | 6 | API and dashboard (provisional): REST/WebSocket, authN/authZ, rate limiting, Next.js UI | ⬜ Not started |
 | 7 | Evaluation and hardening (provisional): decision quality/safety metrics, Prometheus instrumentation, MLflow, Playwright, Locust | ⬜ Not started |
 
@@ -883,7 +883,7 @@ kept unchanged as evidence of the state before the fixes.
 | Calibration retirement and pending responses (OD-36); rollback authority for isolation (OD-37) | Owner decisions |
 | Audit and response retention job | OD-15 |
 
-## Phase 5: immune memory 🟡
+## Phase 5: immune memory ✅
 
 Scope, as defined by the owner's Phase 5 prompts (2026-10-02): preflight (5.0), threat
 fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from
@@ -892,8 +892,11 @@ and its fix verification. The architecture note and runtime guide is
 [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md). Memory is advisory context only: it never
 executes, approves or authorizes a response, and Phase 4's gates do not read it.
 
-Steps 5.0 to 5.5 are implemented; the Phase 5 audit has not run yet, so the phase is not
-complete.
+Steps 5.0 to 5.5 are implemented. The audit and its fix verification were folded into
+the [Phase 4 + 5 full system validation](PHASE_4_5_FULL_SYSTEM_VALIDATION.md)
+(2026-10-03): Stage A found 10 issues at `e32d29c` (0 critical, 1 high, 4 medium, 5 low;
+recorded in commit `984bef2` before any fix), Stage B fixed all of them with regression
+tests (see *Validation fixes* below).
 
 ### 5.0 Preflight
 
@@ -937,6 +940,26 @@ complete.
 | Observability: recognition and policy-influence metrics, memory fields in the decision log, Grafana "Immune memory" row; compose passes `REDIS_URL` for the optional cache | `apps/immune_engine/metrics.py`, `pipeline.py`, `infrastructure/grafana`, `docker-compose.yml` | ✅ |
 | Tests: scenarios A to H, Phase 5 end to end (real workers, Kafka, Redis, simulated lab; a real Redis outage) | `tests/integration/immune_memory/test_policy.py`, `tests/e2e/test_phase5_pipeline.py`, `tests/unit/immune_memory/test_recognition.py`, `tests/unit/response/test_memory.py` | ✅ |
 
+### Validation fixes (2026-10-03)
+
+| ID | Fix | Regression test |
+|---|---|---|
+| ADIS-P45-001 (high) | Racing first creations of a fingerprint, memory, response, decision or feature vector converge instead of raising a unique violation (`ON CONFLICT DO NOTHING` without a target: the deterministic primary key is not the arbiter) | `test_racing_first_creations_never_fail`, `test_racing_first_encounters_of_a_new_behavior_never_fail`, `test_ten_threats_of_one_behavior_resolved_at_once` |
+| ADIS-P45-002 | The learner pages its candidates with a keyset cursor, so threats that cannot be learned never starve the others | `test_threats_that_cannot_be_learned_never_starve_the_others` |
+| ADIS-P45-003 | A threat's own encounter is removed from the memory used to decide about it (`own_encounter_excluded`) | `test_a_threats_own_outcome_is_never_evidence_about_itself` and two unit tests |
+| ADIS-P45-004 | After a Redis failure the memory cache is bypassed for `IMMUNE_MEMORY_CACHE_RETRY_SECONDS` (default 30) instead of waiting on every lookup | `test_after_a_redis_failure_the_cache_is_bypassed_for_the_retry_interval` |
+| ADIS-P45-005 | Retention order rewritten: learned incidents are kept as memory provenance (DATA_MODEL, OD-38) | `tests/integration/immune_memory/test_retention.py` |
+| ADIS-P45-006 | `memory rebuild` reads headers and repairs a stored aggregate that no longer validates | `test_a_rebuild_reports_and_repairs_an_inconsistent_memory`, `test_an_inconsistent_stored_memory_is_reported_and_never_used` |
+| ADIS-P45-007 | The import-safety test covers the Phase 5 modules | `tests/unit/immune/test_context_gates.py` |
+| ADIS-P45-008 | `memory rebuild --apply` requires `--actor` (an admin in `RESPONSE_OPERATORS`, permission `memory:correct`) and `--reason`, both audited | `test_learn_rebuild_and_show` (`tests/integration/immune_memory/test_cli.py`) |
+| ADIS-P45-009 | Migration `a69395803a7c`: a trigger enforces the response state machine, immutable identity, final `rolled_back`/`cancelled` and frozen finished executions | `test_the_database_refuses_to_rewrite_a_finished_response` |
+| ADIS-P45-010 | Documented and tested outcome of a failed response with `integrity_failure` (`not_executed`) | unit outcome table |
+
+New permanent tests: memory never bypasses a Phase 4 gate
+(`tests/integration/immune_memory/test_memory_safety.py`), a PostgreSQL outage while
+learning (`tests/e2e/test_phase5_pipeline.py`), a crash between commit and cache refresh
+(`tests/integration/immune_memory/test_cache.py`).
+
 ### Deferred beyond Phase 5
 
 | Item | Where it belongs |
@@ -968,13 +991,21 @@ complete.
   Auth). Monitoring requests have no consumer yet. Responses are not published to Kafka
   (OD-35). The audit trail has no retention job (OD-15). Only the internal `log`
   notification provider exists.
+- **Phase 5 limits** (validation §41). Memory learns only from `resolved` and
+  `false_positive` classifications, which no operator interface can set yet (OD-29).
+  Recognition is an exact fingerprint match. Learned incidents are kept whole as memory
+  provenance; archiving needs a decision before a retention job (OD-38, OD-15). Every
+  rollback counts as an unsuccessful sample. Recognition can corroborate isolation as an
+  analyst's mark does; isolation still needs its score band, confidence, criticality
+  limits and an admin approval. Redis must stay private: a forged valid cache value could
+  shape a recommendation (never an execution) for up to the TTL.
 - Open architectural decisions: see [ARCHITECTURE.md §11](ARCHITECTURE.md#11-open-decisions-and-known-architectural-debt).
   Resolved: OD-1, OD-2, OD-6 (the lab declaration and allowlist; verifying real isolation
   remains), OD-10, OD-12, OD-17, OD-18, OD-19, OD-20, OD-21, OD-22, OD-23, OD-24, OD-28,
   OD-30, OD-33 and OD-34. Partly resolved: OD-5 (no mTLS), OD-16 (tokens are static) and
   OD-32 (the reward trade-off and DQN authority remain). New: OD-35 (response events on
   Kafka), OD-36 (calibration retirement and pending responses), OD-37 (rollback authority
-  for isolation).
+  for isolation), OD-38 (retention of memory evidence).
 - Grafana alerting rules do not exist yet (Phase 7); the dashboard does.
 - Dead-letter replay tooling does not exist yet (OD-13).
 - The Redis rate limiter uses fixed windows, which allow a burst of up to twice the

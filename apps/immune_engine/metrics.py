@@ -109,7 +109,8 @@ class ImmuneMetrics:
             "adis_immune_memory_cache_total",
             "Immune memory cache events: hit, miss, fenced, corrupt, discard, fill, "
             "fill_refused, fill_failed, fence, fence_failed, refresh, refresh_refused, "
-            "refresh_failed, invalidation.",
+            "refresh_failed, invalidation, bypassed (Redis failed within the retry "
+            "interval).",
             ["event"],
             registry=self.registry,
         )

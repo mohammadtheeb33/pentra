@@ -22,6 +22,7 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 | `c4a8e2f61b07` | Phase 5.1: `threat_fingerprints` (one behavior fingerprint per threat and scheme, append-only), its lookup index, RLS ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
 | `d5b9f3a27c18` | Phase 5.2: `immune_memory` (one aggregate per fingerprint; counter CHECKs; identity, monotonic seen interval and +1 revision guard) and `immune_memory_encounters` (append-only evidence, one sequence per threat, one encounter per memory revision), RLS |
 | `e6c1a4b8d392` | Phase 5.4: `immune_memory_learning` (the learner's per-threat bookkeeping: current encounter and watermarks; mutable, rebuildable), `audit_log` resource type `immune_memory`, RLS |
+| `a69395803a7c` | ADIS-P45-009: trigger `guard_response_transition` on `response_actions` (identity immutable, status changes only along the response state machine, `rolled_back` and `cancelled` final, the execution record frozen once execution is over) |
 
 ## Model registry tables
 
@@ -164,26 +165,46 @@ extremely selective while staying a few pages in size.
   cluster tables reference `anomaly_results` and `threats` the same way. Since the
   eligibility interlock and Phase 4, `execution_eligibility`, `response_actions` and the
   records of the responses' effects reference decisions, anomalies and threats, and
-  `event_labels` references `security_events`. A retention pass over the whole schema must
-  delete in this order (verified on 2026-10-02 in a rolled-back transaction on PostgreSQL
-  17 with the data of the full-chain end-to-end test: no foreign-key violation, while the
-  earlier order, starting with `policy_decisions`, now fails):
+  `event_labels` references `security_events`. Since Phase 5, immune memory evidence
+  (`immune_memory_encounters`) references threats and responses with `RESTRICT`.
 
-  1. the records of responses: `operator_notifications`, then `alerts`,
+  **Learned incidents are long-term memory provenance and are kept.** A threat with a
+  memory encounter is retained with everything its evidence leads to: its decisions and
+  eligibility verdicts, its responses and their records, the anomaly results, feature
+  vectors and security events behind them, and its fingerprint. Memory evidence is never
+  a retention target: deleting encounters would make `memory rebuild` recompute smaller
+  aggregates and so erase what memory learned (archiving memory evidence is an open
+  decision, OD-38). A retention pass prunes the rest in this order, each step limited to
+  rows older than the cut-off (`K` = `(SELECT threat_id FROM
+  adis.immune_memory_encounters)`, `R` = responses whose `threat_id` is `NULL` or not in
+  `K`):
+
+  1. the records of responses in `R`: `operator_notifications`, then `alerts`,
      `defensive_events`, `monitoring_requests` and `response_approvals`;
-  2. `response_actions`;
-  3. `execution_eligibility`;
-  4. `policy_decisions` older than the cut-off (`observed_at`);
+  2. `response_actions` in `R`;
+  3. `execution_eligibility` of decisions whose `threat_id` is `NULL` or not in `K`;
+  4. those `policy_decisions` (`observed_at`);
   5. `cluster_runs` older than the cut-off (cascades clusters, members and noise);
-  6. `threats` whose `last_seen` is older than the cut-off (cascades `threat_events` and
-     `threat_anomalies`). A threat with any newer event keeps all its events, so its old
+  6. `threats` not in `K` whose `last_seen` is older than the cut-off (cascades
+     `threat_events`, `threat_anomalies`, `threat_fingerprints` and the learner's
+     bookkeeping). A threat with any newer event keeps all its events, so its old
      `security_events` cannot be pruned before the threat is;
-  7. `anomaly_results` that are already published (`published_at IS NOT NULL`): pending
-     results are the outbox and must never be deleted;
-  8. `feature_vectors`;
+  7. `anomaly_results` that are already published (`published_at IS NOT NULL`) and that
+     no remaining link, decision, response, eligibility verdict or fingerprint refers
+     to: pending results are the outbox and must never be deleted;
+  8. `feature_vectors` no remaining anomaly result refers to;
   9. `event_labels` (only with their labelled data set: calibrations were measured on
      them);
-  10. `security_events`, last.
+  10. `security_events`, last, that no remaining threat, threat link, anomaly result or
+      label refers to.
+
+  The statements (without the cut-off conditions) are pinned by
+  `tests/integration/immune_memory/test_retention.py`: run in a transaction over a
+  learned and an unlearned incident, they raise no foreign-key violation, prune the
+  unlearned incident, keep the learned one back to its security event, and leave the
+  memory equal to its recomputation. The Phase 4 order that started with
+  `operator_notifications` and deleted every old row fails since Phase 5
+  (`fk_immune_memory_encounters_response_id_response_actions`, ADIS-P45-005).
 
   `audit_log` has no foreign key and outlives the rows it describes. Its own retention
   must run in a transaction that sets `adis.audit_retention = 'on'`; otherwise its
@@ -375,6 +396,12 @@ Revision `b8e1f4c2d7a9` adds the tables the response engine writes
 - Identity: UNIQUE `(decision_id, generation)` (one response per authoritative decision
   and generation) and UNIQUE `idempotency_key` (64 hex characters).
 - References `policy_decisions`, `anomaly_results` and `threats` (nullable).
+- Trigger `guard_response_transition` (revision `a69395803a7c`, ADIS-P45-009): the
+  identity never changes, a status change follows the state machine
+  (`packages/execution/states.py`), `rolled_back` and `cancelled` rows are final, and once
+  execution is over the execution record (start, approval, execution and verification
+  results) is frozen. Immune memory learns from these rows, so a verified outcome cannot
+  be rewritten behind the engine.
 - CHECKs: the action domain and its impact (`high` exactly for `rate_limit`,
   `deploy_honeypot`, `block`, `isolate`); the eleven statuses; the approval modes; a
   cancelled response says why; `pending_approval` only for `human_required`, with an

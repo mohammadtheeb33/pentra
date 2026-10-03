@@ -70,6 +70,9 @@ def threat(status: str = "resolved", *, changed_ago: timedelta = timedelta(hours
         (response(status="failed", reason="safety_gate_denied"), "not_executed"),
         (response(status="failed", reason="threat_closed"), "not_executed"),
         (response(status="failed", reason="action_disabled"), "not_executed"),
+        # ADIS-P45-010: a broken contract after the start says nothing about the action's
+        # effect (ADIS's own record failed): never a sample, neither success nor failure.
+        (response(status="failed", reason="integrity_failure"), "not_executed"),
         (response(status="failed", reason="invalid_request", started=False), "not_executed"),
         (response(status="cancelled", reason="approval_rejected", started=False), "not_executed"),
         (response(status="cancelled", reason="safety_gate_denied", started=False), "not_executed"),
