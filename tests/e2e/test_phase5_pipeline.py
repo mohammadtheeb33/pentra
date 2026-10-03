@@ -79,6 +79,8 @@ from tests.services import require_variable
 
 pytestmark = pytest.mark.e2e
 HEALTHY_WITHIN_SECONDS = 120.0
+# After a Redis failure the memory cache is bypassed this long (ADIS-P45-004).
+CACHE_RETRY_SECONDS: Final = 1.0
 HOSTS: Final = tuple(f"lab-host-{index:02d}" for index in range(1, 8))
 # A score of 0.5 lands in the rate-limit band; a known threat escalates it to block.
 RATE_LIMIT_POLICY: Final = {
@@ -131,6 +133,7 @@ def immune_settings(monkeypatch: pytest.MonkeyPatch, group: str) -> ImmuneServic
         "IMMUNE_MEMORY_CACHE_ENABLED": "true",
         "IMMUNE_MEMORY_LEARN_INTERVAL_SECONDS": "0.2",
         "IMMUNE_MEMORY_SETTLE_SECONDS": "0",
+        "IMMUNE_MEMORY_CACHE_RETRY_SECONDS": str(CACHE_RETRY_SECONDS),
     }.items():
         monkeypatch.setenv(name, value)
     return load_settings(ImmuneServiceSettings)
@@ -399,7 +402,10 @@ async def test_a_redis_outage_falls_back_to_supabase_and_the_cache_recovers(
         assert fallbacks is not None
         assert fallbacks >= 1
 
-        # Redis is back: the next lookup reads Supabase and fills the cache...
+        # Redis failed during the outage, so the cache is bypassed for the retry interval
+        # (ADIS-P45-004). Redis is back and the interval is over: the next lookup tries
+        # Redis again, reads Supabase and fills the cache...
+        await asyncio.sleep(CACHE_RETRY_SECONDS)
         after = await decided(database, await publish_anomaly(database, producer, HOSTS[4]), tasks)
         assert (after.decision, context_of(after).known_threat) == ("block", True)
 

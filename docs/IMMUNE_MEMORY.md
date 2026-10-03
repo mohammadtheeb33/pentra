@@ -457,7 +457,9 @@ its fence leaves only the fence, which makes lookups read Supabase until it expi
   lookups read Supabase at once, fences are skipped and refreshes queued, instead of each
   call waiting for Redis's timeouts (ADIS-P45-004: a Redis that accepts connections and
   never answers cost 6.3 s per lookup; now the first lookup pays it and the next ones
-  take milliseconds until the interval passes).
+  take milliseconds until the interval passes). The first lookup after the interval
+  tries Redis again and, on a miss, refills it; queued refreshes are retried by the next
+  learning cycle after the interval.
 - **Stampede:** concurrent misses for one fingerprint within a process share one
   database read (single flight). Across processes the volume (one lookup per new
   decision on a threat) does not justify a distributed lock.
@@ -622,8 +624,14 @@ proceeds without memory (the analyst's mark alone).
   stale evidence, disabled memory, unfingerprintable behavior and an unreachable
   database (no decision recorded).
 - `tests/e2e/test_phase5_pipeline.py` (`TEST_E2E=1`): the whole Phase 5 path with the
-  real immune and response workers, Kafka, Redis and the simulated lab, and a real Redis
-  container outage.
+  real immune and response workers, Kafka, Redis and the simulated lab, a real Redis
+  container outage, and PostgreSQL stopped while the learner works.
+- `tests/e2e/test_full_system.py` (`TEST_E2E=1`): the whole system in one run, Phase 0
+  to Phase 5. Three incidents of one behavior enter over HTTP and pass through the real
+  detectors and every worker. The first is refused by the eligibility interlock (not
+  calibrated) and learned without a sample. The second is approved, executed in the
+  simulated lab, verified and learned. The third is recognized from Redis, escalated to
+  `block`, and still waits for an authorized human.
 
 ## 8. Audit and observability (5.2–5.5)
 

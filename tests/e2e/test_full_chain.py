@@ -15,7 +15,7 @@ like the rest of ``tests/e2e``, although nothing is stopped or restarted here.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -38,7 +38,7 @@ from apps.normalizer.service import NormalizerService
 from apps.normalizer.settings import NormalizerServiceSettings
 from apps.response_engine.service import ResponseService
 from apps.response_engine.settings import ResponseEngineServiceSettings
-from packages.config import KafkaSettings, load_settings
+from packages.config import KafkaSettings, RedisSettings, load_settings
 from packages.database import Database
 from packages.database.models import (
     AlertRecord,
@@ -91,15 +91,23 @@ class Chain:
     database: Database
     workers: dict[str, asyncio.Task[Any]]
 
-    async def wait_for(self, table: type[Any], expected: int) -> None:
-        """Wait until ``table`` has ``expected`` rows, failing fast if a worker stopped."""
+    async def until(self, condition: Callable[[], Awaitable[bool]]) -> None:
+        """Wait until ``condition`` holds, failing fast if a worker stopped."""
         async with asyncio.timeout(WAIT_SECONDS):
-            while await count(self.database, table) < expected:
+            while not await condition():
                 for name, task in self.workers.items():
                     if task.done():
                         task.result()
                         pytest.fail(f"the {name} stopped")
                 await asyncio.sleep(0.25)
+
+    async def wait_for(self, table: type[Any], expected: int) -> None:
+        """Wait until ``table`` has ``expected`` rows, failing fast if a worker stopped."""
+
+        async def enough() -> bool:
+            return await count(self.database, table) >= expected
+
+        await self.until(enough)
 
 
 async def count(database: Database, table: type[Any], *conditions: ColumnElement[bool]) -> int:
@@ -142,7 +150,9 @@ async def running_chain(
 ) -> AsyncIterator[Chain]:
     """Start every service of the layers; stop them and require clean exits.
 
-    ``respond`` adds the Phase 4 response engine, with its default (dry-run) settings.
+    ``respond`` adds the Phase 4 response engine, with its default (dry-run) settings
+    unless ``environment`` changes them. As in production, the immune engine loads Redis
+    settings only when ``IMMUNE_MEMORY_CACHE_ENABLED`` puts the cache in front of memory.
     """
     worker_environment(monkeypatch, group)
     for name, value in {
@@ -171,6 +181,8 @@ async def running_chain(
         await commit_group_offsets(kafka, consumer_group, await end_offsets(kafka, topics))
 
     app = create_app(load_settings(ApiServiceSettings))
+    immune = load_settings(ImmuneServiceSettings)
+    cached = immune.immune_memory_enabled and immune.immune_memory_cache_enabled
     stop = asyncio.Event()
     workers: dict[str, Worker] = {
         "normalizer": NormalizerService.from_settings(load_settings(NormalizerServiceSettings)),
@@ -181,7 +193,7 @@ async def running_chain(
             load_settings(FusionServiceSettings), approved.registry, database
         ),
         "immune engine": ImmuneService.from_settings(
-            load_settings(ImmuneServiceSettings), database
+            immune, database, redis_settings=load_settings(RedisSettings) if cached else None
         ),
     }
     if respond:
