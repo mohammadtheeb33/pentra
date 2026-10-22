@@ -80,6 +80,8 @@ def test_incompatible_artifact_preprocessing_is_rejected(overrides: dict[str, ob
 
 def test_incompatible_vector_schema_is_rejected() -> None:
     with pytest.raises(SchemaMismatchError):
+        validate_record(sample(1).model_copy(update={"feature_schema_version": "9.0"}))
+    with pytest.raises(InvalidFeatureError):  # set 2.0 declared, the features of 1.0
         validate_record(sample(1).model_copy(update={"feature_schema_version": "2.0"}))
     with pytest.raises(SchemaMismatchError):
         FeaturePreprocessor(PreprocessingMetadata()).transform(

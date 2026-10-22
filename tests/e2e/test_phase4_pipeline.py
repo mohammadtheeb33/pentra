@@ -60,6 +60,8 @@ HEALTHY_WITHIN_SECONDS = 120.0
 REASON = "End-to-end lab verification"
 # A score of 0.5 lands in the block band, nothing escalates it to isolation.
 BLOCK_POLICY = {
+    # These score bands select the scenario: the v1 rule policy reads them.
+    "RESPONSE_POLICY_ALGORITHM": "baseline-rules-v1",
     "RESPONSE_POLICY_MONITOR_SCORE": "0.01",
     "RESPONSE_POLICY_ALERT_SCORE": "0.02",
     "RESPONSE_POLICY_RATE_LIMIT_SCORE": "0.03",

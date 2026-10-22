@@ -37,9 +37,10 @@ from uuid import UUID
 from packages.events.canonical import CanonicalEvent, NetworkProtocol
 from packages.features import functions
 from packages.features.catalog import (
-    FEATURE_CATALOG,
+    FEATURE_CATALOGS,
     FEATURE_SET_VERSION,
     MAX_AGGREGATION_WINDOW,
+    feature_catalog,
 )
 from packages.features.extractor import (
     CALENDAR_FUNCTIONS,
@@ -47,14 +48,21 @@ from packages.features.extractor import (
     WindowedFeatureFunction,
 )
 from packages.features.observation import ObservationPoint, event_time
-from packages.features.vector import FeatureVector
+from packages.features.vector import FeatureVector, vector_type
 
 type IpAddress = IPv4Address | IPv6Address
 
 WINDOW_LENGTHS: Final[tuple[timedelta, ...]] = tuple(
-    sorted({spec.aggregation_window for spec in FEATURE_CATALOG if spec.aggregation_window})
+    sorted(
+        {
+            spec.aggregation_window
+            for catalog in FEATURE_CATALOGS.values()
+            for spec in catalog
+            if spec.aggregation_window
+        }
+    )
 )
-"""The distinct window lengths of the feature set; one set of aggregates each."""
+"""The distinct window lengths of every feature set; one set of aggregates each."""
 
 
 class IncompleteHistoryError(Exception):
@@ -99,6 +107,10 @@ class EventRecord:
         destination: ``(protocol, dst_port)`` of a connection with ports.
         bytes_sent: ``bytes_sent`` of a connection, if reported.
         bytes_received: ``bytes_received`` of a connection, if reported.
+        username: ``username`` of a login attempt, if reported.
+        destination_ip: ``dst_ip`` of a connection.
+        source_external: Whether ``source_ip`` is external (feature set 2.0).
+        destination_external: Whether ``destination_ip`` is external (feature set 2.0).
     """
 
     event_id: UUID
@@ -112,13 +124,23 @@ class EventRecord:
     destination: tuple[NetworkProtocol, int] | None = None
     bytes_sent: int | None = None
     bytes_received: int | None = None
+    username: str | None = None
+    destination_ip: IpAddress | None = None
+    source_external: bool = False
+    destination_external: bool = False
 
     @classmethod
     def of(cls, event: CanonicalEvent) -> Self:
         """Classify ``event`` with the same predicates as the feature functions."""
         record = cls(event.event_id, event_time(event), event.received_at)
         if functions.is_login_attempt(event):
-            return replace(record, login=event.success, source_ip=event.src_ip)
+            return replace(
+                record,
+                login=event.success,
+                source_ip=event.src_ip,
+                username=event.username,
+                source_external=event.src_ip is not None and functions.is_external(event.src_ip),
+            )
         if functions.is_connection(event):
             return replace(
                 record,
@@ -127,6 +149,9 @@ class EventRecord:
                 destination=None if event.dst_port is None else (event.protocol, event.dst_port),
                 bytes_sent=event.bytes_sent,
                 bytes_received=event.bytes_received,
+                destination_ip=event.dst_ip,
+                source_external=functions.is_external(event.src_ip),
+                destination_external=functions.is_external(event.dst_ip),
             )
         if functions.is_process_event(event):
             return replace(
@@ -152,9 +177,15 @@ class _WindowStats:
         "bytes_received",
         "bytes_sent",
         "connections",
+        "destination_ips",
         "destinations",
         "events",
+        "external_bytes_sent",
+        "external_connections",
+        "external_inbound_ports",
         "failed_logins",
+        "failed_logins_external",
+        "failed_usernames",
         "process_names",
         "source_ips",
         "spawns",
@@ -172,6 +203,12 @@ class _WindowStats:
         self.source_ips: Counter[IpAddress] = Counter()
         self.destinations: Counter[tuple[NetworkProtocol, int]] = Counter()
         self.process_names: Counter[str] = Counter()
+        self.failed_logins_external = 0
+        self.failed_usernames: Counter[str] = Counter()
+        self.external_connections = 0
+        self.external_inbound_ports: Counter[tuple[NetworkProtocol, int]] = Counter()
+        self.external_bytes_sent = 0
+        self.destination_ips: Counter[IpAddress] = Counter()
 
     def add(self, record: EventRecord) -> None:
         self._apply(record, 1)
@@ -185,6 +222,16 @@ class _WindowStats:
             self.successful_logins += sign
         elif record.login is False:
             self.failed_logins += sign
+            self.failed_logins_external += sign * record.source_external
+            _tally(self.failed_usernames, record.username, sign)
+        if record.connection:
+            if record.source_external or record.destination_external:
+                self.external_connections += sign
+            if record.source_external:
+                _tally(self.external_inbound_ports, record.destination, sign)
+            if record.destination_external:
+                self.external_bytes_sent += sign * (record.bytes_sent or 0)
+            _tally(self.destination_ips, record.destination_ip, sign)
         self.connections += sign * record.connection
         self.spawns += sign * record.spawn
         self.bytes_sent += sign * (record.bytes_sent or 0)
@@ -207,6 +254,15 @@ _READERS: Final[
     functions.process_spawn_count: lambda stats, _: stats.spawns,
     functions.unique_processes: lambda stats, _: len(stats.process_names),
     functions.event_rate: lambda stats, window: functions.rate_per_minute(stats.events, window),
+    functions.failed_logins_external: lambda stats, _: stats.failed_logins_external,
+    functions.failed_login_usernames: lambda stats, _: len(stats.failed_usernames),
+    functions.login_failure_ratio: lambda stats, _: functions.failure_ratio(
+        stats.failed_logins, stats.failed_logins + stats.successful_logins
+    ),
+    functions.external_connection_count: lambda stats, _: stats.external_connections,
+    functions.external_inbound_ports: lambda stats, _: len(stats.external_inbound_ports),
+    functions.external_bytes_sent: lambda stats, _: stats.external_bytes_sent,
+    functions.unique_destination_ips: lambda stats, _: len(stats.destination_ips),
 }
 """How each windowed feature function reads its value from the window's aggregates."""
 
@@ -264,9 +320,18 @@ class HostFeatureState:
         host_id: The host.
         complete_since: The caller guarantees that every event of the host with an event
             time after this instant will be added (from history or as it arrives).
+        feature_set_version: The feature set of the vectors it returns.
     """
 
-    def __init__(self, host_id: str, *, complete_since: datetime) -> None:
+    def __init__(
+        self,
+        host_id: str,
+        *,
+        complete_since: datetime,
+        feature_set_version: str = FEATURE_SET_VERSION,
+    ) -> None:
+        feature_catalog(feature_set_version)  # an unknown version fails here, not later
+        self._version = feature_set_version
         self._host_id = host_id
         self._complete_since = complete_since
         self._known: list[EventRecord] = []
@@ -332,10 +397,10 @@ class HostFeatureState:
         known_until = self._learn_until(at.known_at)
         ends = [window.end for window in self._windows if window.end is not None]
         if at.known_at < known_until or any(at.as_of < end for end in ends):
-            return _vector(at, self._scan(at))
+            return _vector(at, self._scan(at), self._version)
         for window in self._windows:
             window.move_to(at.as_of, self._known)
-        return _vector(at, {window.length: window.stats for window in self._windows})
+        return _vector(at, {window.length: window.stats for window in self._windows}, self._version)
 
     def compact(self, before: datetime) -> int:
         """Forget known events at or before ``before``; returns how many.
@@ -378,17 +443,19 @@ class HostFeatureState:
         return scanned
 
 
-def _vector(at: ObservationPoint, stats: Mapping[timedelta, _WindowStats]) -> FeatureVector:
+def _vector(
+    at: ObservationPoint, stats: Mapping[timedelta, _WindowStats], version: str
+) -> FeatureVector:
     values: dict[str, int | float] = {}
-    for spec in FEATURE_CATALOG:
+    for spec in feature_catalog(version):
         window = spec.aggregation_window
         if window is None:
             values[spec.name] = CALENDAR_FUNCTIONS[spec.name](at)
         else:
             values[spec.name] = _READERS[WINDOWED_FUNCTIONS[spec.name]](stats[window], window)
-    return FeatureVector.model_validate(
+    return vector_type(version).model_validate(
         {
-            "feature_set_version": FEATURE_SET_VERSION,
+            "feature_set_version": version,
             "host_id": at.host_id,
             "as_of": at.as_of,
             "known_at": at.known_at,

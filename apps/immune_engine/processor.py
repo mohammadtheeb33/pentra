@@ -70,10 +70,13 @@ from packages.immune.context import (
     CONFIDENCE_SOURCE,
     NO_EXECUTED_RESPONSES_SUCCESS_RATE,
     RULE_STATE_VERSION,
+    anomaly_level,
+    anomaly_severity,
     evidence_coverage,
+    level_source,
     more_severe,
+    opens_threat,
     telemetry_rates,
-    threat_severity,
 )
 from packages.immune.intake import FinalAnomaly
 from packages.immune_memory import FingerprintError, MemoryContext
@@ -258,9 +261,14 @@ class ImmuneProcessor:
         if linked is not None:
             return linked, "existing"
         score = anomaly.result.final_anomaly_score
-        if score < self._settings.immune_threat_min_score:
+        if not opens_threat(
+            anomaly.result,
+            self._policy,
+            min_score=self._settings.immune_threat_min_score,
+            min_level=self._settings.immune_threat_min_level,
+        ):
             return None, None
-        severity = threat_severity(score, self._policy)
+        severity = anomaly_severity(anomaly.result, self._policy)
         window = timedelta(seconds=self._settings.immune_threat_join_window_seconds)
         joinable = await repo.joinable_threat(stored.host_id, stored.observed_at, window)
         if joinable is not None:
@@ -351,6 +359,7 @@ class ImmuneProcessor:
             asset_criticality=criticality,
             recent_alert_count=recent,
             memory=signal,
+            detection_level=anomaly_level(result, self._policy),
         )
         recommendation = self._engine.recommend(inputs)
         row = await repo.record_decision(
@@ -373,6 +382,7 @@ class ImmuneProcessor:
                     "inputs": inputs.model_dump(mode="json"),
                     "sources": {
                         "anomaly_score": "fusion.final_anomaly_score",
+                        "detection_level": level_source(result, self._policy),
                         "confidence": CONFIDENCE_SOURCE,
                         "known_threat": known_threat_source(threat_id, context),
                         "asset_criticality": criticality_source,
@@ -386,6 +396,10 @@ class ImmuneProcessor:
                     "algorithm": recommendation.algorithm,
                     "fusion": {
                         "fusion_version": result.fusion_version,
+                        "detection_level": result.detection_level,
+                        "threshold_context": (
+                            None if result.level_evidence is None else result.level_evidence.context
+                        ),
                         "degraded": result.degraded,
                         "missing_detectors": list(result.missing_detectors),
                         "reason_codes": list(result.reason_codes),

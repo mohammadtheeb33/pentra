@@ -8,19 +8,31 @@ a restart, a replay) produces the same id and the same row, never a second one.
 from typing import Final, Literal, Self
 from uuid import UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from packages.events import EventEnvelope
 from packages.events.canonical.v1 import Identifier, UtcDatetime
-from packages.features.catalog import FEATURE_NAMES, FEATURE_SET_VERSION, MAX_AGGREGATION_WINDOW
+from packages.features.catalog import (
+    FEATURE_SET_VERSIONS,
+    MAX_AGGREGATION_WINDOW,
+    feature_names,
+)
 from packages.features.observation import ObservationPoint
-from packages.features.vector import FeatureVector
+from packages.features.vector import FeatureVector, vector_type
 
 FEATURE_VECTOR_EVENT_TYPE: Final = "features.vector_computed"
 """``event_type`` of the envelopes on ``adis.features``."""
 
-SUPPORTED_FEATURE_SCHEMA_VERSIONS: Final = (FEATURE_SET_VERSION,)
+SUPPORTED_FEATURE_SCHEMA_VERSIONS: Final = FEATURE_SET_VERSIONS
 """Feature schema versions this code can read."""
 
 FEATURE_VECTOR_NAMESPACE: Final = UUID("5f0c3a8e-2b1d-4c7e-9a4f-6d8e1b2c3a90")
@@ -57,16 +69,21 @@ class EventFeatureVector(BaseModel):
     window_start: UtcDatetime = Field(description="Start (exclusive) of the longest window.")
     window_end: UtcDatetime = Field(description="Observation time (inclusive), as_of.")
     known_at: UtcDatetime = Field(description="The event's received_at.")
-    feature_schema_version: Literal["1.0"] = Field(description="Feature set of the values.")
+    feature_schema_version: Literal["1.0", "2.0"] = Field(description="Feature set of the values.")
     features: dict[str, int | float] = Field(
         description="Every feature of the version, by name; validated by FeatureVector."
     )
 
     @field_validator("features", mode="before")
     @classmethod
-    def _strict_features(cls, value: object) -> object:
+    def _strict_features(cls, value: object, info: ValidationInfo) -> object:
         # Validate before the dictionary union can coerce strings or booleans.
-        if not isinstance(value, dict) or set(value) != set(FEATURE_NAMES):
+        version = info.data.get("feature_schema_version")
+        if (
+            version is None
+            or not isinstance(value, dict)
+            or set(value) != set(feature_names(version))
+        ):
             raise PydanticCustomError("vector_features", "features do not match the feature schema")
         if any(type(item) not in (int, float) for item in value.values()):
             raise PydanticCustomError("vector_features", "features must contain numeric values")
@@ -109,7 +126,7 @@ class EventFeatureVector(BaseModel):
 
     def to_vector(self) -> FeatureVector:
         """The typed vector (validates the features against their version)."""
-        return FeatureVector.model_validate(
+        return vector_type(self.feature_schema_version).model_validate(
             {
                 "feature_set_version": self.feature_schema_version,
                 "host_id": self.host_id,

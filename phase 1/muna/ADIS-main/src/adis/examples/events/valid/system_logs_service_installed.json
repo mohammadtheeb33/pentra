@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-10-10T00:20:11+03:00",
+  "source": "windows_eventlog",
+  "hostname": "WIN-LAB-01",
+  "event_type": "service_installed",
+  "category": "system_logs",
+  "severity": "high",
+  "metadata": {
+    "windows_event_id": 7045,
+    "windows_channel": "System",
+    "windows_record_id": 5120,
+    "provider": "Service Control Manager",
+    "service_name": "AdisLabTestService",
+    "service_file_name": "C:\\Program Files\\AdisLab\\lab-service.exe",
+    "service_start_type": "demand start",
+    "service_account": "LocalSystem"
+  }
+}

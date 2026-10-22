@@ -34,11 +34,13 @@ from collections.abc import Mapping
 from typing import Final, Literal
 
 from packages.fusion.contracts import FusionResult
+from packages.fusion.levels import DETECTION_LEVELS, DetectionLevel
 from packages.response import ResponsePolicy, score_band
 from packages.threats.schemas import ThreatSeverity
 
-RULE_STATE_VERSION: Final = "rule-input-v2"
-"""v2 (Phase 5): the inputs carry the memory signal, and the state the memory context."""
+RULE_STATE_VERSION: Final = "rule-input-v3"
+"""v2 (Phase 5): the inputs carry the memory signal, and the state the memory context.
+v3: the inputs carry the anomaly's detection level (fusion ``weighted-mean-v3``)."""
 CONFIDENCE_SOURCE: Final = "fusion_evidence_coverage"
 NO_EXECUTED_RESPONSES_SUCCESS_RATE: Final = 0.5
 """The environment's Laplace prior (1 + 0) / (2 + 0) when no containment outcome exists."""
@@ -53,6 +55,13 @@ _SEVERITY_BY_BAND: Final[tuple[ThreatSeverity, ...]] = (
     ThreatSeverity.CRITICAL,
     ThreatSeverity.CRITICAL,
 )
+_SEVERITY_BY_LEVEL: Final[dict[DetectionLevel, ThreatSeverity]] = {
+    "none": ThreatSeverity.INFO,
+    "low": ThreatSeverity.LOW,
+    "medium": ThreatSeverity.MEDIUM,
+    "high": ThreatSeverity.HIGH,
+    "critical": ThreatSeverity.CRITICAL,
+}
 _SEVERITY_ORDER: Final[tuple[ThreatSeverity, ...]] = tuple(ThreatSeverity)
 
 
@@ -66,9 +75,61 @@ def evidence_coverage(result: FusionResult) -> float:
     return min(1.0, max(0.0, available / total)) if total > 0 else 0.0
 
 
+def anomaly_level(result: FusionResult, policy: ResponsePolicy) -> DetectionLevel | None:
+    """The anomaly's detection level, or ``None`` under a v1 rule policy (score bands).
+
+    Fusion ``weighted-mean-v3`` assigns the level under thresholds adapted to the host;
+    a result of an earlier fusion algorithm gets its score's level under the policy's
+    base level starts.
+    """
+    if policy.levels is None:
+        return None
+    if result.detection_level is not None:
+        return result.detection_level
+    return policy.levels.level(result.final_anomaly_score)
+
+
+def level_source(result: FusionResult, policy: ResponsePolicy) -> str | None:
+    """Where :func:`anomaly_level` took the level from (recorded with each decision)."""
+    if policy.levels is None:
+        return None
+    return "fusion.detection_level" if result.detection_level is not None else "base_level_starts"
+
+
 def threat_severity(anomaly_score: float, policy: ResponsePolicy) -> ThreatSeverity:
-    """The severity of a score: the rule policy's band (info … critical)."""
+    """The severity of a score: the rule policy's score band (info … critical)."""
     return _SEVERITY_BY_BAND[score_band(anomaly_score, policy)]
+
+
+def anomaly_severity(result: FusionResult, policy: ResponsePolicy) -> ThreatSeverity:
+    """The severity of a final anomaly.
+
+    Under a v2 rule policy its detection level (``none`` → info … ``critical``), else
+    :func:`threat_severity` of its score.
+    """
+    level = anomaly_level(result, policy)
+    if level is None:
+        return threat_severity(result.final_anomaly_score, policy)
+    return _SEVERITY_BY_LEVEL[level]
+
+
+def opens_threat(
+    result: FusionResult,
+    policy: ResponsePolicy,
+    *,
+    min_score: float,
+    min_level: DetectionLevel,
+) -> bool:
+    """Whether a final anomaly relates to a threat at all.
+
+    Under a v2 rule policy: its detection level reaches ``min_level``
+    (``IMMUNE_THREAT_MIN_LEVEL``); under v1: its score reaches ``min_score``
+    (``IMMUNE_THREAT_MIN_SCORE``).
+    """
+    level = anomaly_level(result, policy)
+    if level is None:
+        return result.final_anomaly_score >= min_score
+    return DETECTION_LEVELS.index(level) >= DETECTION_LEVELS.index(min_level)
 
 
 def more_severe(first: ThreatSeverity, second: ThreatSeverity) -> ThreatSeverity:

@@ -8,7 +8,7 @@ other failure keeps them queued and retries with exponential backoff, indefinite
 |---|---|
 | delivered | acknowledge accepted events; quarantine per-event rejections |
 | rejected (422) | quarantine the rejected events |
-| too large (413) / malformed (400) | halve the batch; a single event is quarantined |
+| too large (413) / malformed (400) | halve the batch; a single event is quarantined and the configured batch size restored |
 | rate limited (429) | wait ``Retry-After`` |
 | unauthorized / misconfigured | keep everything, back off, log an error |
 | unavailable (5xx, network, timeout) | keep everything, back off |
@@ -161,9 +161,14 @@ class Batcher:
             )
             return
         await self._quarantine({records[0].seq: result.code or result.detail}, result)
-        if result.outcome is Outcome.MALFORMED:
-            # The culprit is isolated; size was not the problem.
+        if self._batch_size != self._configured_batch_size:
+            # The culprit is isolated and gone: the rest goes out in full batches again,
+            # not one request per event (a too-large batch is halved again if needed).
             self._batch_size = self._configured_batch_size
+            logger.info(
+                "offending event quarantined; batch size restored",
+                extra={"action": "agent_batch_restored", "batch_size": self._batch_size},
+            )
 
     async def _quarantine(self, reasons: dict[int, str], result: SendResult) -> None:
         outcome = await self._spool.quarantine(reasons)

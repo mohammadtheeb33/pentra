@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from ml.evaluation.calibration import compute_calibration
 from packages.calibration import (
+    UNIT_CALIBRATION_VERSION,
     CalibrationResult,
     CalibrationTargets,
     EventLabel,
@@ -17,16 +19,27 @@ from packages.calibration import (
     calibrate,
 )
 from packages.database import Database
-from packages.database.models import DetectionCalibrationRecord, EventLabelRecord
+from packages.database.models import (
+    AnomalyResultRecord,
+    DetectionCalibrationRecord,
+    EventLabelRecord,
+)
 from packages.database.repositories import (
     CalibrationRepository,
     CalibrationStateError,
+    FeatureVectorRepository,
     LabelImportError,
     LabelRepository,
     SecurityEventRepository,
 )
+from packages.database.repositories.anomaly_results import AnomalyResultRepository
 from packages.events.canonical import parse_canonical_event
+from packages.fusion.contracts import contribution
+from packages.fusion.engine import fuse
+from tests.integration.database.cluster_support import feature_vector
+from tests.unit.clustering.samples import brute_force
 from tests.unit.events.canonical.samples import authentication
+from tests.unit.fusion.helpers import policy, results, version
 
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
@@ -234,6 +247,72 @@ async def test_two_approved_calibrations_cannot_coexist(migrated_database: Datab
                 .where(DetectionCalibrationRecord.id == second.id)
                 .values(status="approved", approved_by="x", approved_at=NOW)
             )
+
+
+async def test_an_operator_calibration_counts_each_host_hour_once(
+    migrated_database: Database,
+) -> None:
+    """ADIS-P7-001: labelled results of one host within one UTC hour are one unit."""
+    plan = [
+        ("web-1", NOW, 0.2, "benign"),
+        ("web-1", NOW + timedelta(minutes=5), 0.3, "benign"),
+        ("web-1", NOW + timedelta(minutes=50), 0.25, "benign"),  # still 12:xx
+        ("web-1", NOW + timedelta(minutes=70), 0.1, "benign"),  # 13:xx, a second unit
+        ("web-2", NOW, 0.2, "benign"),
+        ("web-3", NOW, 0.9, "malicious"),
+    ]
+    registry = {"isolation_forest": uuid4(), "autoencoder": uuid4()}  # one deployment
+    stored: list[tuple[UUID, str, datetime]] = []
+    for host, at, score, value in plan:
+        event = parse_canonical_event(
+            authentication(host_id=host, timestamp=at.isoformat(), received_at=at.isoformat())
+        )
+        vector = feature_vector(event.event_id, host, at, brute_force(random.Random(len(stored))))
+        async with migrated_database.transaction() as session:
+            await SecurityEventRepository(session).store_events_batch([event])
+            await FeatureVectorRepository(session).store_vectors([vector])
+        contributions = {}
+        for name, detected in results(vector, (score, score, score)).items():
+            if name in registry:
+                detected = detected.model_copy(update={"registry_version_id": registry[name]})
+            contributions[name] = contribution(
+                name, detected, vector, expected_version=version(detected)
+            )
+        async with migrated_database.transaction() as session:
+            await AnomalyResultRepository(session).store(
+                fuse(vector, contributions, policy()), producer="it", trace_id="c" * 32
+            )
+        await import_labels(migrated_database, [label(event.event_id, host, value)])
+        stored.append((event.event_id, host, at))
+    async with migrated_database.session() as session:
+        fusion_version = (
+            await session.execute(select(AnomalyResultRecord.fusion_version).limit(1))
+        ).scalar_one()
+        rows = await CalibrationRepository(session).labelled_anomalies(fusion_version)
+
+    assert {(row.event_id, row.host_id, row.observed_at) for row in rows} == set(stored)
+
+    calibration = await compute_calibration(
+        migrated_database,
+        fusion_version=fusion_version,
+        environment="lab",
+        targets=CalibrationTargets(),
+        created_by="it-operator",
+    )
+
+    result = calibration.result
+    assert calibration.created
+    assert result.calibration_version == UNIT_CALIBRATION_VERSION
+    assert (result.benign_count, result.malicious_count) == (5, 1)
+    assert {tier.benign_units for tier in result.tiers.values()} == {3}
+    async with migrated_database.session() as session:
+        record = await session.get(DetectionCalibrationRecord, result.id)
+    assert record is not None
+    assert record.calibration_version == UNIT_CALIBRATION_VERSION
+    assert (
+        CalibrationResult.model_validate({**result.model_dump(), "tiers": record.tiers}).tiers
+        == result.tiers
+    )
 
 
 # ------------------------------------------------------------ eligibility record

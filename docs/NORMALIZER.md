@@ -2,7 +2,7 @@
 
 `apps/normalizer` turns accepted telemetry into the single stream that detection reads.
 
-1. It consumes `adis.system.events`, `adis.auth.events` and `adis.network.events`.
+1. It consumes `system_logs`, `auth_events` and `network_flows`.
 2. It normalizes every record to the [canonical event schema](EVENT_SCHEMA.md) and
    deduplicates it by `event_id`.
 3. It stores each event in Supabase PostgreSQL (`adis.security_events`) and publishes it
@@ -27,16 +27,16 @@ flowchart LR
 
 | Topic | Role |
 |---|---|
-| `adis.system.events` | Input: accepted `system`, `process` and `security` category telemetry |
-| `adis.auth.events` | Input: accepted `authentication` telemetry |
-| `adis.network.events` | Input: accepted `network` telemetry |
+| `system_logs` | Input: accepted `system`, `process` and `security` category telemetry |
+| `auth_events` | Input: accepted `authentication` telemetry |
+| `network_flows` | Input: accepted `network` telemetry |
 | `adis.security.events` | **Output**: normalized, deduplicated, stored canonical events of every category, keyed by `host_id` |
 | `adis.deadletter` | Records that could not be normalized or stored, with `adis-dlq-*` failure headers |
 
 The three input topics are "accepted, not yet normalized"; nothing downstream should read
 them. The ingestion API routes each category to one of them
 (`packages.kafka.telemetry_topic`). `security`-category findings travel on
-`adis.system.events`, so that no event reaches `adis.security.events` without passing
+`system_logs`, so that no event reaches `adis.security.events` without passing
 through the normalizer.
 
 ## Processing guarantees
@@ -153,7 +153,7 @@ Every event gains `metadata.adis_ingestion`, which is stored and published:
   "normalizer": "adis-normalizer",
   "normalized_at": "2026-09-25T12:30:00Z",
   "producer": "adis-api",
-  "source_topic": "adis.auth.events",
+  "source_topic": "auth_events",
   "source_partition": 2,
   "source_offset": 1841,
   "ingest_client": "agent-a",

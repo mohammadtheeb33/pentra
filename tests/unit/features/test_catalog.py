@@ -5,6 +5,7 @@ from datetime import timedelta
 from packages.events.canonical import EventCategory
 from packages.features import (
     FEATURE_CATALOG,
+    FEATURE_CATALOG_V2,
     FEATURE_NAMES,
     FEATURE_SET_VERSION,
     FEATURES_BY_NAME,
@@ -109,8 +110,10 @@ def test_catalog_serializes_to_json() -> None:
 
 
 def test_every_feature_has_exactly_one_function() -> None:
-    windowed = {spec.name for spec in FEATURE_CATALOG if spec.aggregation_window is not None}
-    calendar = {spec.name for spec in FEATURE_CATALOG if spec.aggregation_window is None}
+    # Feature set 2.0 holds every feature of every supported set (1.0 is its prefix).
+    assert FEATURE_CATALOG_V2[: len(FEATURE_CATALOG)] == FEATURE_CATALOG
+    windowed = {spec.name for spec in FEATURE_CATALOG_V2 if spec.aggregation_window is not None}
+    calendar = {spec.name for spec in FEATURE_CATALOG_V2 if spec.aggregation_window is None}
 
     assert set(WINDOWED_FUNCTIONS) == windowed
     assert set(CALENDAR_FUNCTIONS) == calendar

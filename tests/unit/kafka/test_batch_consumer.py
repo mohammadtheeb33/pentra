@@ -15,8 +15,8 @@ from packages.kafka import (
 )
 from tests.unit.kafka.fakes import ConsumerRecord, FakeConsumerClient
 
-SYSTEM = ("adis.system.events", 0)
-AUTH = ("adis.auth.events", 1)
+SYSTEM = ("system_logs", 0)
+AUTH = ("auth_events", 1)
 
 
 def _record(partition: tuple[str, int], offset: int) -> ConsumerRecord:
@@ -59,8 +59,8 @@ async def test_each_poll_is_one_batch_committed_after_the_handler() -> None:
     await _consumer(client).run(handler)
 
     assert handler.batches == [
-        [("adis.system.events", 0), ("adis.system.events", 1), ("adis.auth.events", 7)],
-        [("adis.system.events", 2)],
+        [("system_logs", 0), ("system_logs", 1), ("auth_events", 7)],
+        [("system_logs", 2)],
     ]
     assert client.commits == [{SYSTEM: 2, AUTH: 8}, {SYSTEM: 3}]
     assert (client.started, client.stopped) == (1, 1)
@@ -182,7 +182,7 @@ async def test_joining_is_retried_while_the_broker_is_down() -> None:
 
     assert len(attempts) == 3
     assert [client.stopped for client in attempts[:2]] == [1, 1]  # failed clients released
-    assert handler.batches == [[("adis.system.events", 0)]]
+    assert handler.batches == [[("system_logs", 0)]]
 
 
 async def test_stopping_while_waiting_for_the_broker() -> None:
@@ -226,7 +226,7 @@ async def test_lag_is_reported_per_partition() -> None:
 
     await consumer.run(Handler())
 
-    assert consumer.lag == {"adis.system.events:0": 20, "adis.auth.events:1": 0}
+    assert consumer.lag == {"system_logs:0": 20, "auth_events:1": 0}
 
 
 async def test_a_stop_requested_before_run_is_honoured() -> None:
@@ -303,7 +303,7 @@ async def test_idle_calls_reach_the_handler_with_no_records() -> None:
 
 async def test_idle_consumers_know_which_partitions_are_caught_up() -> None:
     """A partition is caught up only when its position reached the fetched high watermark."""
-    never_fetched = ("adis.system.events", 1)
+    never_fetched = ("system_logs", 1)
     client = FakeConsumerClient(
         batches=[{SYSTEM: [_record(SYSTEM, 99)]}, {}],
         assigned={SYSTEM, AUTH, never_fetched},
@@ -332,4 +332,4 @@ async def test_idle_consumers_know_which_partitions_are_caught_up() -> None:
     await consumer.run(handler)
 
     assert seen[:2] == [(False, True, False), (True, True, False)]
-    assert not consumer.is_caught_up(("adis.auth.events", 9))  # not assigned
+    assert not consumer.is_caught_up(("auth_events", 9))  # not assigned

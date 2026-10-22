@@ -1,0 +1,209 @@
+[
+  {
+    "audit_version": "quality-audit-v1",
+    "binary_counts": {
+      "benign": 149301,
+      "malicious": 19891
+    },
+    "columns": [
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 79.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "failed_logins_1m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 299.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "failed_logins_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 11.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "successful_logins_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 46.0,
+        "minimum": 1.0,
+        "missing": 0,
+        "name": "unique_source_ips_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 229.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "unique_destination_ports_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 118.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "connection_count_1m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 230.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "connection_count_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 2997435093.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "bytes_sent_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 27720755.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "bytes_received_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": true,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "process_spawn_count_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": true,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "unique_processes_5m",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "real",
+        "maximum": 60.0,
+        "minimum": 0.2,
+        "missing": 0,
+        "name": "event_rate",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 23.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "hour_of_day",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      },
+      {
+        "constant": false,
+        "distinct": null,
+        "kind": "integer",
+        "maximum": 6.0,
+        "minimum": 0.0,
+        "missing": 0,
+        "name": "day_of_week",
+        "negative": 0,
+        "negative_infinite": 0,
+        "positive_infinite": 0
+      }
+    ],
+    "dataset_id": "adis_lab_v1",
+    "duplicates": {
+      "conflicting_label_groups": 3,
+      "conflicting_label_rows": 6,
+      "exact_duplicate_rows": 3294,
+      "feature_duplicate_rows": 3297
+    },
+    "family_counts": {
+      "benign": 149301,
+      "brute_force": 9107,
+      "exfiltration": 398,
+      "password_spray": 5368,
+      "port_scan": 5018
+    },
+    "imbalance_ratio": 7.505957468201699,
+    "impossible_values": {
+      "negative_feature": 0
+    },
+    "label_counts": {
+      "benign": 149301,
+      "brute_force": 9107,
+      "exfiltration": 398,
+      "password_spray": 5368,
+      "port_scan": 5018
+    },
+    "rows": 169192,
+    "rows_with_infinite": 0,
+    "rows_with_missing": 0,
+    "scope": "all vectors",
+    "timestamp_note": "0 events with received_at different from timestamp; vectors are in chronological order"
+  }
+]

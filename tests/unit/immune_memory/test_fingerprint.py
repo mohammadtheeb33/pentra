@@ -288,7 +288,7 @@ def test_a_stored_digest_must_be_64_lowercase_hex(value: str) -> None:
         ({"destination_port": True}, None),
         ({"destination_port": "22"}, None),
         ({"auth_success": "yes"}, "yes"),
-        ({"feature_schema_version": "2.0"}, None),
+        ({"feature_schema_version": "9.0"}, None),
         ({"features": {k: v for k, v in BRUTE_FORCE.items() if k != "event_rate"}}, None),
         ({"features": {**BRUTE_FORCE, "failed_logins_5m": -1}}, None),
         ({"features": {**BRUTE_FORCE, "failed_logins_5m": math.nan}}, None),
@@ -381,3 +381,15 @@ def test_evidence_from_events_of_each_category() -> None:
         )
     )
     assert (flow.input["auth_method"], flow.input["auth_success"]) == (None, None)
+
+
+def test_feature_set_2_0_gives_the_same_fingerprint_for_the_same_behavior() -> None:
+    # 2.0 defines every activity feature exactly as 1.0; its extra context features are
+    # ignored, so memory learned on one set recognizes the behavior on the other.
+    context = {"failed_logins_external_5m": 12, "external_connection_count_5m": 0}
+    v1 = fingerprint_behavior(evidence())
+    v2 = fingerprint_behavior(
+        evidence(feature_schema_version="2.0", features={**BRUTE_FORCE, **context})
+    )
+    assert v2.fingerprint == v1.fingerprint
+    assert v2.input == v1.input

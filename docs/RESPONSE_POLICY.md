@@ -44,10 +44,11 @@ recommendation.execution  # "recommendation_only" (always)
 | `asset_criticality` | `low` / `medium` / `high` / `critical` | Ordinal criticality of the affected asset. |
 | `recent_alert_count` | int 0..1,000,000 | Alerts recently raised for the same asset or source. |
 | `memory` | `MemorySignal` or `null` | What immune memory reported: `recognized`, `false_positive_history` (never both). `null` when memory was not consulted (decisions recorded before Phase 5, memory disabled, behavior that cannot be fingerprinted). |
+| `detection_level` | `none` / `low` / `medium` / `high` / `critical` or `null` | The anomaly's level under dynamic thresholds (fusion `weighted-mean-v3`, [FUSION.md](FUSION.md#detection-levels-and-dynamic-thresholds)). `null` for anomalies of earlier fusion algorithms and simulated inputs; `baseline-rules-v2` then takes the level of `anomaly_score` under its base level starts. `baseline-rules-v1` ignores it. |
 
 Inputs are strict and frozen: NaN, infinity, out-of-range values, booleans passed as
 numbers, numeric strings, unknown levels, missing and extra fields are rejected, never
-guessed. `memory` is the only optional input, and an input whose memory recognized the
+guessed. `memory` and `detection_level` are the only optional inputs, and an input whose memory recognized the
 threat but whose `known_threat` is false is refused: recognition always travels in
 `known_threat`. Validation errors never echo the offending value. The engine revalidates
 inputs built without validation.
@@ -64,7 +65,28 @@ each recommendation marks them with `disruptive=true`.
 The rules run in a fixed order. Every step that shapes the decision appends its reason
 code, so the codes read as the decision's derivation.
 
-1. **Score band.** Band starts are inclusive (`score >= threshold`):
+1. **Starting band.** `baseline-rules-v2` (the services' default,
+   `RESPONSE_POLICY_ALGORITHM`) starts from the anomaly's **detection level**, one action
+   per level as pentra.pdf §3 step 4 specifies:
+
+   | Level (base start) | Band | Reason code |
+   |---|---|---|
+   | `none` (< 0.3) | `no_action` | `SCORE_BELOW_MONITOR_THRESHOLD` |
+   | `low` (0.3) | `monitor` | `SCORE_IN_MONITOR_BAND` |
+   | `medium` (0.5) | `rate_limit` | `SCORE_IN_RATE_LIMIT_BAND` |
+   | `high` (0.7) | `block` | `SCORE_IN_BLOCK_BAND` |
+   | `critical` (0.9) | `isolate` | `SCORE_IN_ISOLATE_BAND` |
+
+   The level's starts adapt to the host (fusion), so the same score can start in
+   different bands on a noisy and a quiet host. `alert` is reached only through
+   escalation (from `monitor`) or the containment cap (step 3). The specification pairs
+   `high` with isolation and `critical` with honeypots and forensics too; a
+   recommendation is one action, and every Phase 4 plan has at most one gated external
+   effect (`packages/execution/plans.py`), so those combinations are not made: isolation
+   still needs step 4's gates and deception stays opt-in (step 6).
+
+   `baseline-rules-v1` starts from the score instead; band starts are inclusive
+   (`score >= threshold`):
 
    | Score | Band | Reason code |
    |---|---|---|
@@ -124,7 +146,26 @@ risk). They get `block` instead, so criticality is deliberately not monotonic. M
 score, confidence, recent alerts or a known threat never weaken a recommendation
 (deception aside, since it substitutes an alternative).
 
-## Examples (defaults)
+## Examples (`baseline-rules-v2`, default settings)
+
+| Level | Confidence | Known | Asset | Alerts | Decision | Reason codes |
+|---|---|---|---|---|---|---|
+| `low` | 0.9 | no | low | 0 | `monitor` | `SCORE_IN_MONITOR_BAND` |
+| `medium` | 0.9 | no | low | 0 | `rate_limit` | `SCORE_IN_RATE_LIMIT_BAND` |
+| `medium` | 0.4 | no | low | 0 | `alert` | `SCORE_IN_RATE_LIMIT_BAND`, `CONTAINMENT_CONFIDENCE_NOT_MET` |
+| `medium` | 0.9 | yes | low | 0 | `block` | `SCORE_IN_RATE_LIMIT_BAND`, `ESCALATED_KNOWN_THREAT` |
+| `high` | 0.9 | no | low | 0 | `block` | `SCORE_IN_BLOCK_BAND` |
+| `high` | 0.65 | no | low | 0 | `rate_limit` | `SCORE_IN_BLOCK_BAND`, `BLOCK_CONFIDENCE_NOT_MET` |
+| `critical` | 0.9 | no | low | 0 | `block` | `SCORE_IN_ISOLATE_BAND`, `ISOLATION_NOT_CORROBORATED` |
+| `critical` | 0.9 | yes | low | 0 | `isolate` | `SCORE_IN_ISOLATE_BAND`, `ISOLATION_CORROBORATED_BY_KNOWN_THREAT` |
+| `critical` | 0.9 | yes | critical | 9 | `block` | `SCORE_IN_ISOLATE_BAND`, `ISOLATION_WITHHELD_CRITICAL_ASSET` |
+
+A recommended `rate_limit` or stronger is still only executed by the response engine
+after the execution interlock: a `medium` anomaly scoring 0.55 is recommended
+`rate_limit`, but is not eligible while the approved calibration's `rate_limit`
+threshold is higher ([EXECUTION_ELIGIBILITY.md](EXECUTION_ELIGIBILITY.md)).
+
+## Examples (`baseline-rules-v1`, default thresholds)
 
 | Score | Confidence | Known | Asset | Alerts | Decision | Reason codes |
 |---|---|---|---|---|---|---|

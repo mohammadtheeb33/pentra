@@ -31,6 +31,7 @@ async def train_registered(
     audit: AuditContext,
     labels: Mapping[UUID, int] | None = None,
     checkpoint_path: Path | None = None,
+    feature_schema_version: str = FEATURE_SET_VERSION,
 ) -> tuple[AETrainingResult, ModelVersion]:
     """Reserve before training, mark fitting failures, and seal/candidate without activation."""
     if key.model_type != "autoencoder":
@@ -38,7 +39,7 @@ async def train_registered(
     await registry.register_training_run(
         TrainingRun(
             key=key,
-            feature_schema_version=FEATURE_SET_VERSION,
+            feature_schema_version=feature_schema_version,
             preprocessing_version=PREPROCESSING_VERSION,
             training_dataset={
                 "source": "adis.feature_vectors",
@@ -60,6 +61,7 @@ async def train_registered(
             normal_policy=normal_policy,
             labels=labels,
             checkpoint_path=checkpoint_path,
+            feature_schema_version=feature_schema_version,
         )
         data = await asyncio.to_thread(serialize_model, result.model)
     except Exception as error:

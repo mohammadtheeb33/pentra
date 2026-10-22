@@ -1,0 +1,8 @@
+{"dataset_id":"nsl_kdd","freeze_sha256":"548a1075e3190ad45829badc7d60b438f93912517aa5af098c66b183708ad3b7","status":"read_started","at":"2026-10-04T23:13:17.514846+00:00","note":""}
+{"dataset_id":"nsl_kdd","freeze_sha256":"548a1075e3190ad45829badc7d60b438f93912517aa5af098c66b183708ad3b7","status":"evaluated","at":"2026-10-04T23:13:23.673990+00:00","note":"scores 9d37de64bf22ce14"}
+{"dataset_id":"cicids2017","freeze_sha256":"69b7bf2532bdde1c4e391bf10355226147fec996526cdc9c2919caf7f4b0f9cd","status":"read_started","at":"2026-10-04T23:13:51.261200+00:00","note":""}
+{"dataset_id":"cicids2017","freeze_sha256":"69b7bf2532bdde1c4e391bf10355226147fec996526cdc9c2919caf7f4b0f9cd","status":"evaluated","at":"2026-10-04T23:16:22.660118+00:00","note":"scores 1a31eb9f0bb60f9d"}
+{"dataset_id":"adis_lab_v1","freeze_sha256":"c48c3cb6ac7f320dd23c6ad7870be9c2c7f23e2eb0bee6877c0dfe37141bc2a2","status":"read_started","at":"2026-10-04T23:16:29.498219+00:00","note":""}
+{"dataset_id":"adis_lab_v1","freeze_sha256":"c48c3cb6ac7f320dd23c6ad7870be9c2c7f23e2eb0bee6877c0dfe37141bc2a2","status":"evaluated","at":"2026-10-04T23:24:38.405973+00:00","note":"scores 081e5a30abec98af"}
+{"dataset_id":"adis_lab_holdout_v1","freeze_sha256":"d27b7ed9ffba38e3901e410365d14a329af5cd5b58edec6beb0c626175c54881","status":"read_started","at":"2026-10-12T17:37:32.954357+00:00","note":""}
+{"dataset_id":"adis_lab_holdout_v1","freeze_sha256":"d27b7ed9ffba38e3901e410365d14a329af5cd5b58edec6beb0c626175c54881","status":"evaluated","at":"2026-10-12T17:51:28.907386+00:00","note":"scores 3ea83faf72baf958"}

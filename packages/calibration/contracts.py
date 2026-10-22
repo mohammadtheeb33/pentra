@@ -27,7 +27,16 @@ LabelSource = Literal["lab_scenario", "analyst", "dataset"]
 CalibrationEnvironment = Literal["lab", "staging", "production"]
 """Where the labelled traffic was observed. A calibration only authorizes that environment."""
 CALIBRATION_VERSION: Final = "cp-fpr-v1"
-"""One-sided Clopper-Pearson upper bound on the false-positive rate at each threshold."""
+"""One-sided Clopper-Pearson upper bound on the false-positive rate at each threshold,
+treating every benign observation as an independent sample (kept for samples without an
+independence unit and for calibrations stored before ``cp-fpr-v2``)."""
+UNIT_CALIBRATION_VERSION: Final = "cp-fpr-v2"
+"""The same bound over independence units (by default one host for one UTC hour): the
+share of benign units in which any observation reaches the threshold. Consecutive
+observations of a host share their feature windows, so they are not independent samples;
+Phase 7 measured ``cp-fpr-v1`` bounds exceeded on every locked test (ADIS-P7-001)."""
+CalibrationVersion = Literal["cp-fpr-v1", "cp-fpr-v2"]
+Unit = Annotated[str, Field(min_length=1, max_length=255)]
 
 Probability = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 Score = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
@@ -54,12 +63,17 @@ class EventLabel(BaseModel):
 
 
 class LabelledScore(BaseModel):
-    """One final anomaly score of a labelled event (a calibration sample)."""
+    """One final anomaly score of a labelled event (a calibration sample).
+
+    ``unit`` names the sample's independence unit (``cp-fpr-v2``): observations of one
+    unit are counted together, as one benign unit that does or does not reach a threshold.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     event_id: UUID
     score: Score
     label: LabelValue
+    unit: Unit | None = None
 
 
 def _default_false_positive_rates() -> dict[ResponseTier, float]:
@@ -108,14 +122,21 @@ class TierCalibration(BaseModel):
     false_positives: StrictInt
     false_positive_rate: Probability
     false_positive_rate_upper: Probability
+    """``cp-fpr-v1``: over benign observations; ``cp-fpr-v2``: over benign units."""
     malicious: StrictInt
     true_positives: StrictInt
     recall: Probability
+    benign_units: StrictInt | None = None
+    """``cp-fpr-v2``: benign independence units."""
+    false_positive_units: StrictInt | None = None
+    """``cp-fpr-v2``: benign units with an observation at or above the threshold."""
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if (self.threshold is None) != (self.reason != "calibrated"):
             raise ValueError("a threshold exists exactly when the tier is calibrated")
+        if (self.benign_units is None) != (self.false_positive_units is None):
+            raise ValueError("unit counts come together")
         return self
 
 
@@ -123,7 +144,7 @@ class CalibrationResult(BaseModel):
     """A complete measurement, ready to be stored as a candidate."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    calibration_version: Literal["cp-fpr-v1"] = CALIBRATION_VERSION
+    calibration_version: CalibrationVersion = CALIBRATION_VERSION
     fusion_version: str
     model_versions: dict[str, JsonValue]
     environment: CalibrationEnvironment
@@ -142,6 +163,13 @@ class CalibrationResult(BaseModel):
     def thresholds(self) -> dict[ResponseTier, float | None]:
         """Each tier's threshold (``None``: the tier may not act on its own)."""
         return {tier: self.tiers[tier].threshold for tier in RESPONSE_TIERS}
+
+    @model_validator(mode="after")
+    def _units_match_version(self) -> Self:
+        by_unit = self.calibration_version == UNIT_CALIBRATION_VERSION
+        if any((tier.benign_units is not None) != by_unit for tier in self.tiers.values()):
+            raise ValueError("cp-fpr-v2 tiers carry unit counts; cp-fpr-v1 tiers do not")
+        return self
 
 
 _CALIBRATION_NAMESPACE: Final = UUID("0b6f4d2e-8a13-4c57-9e21-5d7a3c9f1e84")

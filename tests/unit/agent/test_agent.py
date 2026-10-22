@@ -82,6 +82,19 @@ async def test_registration_retries_until_acknowledged(tmp_path: Path) -> None:
     assert json.loads(checkpoint)["event_id"] == str(registration_event(make_identity()).event_id)
 
 
+async def test_restart_resends_the_identical_registration(tmp_path: Path) -> None:
+    # Found by the real-data lab: a new timestamp under the same id was dead-lettered by
+    # the normalizer as a conflicting duplicate after every agent restart.
+    sender = ScriptedSender()
+
+    with open_spool(tmp_path) as spool:
+        for _ in range(2):
+            await register(sender, make_identity(), spool, backoff=_backoff(), stop=asyncio.Event())
+
+    first, second = (json.loads(payload) for payload in sender.events)
+    assert (first["event_id"], first["timestamp"]) == (second["event_id"], second["timestamp"])
+
+
 async def test_registration_stops_when_asked(tmp_path: Path) -> None:
     stop = asyncio.Event()
     sender = ScriptedSender([SendResult(Outcome.UNAVAILABLE, status=503)] * 1_000)

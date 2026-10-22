@@ -10,17 +10,26 @@ from apps.detector.fusion_metrics import FusionMetrics
 from apps.detector.fusion_pipeline import FusionPipeline
 from apps.detector.interfaces import DetectorRuntime
 from packages.detection.errors import InvalidScoreError
+from packages.features import EventFeatureVector
+from packages.fusion.contracts import DetectorResult
 from packages.fusion.errors import (
     DetectorUnavailableError,
     FusionPersistenceError,
     InvalidDetectorResultError,
 )
+from packages.fusion.levels import LevelPolicy, ScoreSample
 from packages.fusion.policy import DETECTORS, DetectorName
 from packages.kafka import KafkaBatchConsumer, Topic, deserialize_envelope
 from packages.statistical.errors import BaselineIntegrityError, BaselineUnavailableError
 from tests.unit.detection.samples import sample
 from tests.unit.detection.test_service import FAST_RETRY, PARTITION, record_of
-from tests.unit.fusion.helpers import MemoryFusionStore, StubDetector, policy, results
+from tests.unit.fusion.helpers import (
+    MemoryFusionStore,
+    MemoryScoreHistory,
+    StubDetector,
+    policy,
+    results,
+)
 from tests.unit.kafka.fakes import (
     ConsumerRecord,
     FakeConsumerClient,
@@ -46,6 +55,7 @@ def runtime(
         detectors,
         store=store,
         metrics=metrics,
+        history=MemoryScoreHistory(),
     )
 
 
@@ -59,14 +69,20 @@ async def test_component_failure_is_explicit_in_degraded_mode(
         key: StubDetector(value, error if key == name else None) for key, value in results().items()
     }
     detector = FusionRuntime(
-        policy(fusion_mode="degraded"), detectors, store=store, metrics=metrics
+        policy(fusion_mode="degraded"),
+        detectors,
+        store=store,
+        metrics=metrics,
+        history=MemoryScoreHistory(),
     )
     output = await detector.detect_async(sample(1))
     assert output.degraded
     assert output.missing_detectors == (name,)
     assert output.detector_results[name].score is None
     assert metrics.registry.get_sample_value("adis_fusion_degraded_total") == 1
-    strict = FusionRuntime(policy(), detectors, store=store, metrics=FusionMetrics())
+    strict = FusionRuntime(
+        policy(), detectors, store=store, metrics=FusionMetrics(), history=MemoryScoreHistory()
+    )
     with pytest.raises(DetectorUnavailableError):
         await strict.detect_async(sample(1))
 
@@ -83,7 +99,11 @@ async def test_baseline_outage_is_transient_and_never_a_degraded_result(mode: st
         for name, value in results().items()
     }
     runtime = FusionRuntime(
-        policy(fusion_mode=mode), detectors, store=MemoryFusionStore(), metrics=metrics
+        policy(fusion_mode=mode),
+        detectors,
+        store=MemoryFusionStore(),
+        metrics=metrics,
+        history=MemoryScoreHistory(),
     )
     with pytest.raises(BaselineUnavailableError):
         await runtime.detect_async(sample(1))
@@ -110,6 +130,7 @@ async def test_corrupt_history_and_invalid_results_are_fatal_even_when_degraded(
                 detectors,
                 store=MemoryFusionStore(),
                 metrics=FusionMetrics(),
+                history=MemoryScoreHistory(),
             ).detect_async(sample(1))
     values["autoencoder"] = values["autoencoder"].model_copy(update={"host_id": "foreign-host"})
     with pytest.raises(InvalidDetectorResultError):
@@ -118,6 +139,7 @@ async def test_corrupt_history_and_invalid_results_are_fatal_even_when_degraded(
             {name: StubDetector(value) for name, value in values.items()},
             store=MemoryFusionStore(),
             metrics=FusionMetrics(),
+            history=MemoryScoreHistory(),
         ).detect_async(sample(1))
 
 
@@ -169,7 +191,7 @@ async def test_durable_order_trace_and_completed_duplicate_skip() -> None:
     assert len(sent.sent) == 1
     envelope = deserialize_envelope(sent.sent[0].value)
     assert envelope.event_type == "detector.anomaly_fused"
-    assert envelope.event_version == 1
+    assert envelope.event_version == 2  # levelled result (weighted-mean-v3)
     assert envelope.trace_id == "a" * 32
     assert sent.sent[0].key == b"test-host"
     assert envelope.payload["feature_vector_id"] == str(sample(1).id)
@@ -317,6 +339,7 @@ async def test_idle_recovery_delivers_old_policy_without_input_or_rescoring() ->
         {name: StubDetector(value) for name, value in results().items()},
         store=store,
         metrics=metrics,
+        history=MemoryScoreHistory(),
     )
     async with fake_producer(sent) as producer:
         pipeline = FusionPipeline(
@@ -397,3 +420,71 @@ async def test_kafka_recovers_without_rescoring_or_early_input_commit() -> None:
     assert store.operations.count("save") == 1
     assert len(sent.sent) == 1
     assert metrics.registry.get_sample_value("adis_fusion_publish_retries_total") == 1
+
+
+class BarrierDetector(StubDetector):
+    """Returns only once every detector and the history read have started (concurrency)."""
+
+    def __init__(self, result: DetectorResult, barrier: asyncio.Barrier) -> None:
+        super().__init__(result)
+        self.barrier = barrier
+
+    async def detect_async(self, record: EventFeatureVector) -> DetectorResult:
+        async with asyncio.timeout(2):
+            await self.barrier.wait()
+        return self.result
+
+
+class BarrierHistory(MemoryScoreHistory):
+    """The score-history read joins the same barrier."""
+
+    def __init__(self, barrier: asyncio.Barrier) -> None:
+        super().__init__()
+        self.barrier = barrier
+
+    async def load(
+        self, vector: EventFeatureVector, *, fusion_version: str, policy: LevelPolicy
+    ) -> list[ScoreSample]:
+        async with asyncio.timeout(2):
+            await self.barrier.wait()
+        return []
+
+
+async def test_detectors_and_history_run_concurrently() -> None:
+    """Run one after another, the first detector would wait for the others forever."""
+    barrier = asyncio.Barrier(4)
+    detectors: dict[DetectorName, DetectorRuntime | None] = {
+        name: BarrierDetector(value, barrier) for name, value in results().items()
+    }
+    runtime = FusionRuntime(
+        policy(),
+        detectors,
+        store=MemoryFusionStore(),
+        metrics=FusionMetrics(),
+        history=BarrierHistory(barrier),
+    )
+    result = await runtime.detect_async(sample(1))
+    assert result.detection_level is not None
+
+
+async def test_concurrent_failures_are_raised_in_detector_order() -> None:
+    """The first failing detector in order wins, as when they ran sequentially."""
+    values = results()
+    stubs: dict[DetectorName, StubDetector] = {
+        "isolation_forest": StubDetector(
+            values["isolation_forest"], InvalidDetectorResultError("bad output")
+        ),
+        "autoencoder": StubDetector(values["autoencoder"]),
+        "statistical": StubDetector(
+            values["statistical"], BaselineUnavailableError("history unavailable")
+        ),
+    }
+    detectors: dict[DetectorName, DetectorRuntime | None] = dict(stubs.items())
+    history = MemoryScoreHistory()
+    runtime = FusionRuntime(
+        policy(), detectors, store=MemoryFusionStore(), metrics=FusionMetrics(), history=history
+    )
+    with pytest.raises(InvalidDetectorResultError):
+        await runtime.detect_async(sample(1))
+    assert all(detector.calls == 1 for detector in stubs.values())
+    assert len(history.calls) == 1

@@ -3,7 +3,9 @@
 import asyncio
 import logging
 from collections.abc import Mapping, Sequence
+from datetime import timedelta
 from importlib.metadata import version
+from pathlib import Path
 from types import TracebackType
 from typing import Final, Self
 
@@ -13,17 +15,32 @@ from apps.agent.backoff import Backoff
 from apps.agent.batcher import Batcher
 from apps.agent.client import IngestApiClient
 from apps.agent.collectors import (
+    AuthenticationMapper,
     AuthEventSimulator,
     Collector,
     CollectorContext,
+    EventLogCollector,
+    GoFlow2ProcessCollector,
+    LiveCaptureCollector,
     LogFileCollector,
+    NetflowRecordsFileCollector,
     NetworkFlowSimulator,
+    PcapFileCollector,
+    SyscallFileCollector,
+    SyslogMapper,
+    SyslogReceiver,
+    SystemEventMapper,
+    SystemLogRules,
+    WindowsEventLogReader,
+    parse_audit_line,
+    parse_ebpf_line,
 )
 from apps.agent.identity import AgentIdentity, build_identity, load_or_create_agent_id
 from apps.agent.registration import register
 from apps.agent.settings import AgentServiceSettings
 from apps.agent.spool import Spool, SpoolFullError
 from apps.agent.spool_crypto import spool_cipher
+from packages.config import comma_list, parse_exporters, parse_listen_address, parse_networks
 from packages.events.canonical import AnyCanonicalEvent, serialize_canonical_event
 from packages.observability import log_context
 
@@ -273,4 +290,149 @@ def build_collectors(settings: AgentServiceSettings, context: CollectorContext) 
         collectors.append(
             NetworkFlowSimulator(context, per_minute=settings.agent_simulate_flows_per_minute)
         )
+    collectors.extend(_windows_collectors(settings, context))
+    collectors.extend(_network_collectors(settings, context))
+    collectors.extend(_syslog_and_syscall_collectors(settings, context))
+    return collectors
+
+
+def _windows_collectors(
+    settings: AgentServiceSettings, context: CollectorContext
+) -> list[Collector]:
+    collectors: list[Collector] = []
+    channels = settings.windows_eventlog_channels()
+    if channels:
+        rules = SystemLogRules(
+            channels=channels,
+            levels=frozenset(
+                level.lower() for level in comma_list(settings.agent_windows_eventlog_levels)
+            ),
+            extra_event_ids=settings.int_set(settings.agent_windows_eventlog_extra_event_ids),
+            exclude_event_ids=settings.int_set(settings.agent_windows_eventlog_exclude_event_ids),
+            include_message=settings.agent_windows_eventlog_include_message,
+        )
+        collectors.append(
+            EventLogCollector(
+                "windows_eventlog",
+                WindowsEventLogReader(
+                    include_message=settings.agent_windows_eventlog_include_message
+                ),
+                SystemEventMapper(rules, context),
+                poll_interval_seconds=settings.agent_windows_eventlog_poll_interval_seconds,
+                backfill_minutes=settings.agent_windows_eventlog_backfill_minutes,
+            )
+        )
+    if settings.agent_windows_security_enabled:
+        mapper = AuthenticationMapper(
+            context,
+            exclude_logon_types=settings.int_set(
+                settings.agent_windows_security_exclude_logon_types
+            ),
+            session_logon_types=settings.int_set(settings.agent_session_logon_types),
+            failure_window=timedelta(seconds=settings.agent_session_failure_window_seconds),
+            max_open_sessions=settings.agent_session_max_open,
+        )
+        collectors.append(
+            EventLogCollector(
+                "windows_security",
+                WindowsEventLogReader(),
+                mapper,
+                poll_interval_seconds=settings.agent_windows_eventlog_poll_interval_seconds,
+                backfill_minutes=settings.agent_windows_eventlog_backfill_minutes,
+            )
+        )
+    return collectors
+
+
+def _network_collectors(
+    settings: AgentServiceSettings, context: CollectorContext
+) -> list[Collector]:
+    collectors: list[Collector] = []
+    networks = parse_networks(settings.agent_flow_allowed_networks)
+    paths = settings.pcap_file_paths()
+    if paths:
+        collectors.append(
+            PcapFileCollector(
+                paths,
+                context,
+                idle_timeout=settings.agent_flow_idle_timeout_seconds,
+                active_timeout=settings.agent_flow_active_timeout_seconds,
+                max_flows=settings.agent_flow_max_active,
+                networks=networks,
+            )
+        )
+    if settings.agent_live_capture_interface.strip():
+        collectors.append(
+            LiveCaptureCollector(
+                context,
+                interface=settings.agent_live_capture_interface,
+                promiscuous=settings.agent_live_capture_promiscuous,
+                snaplen=settings.agent_live_capture_snaplen,
+                extra_filter=settings.agent_live_capture_filter,
+                networks=networks,
+                server_url=str(settings.agent_server_url),
+                idle_timeout=settings.agent_flow_idle_timeout_seconds,
+                active_timeout=settings.agent_flow_active_timeout_seconds,
+                max_flows=settings.agent_flow_max_active,
+            )
+        )
+    exporters = parse_exporters(settings.agent_netflow_exporters)
+    if settings.agent_netflow_goflow2_path:
+        collectors.append(
+            GoFlow2ProcessCollector(
+                Path(settings.agent_netflow_goflow2_path),
+                Path(settings.agent_netflow_mapping_file),
+                parse_listen_address(settings.agent_netflow_listen),
+                exporters,
+                context,
+            )
+        )
+    if settings.agent_netflow_records_file:
+        collectors.append(
+            NetflowRecordsFileCollector(
+                Path(settings.agent_netflow_records_file), exporters, context
+            )
+        )
+    return collectors
+
+
+def _syslog_and_syscall_collectors(
+    settings: AgentServiceSettings, context: CollectorContext
+) -> list[Collector]:
+    collectors: list[Collector] = []
+    udp, tcp = settings.agent_syslog_udp_listen, settings.agent_syslog_tcp_listen
+    if udp.strip() or tcp.strip():
+        mapper = SyslogMapper(
+            context,
+            max_message_bytes=settings.agent_syslog_max_message_bytes,
+            failure_window=timedelta(seconds=settings.agent_session_failure_window_seconds),
+            max_open_sessions=settings.agent_session_max_open,
+        )
+        collectors.append(
+            SyslogReceiver(
+                mapper,
+                udp_listen=parse_listen_address(udp) if udp.strip() else None,
+                tcp_listen=parse_listen_address(tcp) if tcp.strip() else None,
+                allowed_senders=parse_networks(settings.agent_syslog_allowed_senders),
+                max_message_bytes=settings.agent_syslog_max_message_bytes,
+                max_pending_events=settings.agent_syslog_max_pending_events,
+            )
+        )
+    for name, path, parse in (
+        ("auditd", settings.agent_audit_log_file, parse_audit_line),
+        ("ebpf", settings.agent_ebpf_events_file, parse_ebpf_line),
+    ):
+        if path.strip():
+            collectors.append(
+                SyscallFileCollector(
+                    name,
+                    Path(path),
+                    parse,
+                    context,
+                    source_type=name,
+                    window_seconds=settings.agent_syscall_window_seconds,
+                    max_length=settings.agent_syscall_max_sequence,
+                    read_from_start=settings.agent_syscall_read_from_start,
+                )
+            )
     return collectors

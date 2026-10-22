@@ -5,6 +5,7 @@ Commands:
 - ``run``: collect per configuration and send to the ingestion API.
 - ``simulate``: like ``run`` with the synthetic collectors enabled (development only).
 - ``status``: identity, queue, quarantine and registration state, as JSON.
+- ``interfaces``: the network interfaces live capture can use, as JSON.
 - ``generate``: print synthetic canonical events without a server (development only).
 """
 
@@ -48,6 +49,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if arguments.command == "generate":
             return _generate(arguments)
+        if arguments.command == "interfaces":
+            return _interfaces()
         settings = load_settings(AgentServiceSettings)
         if arguments.command == "status":
             return _status(settings)
@@ -121,6 +124,25 @@ def _status(settings: AgentServiceSettings) -> int:
     return EXIT_OK
 
 
+def _interfaces() -> int:
+    from apps.agent.collectors.live_capture import capture_available, list_interfaces
+
+    report = {
+        "capture_available": capture_available(),
+        "interfaces": [
+            {
+                "index": info.index,
+                "name": info.name,
+                "description": info.description,
+                "addresses": list(info.addresses),
+            }
+            for info in list_interfaces()
+        ],
+    }
+    sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    return EXIT_OK
+
+
 def _generate(arguments: argparse.Namespace) -> int:
     app = load_settings(AppSettings)
     if not app.app_env.allows_development_defaults:
@@ -150,12 +172,14 @@ def _parser() -> argparse.ArgumentParser:
         prog="python -m apps.agent", description=__doc__.split("\n")[0]
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("run", help="collect per configuration and send events")
+    run = commands.add_parser("run", help="collect per configuration and send events")
+    run.add_argument("--duration", type=float, default=None, help="stop after N seconds")
     simulate = commands.add_parser("simulate", help="run with synthetic collectors (dev only)")
     simulate.add_argument("--auth-per-minute", type=_non_negative, default=120)
     simulate.add_argument("--flows-per-minute", type=_non_negative, default=300)
     simulate.add_argument("--duration", type=float, default=None, help="stop after N seconds")
     commands.add_parser("status", help="print identity, queue and registration state")
+    commands.add_parser("interfaces", help="list interfaces live capture can use")
     generate = commands.add_parser("generate", help="print synthetic events (dev only)")
     generate.add_argument("kind", choices=("auth", "flows"))
     generate.add_argument("--count", type=_positive, default=10)

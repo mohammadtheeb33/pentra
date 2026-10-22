@@ -1,0 +1,173 @@
+{
+  "holdout": {
+    "freeze_matches": true,
+    "ok": true,
+    "read_after_freeze": true,
+    "source_is_frozen_lab_candidate": true,
+    "statuses": [
+      "read_started",
+      "evaluated"
+    ],
+    "v1_equals_frozen_op_c": true
+  },
+  "lab": {
+    "cutoffs_and_embargo": true,
+    "disjoint": true,
+    "forest_trained_on_exactly_train": true,
+    "ok": true,
+    "telemetry_carries_no_label": true,
+    "vectors_from_events_only": true
+  },
+  "ledger": {
+    "adis_lab_v1": {
+      "freeze_matches": true,
+      "ok": true,
+      "read_after_freeze": true,
+      "statuses": [
+        "read_started",
+        "evaluated"
+      ]
+    },
+    "cicids2017": {
+      "freeze_matches": true,
+      "ok": true,
+      "read_after_freeze": true,
+      "statuses": [
+        "read_started",
+        "evaluated"
+      ]
+    },
+    "nsl_kdd": {
+      "freeze_matches": true,
+      "ok": true,
+      "read_after_freeze": true,
+      "statuses": [
+        "read_started",
+        "evaluated"
+      ]
+    }
+  },
+  "public": {
+    "cicids_fit_cal_exact_overlap": 0,
+    "cicids_fit_is_monday_only": true,
+    "cicids_monday_benign": true,
+    "nsl_kdd_fit_val_exact_overlap": 0,
+    "ok": true
+  },
+  "recompute": {
+    "adis_lab_v1": {
+      "ok": true,
+      "test": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true,
+        "statistical": true
+      },
+      "validate": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true,
+        "statistical": true
+      }
+    },
+    "cicids2017": {
+      "ok": true,
+      "test": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      },
+      "validate": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      }
+    },
+    "nsl_kdd": {
+      "ok": true,
+      "test": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      },
+      "validate": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      }
+    }
+  },
+  "remediation": {
+    "ok": true,
+    "preregistered_files_unchanged": {
+      "docs/PHASE_7_REMEDIATION_PLAN.md": true,
+      "tests/e2e/phase7/scenarios_v2.py": true
+    },
+    "reads": {
+      "adis_lab_v2": {
+        "freeze_matches": true,
+        "frozen_after_registration": true,
+        "read_after_freeze": true,
+        "statuses": [
+          "read_started",
+          "evaluated"
+        ]
+      },
+      "cse_cic_ids2018": {
+        "freeze_matches": true,
+        "frozen_after_registration": true,
+        "read_after_freeze": true,
+        "statuses": [
+          "read_started",
+          "evaluated"
+        ]
+      },
+      "simulation_v2": {
+        "freeze_matches": true,
+        "frozen_after_registration": true,
+        "read_after_freeze": true,
+        "statuses": [
+          "read_started",
+          "evaluated"
+        ]
+      }
+    }
+  },
+  "safety_defaults": {
+    "dry_run": true,
+    "enabled_actions": [
+      "alert",
+      "monitor"
+    ],
+    "lab_mode": false,
+    "lab_targets": "",
+    "ok": true
+  },
+  "thresholds": {
+    "adis_lab_v1": {
+      "ok": true,
+      "op_b_matches": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true,
+        "statistical": true
+      }
+    },
+    "cicids2017": {
+      "ok": true,
+      "op_b_matches": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      }
+    },
+    "nsl_kdd": {
+      "ok": true,
+      "op_b_matches": {
+        "autoencoder": true,
+        "fusion": true,
+        "isolation_forest": true
+      }
+    }
+  }
+}

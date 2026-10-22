@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-10-09T21:16:05.004Z",
+  "source": "windows_eventlog",
+  "hostname": "WIN-LAB-02",
+  "event_type": "process_created",
+  "category": "user_behavior",
+  "username": "LAB\\lab.user02",
+  "severity": "low",
+  "metadata": {
+    "windows_event_id": 4688,
+    "windows_channel": "Security",
+    "windows_record_id": 90412,
+    "process_name": "C:\\Windows\\System32\\whoami.exe",
+    "parent_process_name": "C:\\Windows\\System32\\cmd.exe",
+    "command_line": "whoami /groups",
+    "token_elevation_type": "%%1936",
+    "logon_id": "0x3e7a1"
+  }
+}

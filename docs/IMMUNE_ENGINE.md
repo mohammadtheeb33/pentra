@@ -37,8 +37,8 @@ of these checks, in order:
 | Decodes as an ADIS event envelope | `undecodable` |
 | `event_type` is not a component score (`detector.isolation_forest_scored`, `detector.autoencoder_scored`, `detector.statistical_scored`) | `component_score` |
 | `event_type` is `detector.anomaly_fused` | `wrong_event_type` |
-| `event_version` is 1 | `unsupported_version` |
-| The payload is a valid `FusionResult`: scores finite and in [0, 1]; final score, degradation and weights consistent with the evidence | `invalid_result` |
+| `event_version` is 1 or 2, and the one its result has (2 for a levelled result, fusion `weighted-mean-v3`) | `unsupported_version` |
+| The payload is a valid `FusionResult`: scores finite and in [0, 1]; final score, degradation and weights consistent with the evidence; a detection level consistent with its thresholds | `invalid_result` |
 | Envelope `event_id` = payload `id` = `uuid5(feature_vector_id / fusion_version)` | `identity_mismatch` |
 
 A refused record is dead-lettered at once (`adis.deadletter`, with the reason in the
@@ -57,15 +57,21 @@ and the rule is deterministic:
 
 1. An anomaly already linked in `threat_anomalies` keeps its threat (relation
    `existing`): redelivery changes nothing.
-2. A final score below `IMMUNE_THREAT_MIN_SCORE` (0.5, the default alert threshold)
-   relates to no threat. It still gets a recorded recommendation.
+2. An anomaly whose detection level is below `IMMUNE_THREAT_MIN_LEVEL` (`medium`)
+   relates to no threat (under `baseline-rules-v1`: a final score below
+   `IMMUNE_THREAT_MIN_SCORE`, 0.5). It still gets a recorded recommendation. The level is
+   the one fusion assigned under the host's dynamic thresholds
+   ([FUSION.md](FUSION.md#detection-levels-and-dynamic-thresholds)); an anomaly of an
+   earlier fusion algorithm gets its score's level under the base starts. A host whose
+   routine scores are high therefore stops opening threats for its routine activity.
 3. Otherwise it joins the host's most recently seen `open` or `investigating` threat
    whose seen interval overlaps its observation time ± `IMMUNE_THREAT_JOIN_WINDOW_SECONDS`
    (3,600 s). The anomaly's event is linked, and the threat's score and severity only
    rise.
 4. Otherwise it opens a new threat from its event. It is typed
-   `IMMUNE_THREAT_TYPE` (`anomaly`), its severity is the rule policy's band of the score
-   (info, low, medium, high, critical), and its confidence is the evidence coverage (§3).
+   `IMMUNE_THREAT_TYPE` (`anomaly`), its severity is the detection level (`none` → info,
+   low, medium, high, critical; under `baseline-rules-v1` the rule policy's band of the
+   score), and its confidence is the evidence coverage (§3).
    Its metadata names the anomaly result and fusion version.
 
 `threat_anomalies` (primary key: the anomaly result) records `opened` or `joined`, so
@@ -86,6 +92,7 @@ Every input comes from an explicit source, and the source is stored with the dec
 | Input | Source (`state.sources` value) |
 |---|---|
 | `anomaly_score` | The final fused score (`fusion.final_anomaly_score`). |
+| `detection_level` | The anomaly's level (`fusion.detection_level`); for an anomaly without one, its score's level under `DETECTION_LEVEL_*` (`base_level_starts`); `null` under `baseline-rules-v1`. `state.fusion` also records the level and its threshold context. State version `rule-input-v3`. |
 | `confidence` | `fusion_evidence_coverage`: the configured fusion weight of the detectors that contributed, over all of it. It is 1.0 unless a detector is missing, such as statistical warm-up. Phase 2 stores no calibrated confidence (`anomaly_results.confidence IS NULL`), so this is an *availability* measure, documented as such. Missing evidence therefore lowers containment gates. |
 | `known_threat` | The analyst's `known_threat` flag of the threat the anomaly opened or joined, **or** immune-memory recognition of the threat's behavior (Phase 5, `recognition-v1`, [IMMUNE_MEMORY.md](IMMUNE_MEMORY.md) §6): `threat.known_threat\|immune_memory` when a lookup ran, `threat.known_threat` when memory is disabled or the behavior cannot be fingerprinted, `False` with no threat (`no_threat`). `state.known_threat` records both parts (`analyst`, `immune_memory`), `state.memory` the whole memory context (fingerprint, revision, evidence), and the inputs carry the memory signal. Recognition never changes the threat row. |
 | `asset_criticality` | `IMMUNE_ASSET_CRITICALITY` (a JSON map of host to level) for listed hosts (`configured_host`), else `IMMUNE_DEFAULT_ASSET_CRITICALITY` (`configured_default`). |

@@ -1,0 +1,93 @@
+{
+  "controls": {
+    "duplicates": "exact-duplicate feature groups never span FIT and VAL",
+    "labels_in_features": "labels and difficulty are separate arrays",
+    "session": "UNVERIFIED: NSL-KDD has no session or host identifiers",
+    "temporal": "UNVERIFIED: NSL-KDD has no timestamps"
+  },
+  "dataset_id": "nsl_kdd",
+  "duplicate_overlap": {
+    "FIT->TEST": 102,
+    "FIT_ALL->VAL": 0,
+    "TRAIN_FILE->TEST": 664,
+    "VAL->TEST": 129
+  },
+  "excluded": {},
+  "method": "grouped-stratified-holdout+official-test",
+  "partitions": {
+    "FIT": {
+      "binary_counts": {
+        "benign": 53874,
+        "malicious": 0
+      },
+      "family_counts": {
+        "benign": 53874
+      },
+      "row_ids_sha256": "272253f1765e65fc782fe6b99aa516ef132076cab1494cdb470a7c90ef1d5055",
+      "rows": 53874,
+      "source_counts": {
+        "nsl_kdd_train.csv": 53874
+      },
+      "use": "fit of detectors and preprocessing (normal rows only)"
+    },
+    "FIT_UNUSED_ATTACKS": {
+      "binary_counts": {
+        "benign": 0,
+        "malicious": 46902
+      },
+      "family_counts": {
+        "dos": 36741,
+        "probe": 9324,
+        "r2l": 796,
+        "u2r": 41
+      },
+      "row_ids_sha256": "0ad3ee90d2f80ae20efaa4b12558be7c99e37fa8faab63cec612609c60aeb10c",
+      "rows": 46902,
+      "source_counts": {
+        "nsl_kdd_train.csv": 46902
+      },
+      "use": "KDDTrain+ attack rows outside VAL; never used"
+    },
+    "TEST": {
+      "binary_counts": {
+        "benign": 9711,
+        "malicious": 12833
+      },
+      "family_counts": {
+        "benign": 9711,
+        "dos": 7458,
+        "probe": 2421,
+        "r2l": 2887,
+        "u2r": 67
+      },
+      "row_ids_sha256": "017f596bc6a6f841cea4dd792b232c19a869e31e6ade036ff40059fb9ec29d58",
+      "rows": 22544,
+      "source_counts": {
+        "nsl_kdd_test.csv": 22544
+      },
+      "use": "locked test, read once"
+    },
+    "VAL": {
+      "binary_counts": {
+        "benign": 13469,
+        "malicious": 11728
+      },
+      "family_counts": {
+        "benign": 13469,
+        "dos": 9186,
+        "probe": 2332,
+        "r2l": 199,
+        "u2r": 11
+      },
+      "row_ids_sha256": "f806da7dd68a09858f144cc613cc96e5871d937dcbacc2c702d405a85a0afe1e",
+      "rows": 25197,
+      "source_counts": {
+        "nsl_kdd_train.csv": 25197
+      },
+      "use": "operating points"
+    }
+  },
+  "seed": 20261005,
+  "split_sha256": "46d9429031d9cce57b920b14156fc47dc17b46c29745d6b55914485b8d238743",
+  "split_version": "split-v1"
+}

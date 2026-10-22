@@ -1,0 +1,49 @@
+# Prometheus scrape configuration for ADIS.
+#
+# Targets are the services of the compose "app" profile (api, normalizer, feature
+# generator, fusion, immune engine, response engine). When they run on the host instead
+# (make api, make normalizer, make feature-generator, python -m apps.detector --fusion,
+# python -m apps.immune_engine run, python -m apps.response_engine run), replace the
+# targets with host.docker.internal:8000, :9102, :9103, :9107, :9108 and :9109, and bind
+# the workers' listeners where the container can reach them (NORMALIZER_HEALTH_HOST,
+# FEATURE_GENERATOR_HEALTH_HOST, DETECTOR_HEALTH_HOST, IMMUNE_HEALTH_HOST,
+# RESPONSE_ENGINE_HEALTH_HOST).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: adis-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
+
+  - job_name: adis-normalizer
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["normalizer:9102"]
+
+  - job_name: adis-feature-generator
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["feature-generator:9103"]
+
+  - job_name: adis-fusion
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["fusion:9107"]
+
+  - job_name: adis-immune-engine
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["immune-engine:9108"]
+
+  - job_name: adis-response-engine
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["response-engine:9109"]

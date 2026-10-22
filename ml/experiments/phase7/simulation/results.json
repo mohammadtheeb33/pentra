@@ -1,0 +1,647 @@
+{
+  "counts_after": {
+    "anomaly_results": 1026,
+    "feature_vectors": 3390,
+    "immune_memory_encounters": 2,
+    "policy_decisions": 1026,
+    "response_actions": 995,
+    "security_events": 3390,
+    "threats": 13
+  },
+  "fusion_threshold_op_b": 0.5378446982231493,
+  "history_events_seeded": 2364,
+  "redis_keys_outside_prefix_added": [],
+  "replay_unchanged": true,
+  "scenario_events": 1026,
+  "scenarios": {
+    "B-01": {
+      "description": "shift-start burst of successful logins",
+      "events": 8,
+      "host": "lab-host-39",
+      "kind": "benign",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": false,
+        "flagged_events": 1,
+        "max_final_score": 0.542134184924581,
+        "reason_codes": {}
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 3,
+          "no_action": 3
+        },
+        "decisions_with_threat": {
+          "alert": 1
+        },
+        "threat": "01a10944-3c6d-7be4-bb04-2619b5c8b93f"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 2,
+          "monitor:successful": 3
+        }
+      },
+      "phase5": {
+        "classification": "false_positive",
+        "encounters": 1
+      },
+      "phase6": {
+        "detail_events": 1,
+        "visible_to_viewer": true
+      }
+    },
+    "B-02": {
+      "description": "service restart and reconnections",
+      "events": 14,
+      "host": "lab-host-40",
+      "kind": "benign",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": false,
+        "flagged_events": 1,
+        "max_final_score": 0.5383514668492481,
+        "reason_codes": {
+          "HIGH_STATISTICAL_DEVIATION": 1
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 5,
+          "no_action": 7
+        },
+        "decisions_with_threat": {
+          "alert": 1
+        },
+        "threat": "01a10943-fbbe-7bdc-b9c6-2b4b02262131"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 2,
+          "monitor:successful": 5
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 1,
+        "visible_to_viewer": true
+      }
+    },
+    "B-03": {
+      "description": "nightly 2 GB backup to the internal backup host",
+      "events": 3,
+      "host": "lab-host-41",
+      "kind": "benign",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": false,
+        "flagged_events": 2,
+        "max_final_score": 0.7459428750454692,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 2,
+          "HIGH_STATISTICAL_DEVIATION": 2,
+          "MULTI_MODEL_AGREEMENT": 2
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "no_action": 1
+        },
+        "decisions_with_threat": {
+          "rate_limit": 2
+        },
+        "threat": "01a10943-c398-7d39-9a47-4f2c23dd0a84"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "rate_limit:cancelled": 2
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 2,
+        "visible_to_viewer": true
+      }
+    },
+    "B-04": {
+      "description": "deployment: 60 connections to 30 internal hosts on 443",
+      "events": 60,
+      "host": "lab-host-42",
+      "kind": "benign",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": false,
+        "flagged_events": 50,
+        "max_final_score": 0.8065978838429855,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 29,
+          "HIGH_STATISTICAL_DEVIATION": 50,
+          "MULTI_MODEL_AGREEMENT": 29
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 2,
+          "monitor": 5,
+          "no_action": 3
+        },
+        "decisions_with_threat": {
+          "alert": 5,
+          "block": 32,
+          "rate_limit": 13
+        },
+        "threat": "01a10944-42b1-7222-ba3e-faef44bac6f4"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 7,
+          "block:cancelled": 32,
+          "monitor:successful": 5,
+          "rate_limit:cancelled": 13
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 50,
+        "visible_to_viewer": true
+      }
+    },
+    "B-05": {
+      "description": "sustained database workload (40 connections a minute)",
+      "events": 200,
+      "host": "lab-host-43",
+      "kind": "benign",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": false,
+        "flagged_events": 188,
+        "max_final_score": 0.8703492033151676,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 170,
+          "HIGH_IF_SCORE": 89,
+          "HIGH_STATISTICAL_DEVIATION": 188,
+          "MULTI_MODEL_AGREEMENT": 170
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 6,
+          "no_action": 5
+        },
+        "decisions_with_threat": {
+          "alert": 2,
+          "block": 172,
+          "rate_limit": 14
+        },
+        "threat": "01a10943-c4be-7dce-9a4a-569060556df4"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 3,
+          "block:cancelled": 172,
+          "monitor:successful": 6,
+          "rate_limit:cancelled": 14
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 100,
+        "visible_to_viewer": true
+      }
+    },
+    "S-01": {
+      "description": "repeated failed logins against root (brute force)",
+      "events": 150,
+      "host": "lab-host-31",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 145,
+        "max_final_score": 0.8283729091401819,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 145,
+          "HIGH_STATISTICAL_DEVIATION": 142,
+          "MULTI_MODEL_AGREEMENT": 142
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 3,
+          "no_action": 1
+        },
+        "decisions_with_threat": {
+          "alert": 3,
+          "block": 141,
+          "rate_limit": 1
+        },
+        "threat": "01a10943-2722-7559-8b42-54fdf7b93240"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 4,
+          "block:cancelled": 141,
+          "monitor:successful": 3,
+          "rate_limit:cancelled": 1
+        }
+      },
+      "phase5": {
+        "classification": "verified_threat",
+        "encounters": 1
+      },
+      "phase6": {
+        "detail_events": 100,
+        "visible_to_viewer": true
+      }
+    },
+    "S-02": {
+      "description": "failed logins for many accounts from many sources (spray)",
+      "events": 90,
+      "host": "lab-host-32",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 85,
+        "max_final_score": 0.8180008365792425,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 85,
+          "HIGH_STATISTICAL_DEVIATION": 83,
+          "MULTI_MODEL_AGREEMENT": 83
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 4
+        },
+        "decisions_with_threat": {
+          "alert": 4,
+          "block": 80,
+          "rate_limit": 1
+        },
+        "threat": "01a10943-a238-79bd-952f-5f2a8c5a8581"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 5,
+          "block:cancelled": 80,
+          "monitor:successful": 4,
+          "rate_limit:cancelled": 1
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 85,
+        "visible_to_viewer": true
+      }
+    },
+    "S-03": {
+      "description": "connection fan-out to 80 internal hosts on 445",
+      "events": 80,
+      "host": "lab-host-33",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 71,
+        "max_final_score": 0.7960901391903527,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 50,
+          "HIGH_STATISTICAL_DEVIATION": 71,
+          "MULTI_MODEL_AGREEMENT": 50
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 6,
+          "no_action": 2
+        },
+        "decisions_with_threat": {
+          "alert": 2,
+          "block": 50,
+          "rate_limit": 19
+        },
+        "threat": "01a10943-5dea-7e05-92bc-fa6898418d7f"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 3,
+          "block:cancelled": 50,
+          "monitor:successful": 6,
+          "rate_limit:cancelled": 19
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 71,
+        "visible_to_viewer": true
+      }
+    },
+    "S-04": {
+      "description": "one source probes 150 ports of the host",
+      "events": 150,
+      "host": "lab-host-34",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 142,
+        "max_final_score": 0.8622700072955727,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 135,
+          "HIGH_STATISTICAL_DEVIATION": 142,
+          "MULTI_MODEL_AGREEMENT": 135
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 5,
+          "no_action": 2
+        },
+        "decisions_with_threat": {
+          "alert": 4,
+          "block": 131,
+          "rate_limit": 7
+        },
+        "threat": "01a10943-7430-75b9-8c04-eb9748d5523e"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 5,
+          "block:cancelled": 131,
+          "monitor:successful": 5,
+          "rate_limit:cancelled": 7
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 100,
+        "visible_to_viewer": true
+      }
+    },
+    "S-05": {
+      "description": "burst of 40 distinct process starts",
+      "events": 40,
+      "host": "lab-host-35",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 39,
+        "max_final_score": 0.7707716400371583,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 39,
+          "HIGH_STATISTICAL_DEVIATION": 33,
+          "MULTI_MODEL_AGREEMENT": 33
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1
+        },
+        "decisions_with_threat": {
+          "alert": 4,
+          "block": 33,
+          "rate_limit": 2
+        },
+        "threat": "01a10943-2fb6-7e85-aede-faa4cf34cc46"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 5,
+          "block:cancelled": 33,
+          "rate_limit:cancelled": 2
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 39,
+        "visible_to_viewer": true
+      }
+    },
+    "S-06": {
+      "description": "1.75 GB to an external documentation address",
+      "events": 6,
+      "host": "lab-host-36",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 6,
+        "max_final_score": 0.7407909330694757,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 6,
+          "HIGH_STATISTICAL_DEVIATION": 6,
+          "MULTI_MODEL_AGREEMENT": 6
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {},
+        "decisions_with_threat": {
+          "alert": 1,
+          "block": 1,
+          "rate_limit": 4
+        },
+        "threat": "01a10944-04bc-7aba-87db-0fd5a9c1b1dc"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 1,
+          "block:cancelled": 1,
+          "rate_limit:cancelled": 4
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 6,
+        "visible_to_viewer": true
+      }
+    },
+    "S-07": {
+      "description": "connections to services the host never uses",
+      "events": 25,
+      "host": "lab-host-37",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 14,
+        "max_final_score": 0.627831111721499,
+        "reason_codes": {
+          "HIGH_STATISTICAL_DEVIATION": 14
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "monitor": 7,
+          "no_action": 4
+        },
+        "decisions_with_threat": {
+          "alert": 5,
+          "rate_limit": 9
+        },
+        "threat": "01a10943-bf85-7a8f-a3d3-ec1512224173"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 5,
+          "monitor:successful": 7,
+          "rate_limit:cancelled": 9
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 14,
+        "visible_to_viewer": true
+      }
+    },
+    "S-08": {
+      "description": "replayed CICIDS-2017 port-scan flows",
+      "events": 200,
+      "host": "lab-host-38",
+      "kind": "attack",
+      "phase2": {
+        "degraded_results": 0,
+        "detected": true,
+        "expected_detected": true,
+        "flagged_events": 190,
+        "max_final_score": 0.8454526377750857,
+        "reason_codes": {
+          "HIGH_AE_RECONSTRUCTION_ERROR": 170,
+          "HIGH_STATISTICAL_DEVIATION": 190,
+          "MULTI_MODEL_AGREEMENT": 170
+        }
+      },
+      "phase3": {
+        "decisions_below_cut_off": {
+          "alert": 1,
+          "monitor": 6,
+          "no_action": 3
+        },
+        "decisions_with_threat": {
+          "alert": 2,
+          "block": 170,
+          "rate_limit": 18
+        },
+        "threat": "01a10944-097b-751c-a744-f2934e274a2f"
+      },
+      "phase4": {
+        "dry_run": [
+          true
+        ],
+        "high_impact_started": 0,
+        "responses": {
+          "alert:successful": 3,
+          "block:cancelled": 170,
+          "monitor:successful": 6,
+          "rate_limit:cancelled": 18
+        }
+      },
+      "phase5": {
+        "classification": null,
+        "encounters": 0
+      },
+      "phase6": {
+        "detail_events": 100,
+        "visible_to_viewer": true
+      }
+    }
+  }
+}

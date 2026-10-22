@@ -3,11 +3,15 @@
 `apps/agent` is the ADIS endpoint agent. It is defensive telemetry software: it reads
 telemetry on a host the operator owns, normalizes it to the
 [canonical event schema](EVENT_SCHEMA.md), buffers it durably and sends it to the
-[ingestion API](API.md). It never changes the host it runs on, and it needs no
-privileges beyond reading its configured log files and writing its data directory.
+[ingestion API](API.md). It never changes the host it runs on: it reads what the host or
+its operator already produces and writes only its own data directory.
 
-Kernel-level or privileged monitoring (process, file-integrity or packet capture) is
-out of scope for this version.
+Its collectors cover the four Phase 1 data types of the specification (pentra.pdf §2):
+system logs (log files, Windows Event Log, syslog), network flows (PCAP files, live capture,
+NetFlow/IPFIX), system calls (auditd log, eBPF tracer output) and user behavior (session
+vectors from authentication logs). Privileged sources stay outside the agent: the operator
+installs audit rules, runs the eBPF tracer, grants "Event Log Readers" or installs Npcap,
+and the agent only reads the result. Every collector is off until configured.
 
 ## Architecture
 
@@ -15,6 +19,12 @@ out of scope for this version.
 flowchart LR
     subgraph agent[Agent process]
         logs[LogFileCollector] --> sink[SpoolSink<br/>backpressure]
+        winlog[EventLogCollector<br/>System, Application, Security] --> sink
+        syslog[SyslogReceiver<br/>UDP, TCP] --> sink
+        pcap[PcapFileCollector] --> sink
+        live[LiveCaptureCollector<br/>Npcap / libpcap] --> sink
+        netflow[NetFlow / IPFIX<br/>GoFlow2] --> sink
+        syscalls[SyscallFileCollector<br/>auditd, eBPF] --> sink
         auth[AuthEventSimulator<br/>dev only] --> sink
         flows[NetworkFlowSimulator<br/>dev only] --> sink
         sink --> spool[(Spool<br/>SQLite, WAL)]
@@ -32,6 +42,14 @@ flowchart LR
 | `collectors/base.py` | `Collector` and `EventSink` protocols, `CollectorContext`. |
 | `collectors/logfile.py` | Tails application and system log files. |
 | `collectors/simulation.py` | Synthetic authentication events and network flows (development and test only). |
+| `collectors/windows_events.py` | Windows Event Log reader (pywin32), XML parser, polling loop with per-channel checkpoints, System/Application mapping. |
+| `collectors/windows_auth.py` | Security-log logons and logoffs → authentication events and session vectors. |
+| `collectors/sessions.py` | Session vectors (user behavior) shared by the Windows and syslog collectors. |
+| `collectors/packets.py`, `collectors/flows.py` | Header-only packet parsing (Scapy) and bidirectional 5-tuple flow aggregation. |
+| `collectors/pcap.py`, `collectors/live_capture.py` | Flows from capture files and from one authorized interface. |
+| `collectors/netflow.py` | NetFlow v5/v9 and IPFIX records decoded by GoFlow2, from authorized exporters only. |
+| `collectors/syslog.py` | RFC 3164/5424 receiver; sshd and PAM messages become authentication events. |
+| `collectors/syscalls.py`, `collectors/tail.py` | auditd and eBPF system calls → per-process call sequences; checkpointed file tailing. |
 | `spool.py` | Durable local queue with a hard capacity, checkpoints and a quarantine. |
 | `batcher.py` | Drains the spool in batches and handles every server response. |
 | `client.py` | HTTP client. It maps each response to an `Outcome`, and never raises for HTTP or transport errors. |
@@ -235,6 +253,87 @@ Safety properties:
 - Configuration refuses non-zero simulation rates unless `APP_ENV` is `development` or
   `test`. `simulate` and `generate` refuse to run otherwise.
 
+### Real telemetry collectors (Phase 1 per pentra.pdf §2)
+
+Ported from the separate Phase 1 implementation "muna" (Windows logs, PCAP, live capture,
+NetFlow) into this agent, so they share its spool, token, retries and canonical schema,
+and extended with syslog, system calls and session vectors. Every collector is off until
+its setting is given ([DEVELOPMENT.md](DEVELOPMENT.md#endpoint-agent-agentsettings)).
+
+| Data type (pentra.pdf) | Collector | Enable with | `source_type` | Event types |
+|---|---|---|---|---|
+| System logs | Windows Event Log | `AGENT_WINDOWS_EVENTLOG_CHANNELS=System,Application` | `windows_eventlog` | `system.service_installed`, `system.event_log_cleared`, `system.unexpected_reboot`... or `system.windows_event` |
+| System logs | Syslog receiver | `AGENT_SYSLOG_UDP_LISTEN` / `_TCP_LISTEN` | `syslog` | `system.syslog` |
+| Network flows | PCAP files | `AGENT_PCAP_FILES` | `pcap` | `network.flow` |
+| Network flows | Live capture | `AGENT_LIVE_CAPTURE_INTERFACE` + `AGENT_LIVE_CAPTURE_AUTHORIZED=true` | `live_capture` | `network.flow` |
+| Network flows | NetFlow v5/v9, IPFIX | `AGENT_NETFLOW_EXPORTERS` + `_GOFLOW2_PATH` or `_RECORDS_FILE` | `netflow` | `network.flow` |
+| System calls | auditd log | `AGENT_AUDIT_LOG_FILE` | `auditd` | `process.syscall_sequence`, `process.started` |
+| System calls | eBPF tracer output | `AGENT_EBPF_EVENTS_FILE` | `ebpf` | `process.syscall_sequence`, `process.started` |
+| User behavior | Windows Security log | `AGENT_WINDOWS_SECURITY_ENABLED=true` | `windows_security_log` | `authentication.login`, `.logout`, `.session_started`, `.session_ended`, ... |
+| User behavior | sshd and PAM via syslog | the syslog receiver | `syslog` | `authentication.login.ssh`, `.login.pam`, `.session_started`, `.session_ended` |
+
+**Windows Event Log.** Reads the local channels through the Evt* API (pywin32) without
+administrator rights for System and Application; the Security channel needs "Event Log
+Readers" or an elevated agent, and without it the collector reports *access denied* and
+retries every 60 s while the other channels keep working. The last record of each channel
+is checkpointed with its events; a first run starts at the newest record unless
+`AGENT_WINDOWS_EVENTLOG_BACKFILL_MINUTES` asks for history; cleared and wrapped logs are
+detected. Event ids are UUIDv5 of computer, channel, record id and time. Data fields whose
+names look like secrets are dropped, other values are redacted and truncated, the message
+text is opt-in and personal SIDs are never sent.
+
+**Security log and session vectors.** 4624/4625 become `authentication.login` (success or
+failure with a normalized `failure_reason`), 4634/4647 logouts, 4648 explicit credentials,
+4672 administrative privileges and 4740 lockouts. A failed logon for a name that is not an
+account withholds the typed name (it may be a password). Interactive logons (types 2, 7,
+10, 11) open a *session vector* and the logoff closes it:
+`metadata.session_vector = {schema, fields, vector, values, started_at}` with duration,
+start hour and weekday, logon type, failed attempts and distinct failure sources in the
+preceding window, privileged (4672, also through the linked logon id of UAC logons),
+remote source, concurrent sessions and explicit-credential uses. Only
+`authentication.login*` events count as login attempts for the feature generator.
+
+**Syslog.** RFC 5424 and RFC 3164 (classic or ISO-dated) over UDP and TCP (octet-counted
+or newline-framed). The listener binds one configured address (never `0.0.0.0`; non-loopback
+only with `AGENT_SYSLOG_ALLOW_NON_LOOPBACK=true`) and accepts only
+`AGENT_SYSLOG_ALLOWED_SENDERS`. `host_id` is the message's host name, or the sender address.
+sshd `Accepted`/`Failed`/`Invalid user` lines and PAM authentication failures become
+authentication events; PAM `session opened/closed` lines become session vectors. Names of
+attempts for nonexistent accounts are withheld from the event *and* from its message text.
+Classic RFC 3164 headers have no year or zone, so such events are dated on receipt.
+
+**Flows from packets (PCAP and live capture).** Scapy decodes only link, IP and TCP/UDP
+headers. Packets are grouped into **bidirectional** 5-tuple flows: the first packet's
+sender is the initiator, `bytes_sent`/`bytes_received` count each direction, and
+`metadata` carries the extracted features (duration, packets and frame bytes per direction,
+TCP flags and their counts per direction, fragments, end reason). Flow ids are
+deterministic, so a file read twice is deduplicated by the normalizer. A capture file is
+read once and again when it changes. Live capture needs Npcap (Windows) or libpcap
+(Linux), installed by an administrator; it uses only the configured interface, keeps
+promiscuous mode off unless `AGENT_FLOW_ALLOWED_NETWORKS` names the lab networks, filters to
+the interface's own addresses inside the driver, captures `AGENT_LIVE_CAPTURE_SNAPLEN` bytes
+per packet and excludes the agent's own API and Kafka traffic. `python -m apps.agent
+interfaces` lists the interfaces and whether capture is available.
+
+**NetFlow v5/v9 and IPFIX.** GoFlow2 decodes the exports with
+`infrastructure/goflow2/adis-mapping.yaml`; the agent either runs it
+(`AGENT_NETFLOW_GOFLOW2_PATH`, listening on `AGENT_NETFLOW_LISTEN`) or reads the JSON file a
+separately run GoFlow2 writes (`AGENT_NETFLOW_RECORDS_FILE`, checkpointed). Only exporters
+in `AGENT_NETFLOW_EXPORTERS` are accepted; the exporter's name is the flow's `host_id`.
+Counts stay as exported, sampling is reported, reverse counters of bidirectional records
+fill `bytes_received`, and fields the exporter did not send are not invented.
+
+**System calls (auditd and eBPF).** The operator installs `infrastructure/auditd/adis.rules`
+or runs `infrastructure/ebpf/adis-syscalls.bt` (bpftrace) with the privileges they need;
+the agent only tails the resulting file. Calls are grouped per process into
+`process.syscall_sequence` events (the specification's *call sequences*) when the window
+(`AGENT_SYSCALL_WINDOW_SECONDS`) passes or `AGENT_SYSCALL_MAX_SEQUENCE` calls accumulate:
+`metadata.syscalls` is the ordered sequence, with counts, failures, first/last time and
+uids. A successful `execve`/`execveat` also emits `process.started`, which feeds the
+process features of Phase 2. Command-line arguments are never collected. The checkpoint
+stays before the oldest open sequence, so a restart rebuilds it with the same event ids.
+x86_64 and aarch64 syscall numbers are translated; audit's `ENRICHED` format is also read.
+
 ## Command line
 
 `python -m apps.agent <command>` reads configuration from the environment and `.env`
@@ -242,7 +341,8 @@ Safety properties:
 
 | Command | `make` | Purpose |
 |---|---|---|
-| `run` | `make agent` | Run the configured collectors and send to `AGENT_SERVER_URL` until SIGINT/SIGTERM (Ctrl+C on Windows). |
+| `run [--duration S]` | `make agent` | Run the configured collectors and send to `AGENT_SERVER_URL` until SIGINT/SIGTERM (Ctrl+C on Windows), or for `S` seconds. |
+| `interfaces` | – | List the network interfaces (index, name, description, addresses) and whether live capture is available, as JSON. |
 | `simulate [--auth-per-minute N] [--flows-per-minute N] [--duration S]` | `make agent-simulate` | Like `run`, with both simulators enabled (defaults: 120 and 300 per minute). Development and test only. |
 | `status` | `make agent-status` | Print identity, queue depth, capacity, quarantine (last five with reasons) and last registration as JSON. It does not contact the server. |
 | `generate {auth,flows} [--count N] [--seed S] [--batch]` | – | Print synthetic canonical events, one JSON object per line, or with `--batch` one `{"events": [...]}` body for `POST /api/v1/events/batch`. It needs no server, token or data directory. Development and test only. |
@@ -260,7 +360,7 @@ identity error (the message names the variable, never its value).
 3. Run `make agent-simulate`, or add `AGENT_LOG_FILES=/path/to/app.log` and run
    `make agent`.
 4. Watch `make agent-status`: `queued` should stay near zero. Consume
-   `adis.auth.events` / `adis.network.events` to see the events arrive.
+   `auth_events` / `network_flows` to see the events arrive.
 
 Without Kafka, the `generate` output can be posted directly:
 

@@ -3,9 +3,11 @@
 ``compute`` reads the complete (non-degraded) final results of labelled events for one
 fusion version, requires them to come from one exact set of detectors, measures each
 response tier's threshold (``packages.calibration.calibrate``) and stores the result as a
-candidate. ``approve`` is the explicit operator step that lets the immune engine rely on
-it; it retires the previously approved calibration of the same fusion version and
-environment. Nothing here trains, tunes or activates a model.
+candidate. Results of one host within one UTC hour are one independence unit, so the
+false-positive bounds count units rather than correlated results (``cp-fpr-v2``).
+``approve`` is the explicit operator step that lets the immune engine rely on it; it
+retires the previously approved calibration of the same fusion version and environment.
+Nothing here trains, tunes or activates a model.
 """
 
 from dataclasses import dataclass
@@ -42,6 +44,11 @@ class StoredCalibration:
 
     result: CalibrationResult
     created: bool
+
+
+def independence_unit(host_id: str, observed_at: datetime) -> str:
+    """The independence unit of an observation: its host and UTC hour."""
+    return f"{host_id}/{observed_at.astimezone(UTC):%Y-%m-%dT%H}"
 
 
 async def compute_calibration(
@@ -84,6 +91,7 @@ async def compute_calibration(
                 event_id=row.event_id,
                 score=row.score,
                 label="malicious" if row.label == "malicious" else "benign",
+                unit=independence_unit(row.host_id, row.observed_at),
             )
             for row in rows
         ],

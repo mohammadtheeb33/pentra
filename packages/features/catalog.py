@@ -1,4 +1,4 @@
-"""Feature set 1.0: the behavioral features ADIS extracts per host.
+"""Feature sets 1.0 and 2.0: the behavioral features ADIS extracts per host.
 
 The catalog is a versioned contract, like the canonical event schema. A model trained on
 one feature set must only ever receive vectors of that set, so any change to a feature's
@@ -18,6 +18,9 @@ from packages.events.canonical import EventCategory
 from packages.features.spec import DefaultBehavior, FeatureSpec, FeatureType
 
 FEATURE_SET_VERSION: Final = "1.0"
+"""The default feature set; every name below without a version suffix belongs to it."""
+FEATURE_SET_V2: Final = "2.0"
+"""Feature set 2.0: the features of 1.0, in their order, then seven context features."""
 
 ONE_MINUTE: Final = timedelta(minutes=1)
 FIVE_MINUTES: Final = timedelta(minutes=5)
@@ -34,6 +37,12 @@ _CONNECTIONS: Final = (
 )
 
 
+_EXTERNAL: Final = (
+    "External addresses are all but 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, "
+    "100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, ::1, fe80::/10 and fc00::/7"
+)
+
+
 def _windowed(
     name: str,
     feature_type: FeatureType,
@@ -42,6 +51,7 @@ def _windowed(
     unit: str,
     sources: tuple[EventCategory, ...],
     description: str,
+    maximum: int | None = None,
 ) -> FeatureSpec:
     return FeatureSpec(
         name=name,
@@ -52,6 +62,7 @@ def _windowed(
         default_value=feature_type.value_type(0),
         unit=unit,
         source_categories=sources,
+        maximum=maximum,
     )
 
 
@@ -205,3 +216,102 @@ MAX_AGGREGATION_WINDOW: Final = max(
     spec.aggregation_window for spec in FEATURE_CATALOG if spec.aggregation_window is not None
 )
 """How much event history a vector needs: the longest window."""
+
+
+CONTEXT_FEATURES: Final[tuple[FeatureSpec, ...]] = (
+    _windowed(
+        "failed_logins_external_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="login attempts",
+        sources=_AUTHENTICATION,
+        description=f"Failed login attempts on the host in the last 5 minutes whose src_ip is "
+        f"external: {_LOGIN} with success=false. {_EXTERNAL}.",
+    ),
+    _windowed(
+        "failed_login_usernames_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="usernames",
+        sources=_AUTHENTICATION,
+        description=f"Distinct username values among the failed login attempts ({_LOGIN} with "
+        "success=false) of the last 5 minutes. Attempts without a username are skipped.",
+    ),
+    _windowed(
+        "login_failure_ratio_5m",
+        FeatureType.RATIO,
+        FIVE_MINUTES,
+        unit="share of login attempts",
+        sources=_AUTHENTICATION,
+        description="Failed login attempts divided by all login attempts of the last 5 "
+        "minutes; 0 when there was none.",
+        maximum=1,
+    ),
+    _windowed(
+        "external_connection_count_5m",
+        FeatureType.COUNT,
+        FIVE_MINUTES,
+        unit="connections",
+        sources=_NETWORK,
+        description=f"The host's {_CONNECTIONS} in the last 5 minutes whose src_ip or dst_ip is "
+        f"external. {_EXTERNAL}.",
+    ),
+    _windowed(
+        "external_inbound_ports_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="ports",
+        sources=_NETWORK,
+        description="Distinct (protocol, dst_port) pairs of the host's connections in the last "
+        f"5 minutes whose src_ip is external. Connections without ports are skipped. "
+        f"{_EXTERNAL}.",
+    ),
+    _windowed(
+        "external_bytes_sent_5m",
+        FeatureType.SUM,
+        FIVE_MINUTES,
+        unit="bytes",
+        sources=_NETWORK,
+        description="Sum of bytes_sent over the host's connections in the last 5 minutes whose "
+        f"dst_ip is external. Connections without the counter are skipped. {_EXTERNAL}.",
+    ),
+    _windowed(
+        "unique_destination_ips_5m",
+        FeatureType.DISTINCT_COUNT,
+        FIVE_MINUTES,
+        unit="IP addresses",
+        sources=_NETWORK,
+        description="Distinct dst_ip values among the host's connections in the last 5 minutes.",
+    ),
+)
+"""The features feature set 2.0 adds after those of 1.0."""
+
+FEATURE_CATALOG_V2: Final[tuple[FeatureSpec, ...]] = (*FEATURE_CATALOG, *CONTEXT_FEATURES)
+"""Every feature of set 2.0, in vector order."""
+
+FEATURE_NAMES_V2: Final[tuple[str, ...]] = tuple(spec.name for spec in FEATURE_CATALOG_V2)
+
+FEATURES_BY_NAME_V2: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
+    {spec.name: spec for spec in FEATURE_CATALOG_V2}
+)
+
+FEATURE_CATALOGS: Final[Mapping[str, tuple[FeatureSpec, ...]]] = MappingProxyType(
+    {FEATURE_SET_VERSION: FEATURE_CATALOG, FEATURE_SET_V2: FEATURE_CATALOG_V2}
+)
+"""Every supported feature set by version."""
+
+FEATURE_SET_VERSIONS: Final[tuple[str, ...]] = tuple(FEATURE_CATALOGS)
+
+
+def feature_catalog(version: str) -> tuple[FeatureSpec, ...]:
+    """The features of ``version``, in vector order.
+
+    Raises:
+        KeyError: When ``version`` is not a supported feature set.
+    """
+    return FEATURE_CATALOGS[version]
+
+
+def feature_names(version: str) -> tuple[str, ...]:
+    """The feature names of ``version``, in vector order."""
+    return tuple(spec.name for spec in feature_catalog(version))

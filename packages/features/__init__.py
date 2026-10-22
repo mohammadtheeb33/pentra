@@ -8,13 +8,22 @@ streamed form of one event's vector. See docs/FEATURES.md.
 """
 
 from packages.features.catalog import (
+    CONTEXT_FEATURES,
     FEATURE_CATALOG,
+    FEATURE_CATALOG_V2,
+    FEATURE_CATALOGS,
     FEATURE_NAMES,
+    FEATURE_NAMES_V2,
+    FEATURE_SET_V2,
     FEATURE_SET_VERSION,
+    FEATURE_SET_VERSIONS,
     FEATURES_BY_NAME,
+    FEATURES_BY_NAME_V2,
     FIVE_MINUTES,
     MAX_AGGREGATION_WINDOW,
     ONE_MINUTE,
+    feature_catalog,
+    feature_names,
 )
 from packages.features.extractor import compute_feature, extract_feature_vector
 from packages.features.functions import (
@@ -46,13 +55,20 @@ from packages.features.rolling import (
     IncompleteHistoryError,
 )
 from packages.features.spec import DefaultBehavior, FeatureSpec, FeatureType
-from packages.features.vector import FeatureVector
+from packages.features.vector import FeatureVector, FeatureVectorV2, vector_type
 
 __all__ = [
+    "CONTEXT_FEATURES",
     "FEATURES_BY_NAME",
+    "FEATURES_BY_NAME_V2",
     "FEATURE_CATALOG",
+    "FEATURE_CATALOGS",
+    "FEATURE_CATALOG_V2",
     "FEATURE_NAMES",
+    "FEATURE_NAMES_V2",
+    "FEATURE_SET_V2",
     "FEATURE_SET_VERSION",
+    "FEATURE_SET_VERSIONS",
     "FEATURE_VECTOR_EVENT_TYPE",
     "FIVE_MINUTES",
     "MAX_AGGREGATION_WINDOW",
@@ -66,6 +82,7 @@ __all__ = [
     "FeatureType",
     "FeatureVector",
     "FeatureVectorError",
+    "FeatureVectorV2",
     "HostFeatureState",
     "IncompleteHistoryError",
     "ObservationPoint",
@@ -78,6 +95,8 @@ __all__ = [
     "event_time",
     "extract_feature_vector",
     "failed_logins",
+    "feature_catalog",
+    "feature_names",
     "feature_vector_id",
     "hour_of_day",
     "is_visible",
@@ -86,5 +105,6 @@ __all__ = [
     "unique_destination_ports",
     "unique_processes",
     "unique_source_ips",
+    "vector_type",
     "window_events",
 ]

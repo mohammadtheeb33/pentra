@@ -6,7 +6,7 @@ from packages.kafka import DeadLetterHeader, DeadLetterPublisher, DeadLetterReco
 from tests.unit.kafka.fakes import FakeProducerClient, fake_producer
 
 CONTEXT = MessageContext(
-    topic="adis.network.events",
+    topic="network_flows",
     partition=2,
     offset=41,
     timestamp_ms=1_790_000_000_000,
@@ -34,7 +34,7 @@ async def test_publish_preserves_value_key_and_headers_and_adds_failure_context(
     parsed = DeadLetterRecord.from_message(
         key=sent.key, value=sent.value, headers=tuple(sent.headers)
     )
-    assert parsed.original_topic == "adis.network.events"
+    assert parsed.original_topic == "network_flows"
     assert (parsed.original_partition, parsed.original_offset) == (2, 41)
     assert parsed.original_timestamp_ms == 1_790_000_000_000
     assert parsed.consumer_group == "adis-detector"

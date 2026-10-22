@@ -197,7 +197,8 @@ def train(
     calibration_inputs = torch.from_numpy(
         scaler.transform([row.to_vector() for row in calibration_rows])
     )
-    network = DenseAutoencoder(parameters)
+    width = len(scaler.metadata.matrix_feature_names)
+    network = DenseAutoencoder(parameters, width=width)
     with tempfile.TemporaryDirectory(prefix="adis-ae-") as temporary:
         checkpoint = BestCheckpoint(checkpoint_path or Path(temporary) / "best.pt")
         try:
@@ -245,6 +246,7 @@ def train(
             model_name=model_name,
             model_version=model_version,
             trained_at=datetime.now(UTC),
+            input_dim=width,
             parameters=parameters,
             preprocessing=scaler.metadata,
             calibration=calibration,
@@ -303,10 +305,11 @@ async def train_from_source(
     labels: Mapping[UUID, int] | None = None,
     model_name: str = "autoencoder",
     checkpoint_path: Path | None = None,
+    feature_schema_version: str = FEATURE_SET_VERSION,
 ) -> AETrainingResult:
     """Use the existing bounded repository snapshot and run training off the event loop."""
     records = await source.load(
-        since=plan.since, until=plan.test_until, feature_schema_version=FEATURE_SET_VERSION
+        since=plan.since, until=plan.test_until, feature_schema_version=feature_schema_version
     )
     return await asyncio.to_thread(
         train,

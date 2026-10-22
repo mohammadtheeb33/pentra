@@ -308,6 +308,12 @@ model versions, and the complete versioned result payload. The confidence column
 reserved null. Original trace, producer and creation time produce an identical Kafka
 envelope on retry. `published_at` is the only mutable field and can transition once
 from pending to acknowledged. A database trigger protects evidence and completed delivery.
+Revision `26057945f6eb` adds `detection_level` (`none` … `critical`, the level under the
+host's dynamic thresholds, pentra.pdf §3 step 4), NULL for results of fusion algorithms
+before `weighted-mean-v3`; CHECKs restrict its vocabulary and keep it equal to
+`payload ->> 'detection_level'`, and the existing trigger freezes it. The dynamic
+thresholds read earlier rows of the same host and fusion version through
+`feature_vectors (host_id, window_end)` (no new index).
 
 Host/time, creation-time BRIN and a partial pending-delivery index serve history,
 retention and recovery queries. The table has RLS enabled with no client policies.
@@ -370,10 +376,12 @@ Alembic revision `9c4e2b7a1d35` adds the tables the immune engine writes
 - Indexes serve a host's decisions by policy and observation time (the recent-alert
   count and the DQN's own history) and a threat's decisions (partial, `threat_id IS NOT
   NULL`).
-- `state_version` names the layout of `state`: rule decisions are `rule-input-v2` since
-  Phase 5 (the inputs carry the immune memory signal; `state.known_threat` and
-  `state.memory` hold its two parts and the memory context, [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)
-  §4), earlier rows `rule-input-v1`. Rows are never rewritten: both layouts stay valid.
+- `state_version` names the layout of `state`: rule decisions are `rule-input-v3` since
+  2026-10-21 (the inputs carry the anomaly's `detection_level`, the sources its origin,
+  `state.fusion` the level and threshold context), `rule-input-v2` since Phase 5 (the
+  inputs carry the immune memory signal; `state.known_threat` and `state.memory` hold its
+  two parts and the memory context, [IMMUNE_ENGINE.md](IMMUNE_ENGINE.md) §4), earlier
+  rows `rule-input-v1`. Rows are never rewritten: every layout stays valid.
 
 ## Execution eligibility, labels and calibrations
 

@@ -1,0 +1,6 @@
+{"dataset_id":"cse_cic_ids2018","freeze_sha256":"51ffa9c149c75eb00cc697868f2aa58a30a7ae74fd809b7a16df82b966e47c5e","status":"read_started","at":"2026-10-13T17:10:58.367077+00:00","note":""}
+{"dataset_id":"cse_cic_ids2018","freeze_sha256":"51ffa9c149c75eb00cc697868f2aa58a30a7ae74fd809b7a16df82b966e47c5e","status":"evaluated","at":"2026-10-13T17:14:20.945534+00:00","note":"scores 1c51db109d5e45b8"}
+{"dataset_id":"simulation_v2","freeze_sha256":"8ed509b39e3b7b1638963d694a87255ca96a2c8745c062d45f1b13c7a305dade","status":"read_started","at":"2026-10-13T17:16:42.806329+00:00","note":""}
+{"dataset_id":"simulation_v2","freeze_sha256":"8ed509b39e3b7b1638963d694a87255ca96a2c8745c062d45f1b13c7a305dade","status":"evaluated","at":"2026-10-13T17:20:58.035287+00:00","note":"three runs recorded"}
+{"dataset_id":"adis_lab_v2","freeze_sha256":"8ed509b39e3b7b1638963d694a87255ca96a2c8745c062d45f1b13c7a305dade","status":"read_started","at":"2026-10-13T17:21:36.294604+00:00","note":""}
+{"dataset_id":"adis_lab_v2","freeze_sha256":"8ed509b39e3b7b1638963d694a87255ca96a2c8745c062d45f1b13c7a305dade","status":"evaluated","at":"2026-10-13T17:41:26.994381+00:00","note":"scores 8b7b77ef5d6c15d3"}

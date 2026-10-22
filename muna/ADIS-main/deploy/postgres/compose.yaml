@@ -1,0 +1,65 @@
+# ADIS PostgreSQL for local development (Docker Desktop with WSL 2, Linux containers).
+#
+#   docker compose --env-file .env -f deploy/postgres/compose.yaml up -d
+#   docker compose --env-file .env -f deploy/postgres/compose.yaml ps        # "healthy"
+#   docker compose --env-file .env -f deploy/postgres/compose.yaml stop      # data is kept
+#
+# Never run "down -v": it deletes the adis_pgdata volume and every stored event.
+# Secrets come from the project's .env file (deploy/postgres/new-dev-secrets.ps1 creates it).
+# The port is published on 127.0.0.1 only; other containers reach the database on the
+# adis_data network as postgres:5432.
+name: adis-postgres
+
+services:
+  postgres:
+    image: postgres:18.6-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ADIS_DB_SUPERUSER_PASSWORD:?set ADIS_DB_SUPERUSER_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: >-
+        --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      ADIS_DB_MIGRATOR_PASSWORD: ${ADIS_DB_MIGRATOR_PASSWORD:?set ADIS_DB_MIGRATOR_PASSWORD in .env}
+      ADIS_DB_INGEST_PASSWORD: ${ADIS_DB_INGEST_PASSWORD:?set ADIS_DB_INGEST_PASSWORD in .env}
+      ADIS_DB_READONLY_PASSWORD: ${ADIS_DB_READONLY_PASSWORD:?set ADIS_DB_READONLY_PASSWORD in .env}
+      TZ: UTC
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - max_connections=60
+      - -c
+      - log_connections=on
+      - -c
+      - log_min_duration_statement=2s
+    ports:
+      - "127.0.0.1:${ADIS_DB_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/18/docker.
+      - adis_pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - ./sql:/adis-sql:ro
+    networks:
+      - adis_data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d adis_db -h 127.0.0.1 -q"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    shm_size: 256mb
+
+volumes:
+  adis_pgdata:
+    name: adis_pgdata
+
+networks:
+  adis_data:
+    name: adis_data

@@ -1,0 +1,10 @@
+{
+  "purpose": "pre-registration of the ADIS-P7-002 / ADIS-P7-003 remediation",
+  "files": {
+    "docs/PHASE_7_REMEDIATION_PLAN.md": "59d34c1bc7c2d28619de6e9284d19c4ca2df0072abb3d16dd7a55f02de43ba96",
+    "tests/e2e/phase7/scenarios_v2.py": "421aafbfbc6fcf44a57bf2cb630f9d1b376763343ae7b89dbfd1a5f31b8b9366"
+  },
+  "hash_of": "file bytes with CRLF normalized to LF (as committed under .gitattributes)",
+  "created_at": "2026-10-12T19:10:26.324493+00:00",
+  "state": "no feature set 2.0, no lab v2, no v2 model, no CSE-CIC-IDS2018 data present"
+}

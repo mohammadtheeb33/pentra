@@ -25,7 +25,7 @@ class AnomalyResultRepository(Repository[AnomalyResultRecord]):
         self, result: FusionResult, *, producer: str, trace_id: str
     ) -> AnomalyResultRecord:
         """Insert all evidence atomically, preserving the first concurrent committed writer."""
-        data = result.model_dump(mode="json")
+        data = result.evidence()
         await self.session.execute(
             insert(self.model)
             .values(
@@ -50,6 +50,7 @@ class AnomalyResultRepository(Repository[AnomalyResultRecord]):
                 trace_id=trace_id,
                 created_at=result.created_at,
                 published_at=None,
+                detection_level=result.detection_level,
             )
             # Both the deterministic PK and the feature/policy key can arbitrate a
             # concurrent duplicate. Targeting only one can race the other unique index.

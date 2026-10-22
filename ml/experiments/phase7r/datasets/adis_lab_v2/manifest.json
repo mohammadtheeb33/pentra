@@ -1,0 +1,76 @@
+{
+  "binary_counts": {
+    "benign": 279253,
+    "malicious": 19737
+  },
+  "categorical_names": [],
+  "caveats": [
+    "Synthetic: describes the lab simulator, not production traffic. Benign behaviour has a daily and weekly schedule of operations (one role per host) on top of stationary background activity.",
+    "Process events come only from deployment runs.",
+    "On-time delivery is assumed (received_at = timestamp); real collection delay and lateness (OD-24) are not represented.",
+    "A malicious label covers the attack's events and every event of the host up to 5 minutes after the attack (the feature window), as the generator defines."
+  ],
+  "data_rows": 298990,
+  "dataset_id": "adis_lab_v2",
+  "details": {
+    "attacks": 160,
+    "config": "{\"run_id\":\"p7r-lab-v2\",\"start\":\"2026-07-06T00:00:00Z\",\"duration_minutes\":30240,\"hosts\":5,\"benign_interval_seconds\":60.0,\"attacks\":160,\"attack_kinds\":[\"brute_force\",\"password_spray\",\"port_scan\",\"exfiltration\"],\"attack_free_minutes\":0,\"seed\":11,\"profile\":\"operations\"}",
+    "constant_features": "",
+    "events": 298990,
+    "events_received_late": 0,
+    "events_sha256": "dd729a8acb80b962a201742e90eae094dcbea8cd74fdfca2a1ba2ce2c8d10ebb",
+    "vectors_sha256": "91589b18e2d10d09faf28f32358c8ae907859131b9890477d4a2bd578e90f5c4"
+  },
+  "edition": "synthetic lab run with the operations profile, replayed on time, feature set 2.0",
+  "family_counts": {
+    "benign": 279253,
+    "brute_force": 7080,
+    "exfiltration": 932,
+    "password_spray": 3979,
+    "port_scan": 7746
+  },
+  "feature_names": [
+    "failed_logins_1m",
+    "failed_logins_5m",
+    "successful_logins_5m",
+    "unique_source_ips_5m",
+    "unique_destination_ports_5m",
+    "connection_count_1m",
+    "connection_count_5m",
+    "bytes_sent_5m",
+    "bytes_received_5m",
+    "process_spawn_count_5m",
+    "unique_processes_5m",
+    "event_rate",
+    "hour_of_day",
+    "day_of_week",
+    "failed_logins_external_5m",
+    "failed_login_usernames_5m",
+    "login_failure_ratio_5m",
+    "external_connection_count_5m",
+    "external_inbound_ports_5m",
+    "external_bytes_sent_5m",
+    "unique_destination_ips_5m"
+  ],
+  "files": [],
+  "label_map_version": "label-map-v1:3cc6c6b415ed3273f7e6dc2998f60875f8d16f0cf07c047053d59db5887e13d1",
+  "label_vocabulary": {
+    "benign": 279253,
+    "brute_force": 7080,
+    "exfiltration": 932,
+    "password_spray": 3979,
+    "port_scan": 7746
+  },
+  "metadata_columns": [],
+  "normalized_sha256": "5ab9920ff9440e385369d2a8255b78b29e7d3ac44e6c3a0e5c35a278c1a47b72",
+  "origin_note": "generated deterministically in this repository; ground truth by construction",
+  "parser_version": "adis-lab-builder-v1",
+  "source_identifier": "ml.datasets.lab_scenarios (p7r-lab-v2)",
+  "time_span": {
+    "available": true,
+    "end": "2026-07-26T23:59:55.612870+00:00",
+    "note": "event time; received_at equals timestamp after the on-time replay",
+    "start": "2026-07-06T00:00:05.624586+00:00"
+  },
+  "title": "ADIS-LAB-v2"
+}

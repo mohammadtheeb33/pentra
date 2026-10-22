@@ -88,3 +88,9 @@ Thumbs.db
 # Verification runs (service logs and raw reports)
 # ---------------------------------------------------------------------------
 .verification/
+
+# Phase 7 evaluation artifacts and score arrays (reproducible, large)
+ml/experiments/phase7/cache/
+
+# Phase 1 real-data lab: generated secrets, agent state and results (scripts/lab_phase1.py).
+.adis-lab/

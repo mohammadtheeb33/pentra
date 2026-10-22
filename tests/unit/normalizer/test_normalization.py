@@ -21,7 +21,7 @@ from tests.unit.normalizer.fakes import API_HEADERS, NOW, envelope_of, raw_envel
 
 def _context(headers: tuple[tuple[str, bytes], ...] = API_HEADERS) -> MessageContext:
     return MessageContext(
-        topic="adis.network.events",
+        topic="network_flows",
         partition=2,
         offset=41,
         timestamp_ms=0,
@@ -63,7 +63,7 @@ def test_ingestion_metadata_describes_the_record() -> None:
         "normalizer": "adis-normalizer",
         "normalized_at": "2026-09-25T12:30:00Z",
         "producer": "adis-api",
-        "source_topic": "adis.network.events",
+        "source_topic": "network_flows",
         "source_partition": 2,
         "source_offset": 41,
         "ingest_client": "agent-a",
@@ -77,7 +77,7 @@ def test_producer_supplied_ingestion_metadata_is_replaced() -> None:
 
     block = event.metadata[INGESTION_METADATA_KEY]
     assert isinstance(block, dict)
-    assert (block["ingest_client"], block["source_topic"]) == ("agent-a", "adis.network.events")
+    assert (block["ingest_client"], block["source_topic"]) == ("agent-a", "network_flows")
 
 
 def test_enrichment_is_left_out_rather_than_losing_a_full_event() -> None:

@@ -25,6 +25,7 @@ async def train_registered(
     parameters: ForestParameters,
     audit: AuditContext,
     anomaly_threshold: float | None = None,
+    feature_schema_version: str = FEATURE_SET_VERSION,
 ) -> tuple[TrainingResult, ModelVersion]:
     """Register training before fitting; publish a candidate and never auto-activate.
 
@@ -37,7 +38,7 @@ async def train_registered(
     await registry.register_training_run(
         TrainingRun(
             key=key,
-            feature_schema_version=FEATURE_SET_VERSION,
+            feature_schema_version=feature_schema_version,
             preprocessing_version="iforest-1.0",
             training_dataset={
                 "source": "adis.feature_vectors",
@@ -55,6 +56,7 @@ async def train_registered(
             model_version=key.version,
             parameters=parameters,
             anomaly_threshold=anomaly_threshold,
+            feature_schema_version=feature_schema_version,
         )
     except Exception as error:
         try:

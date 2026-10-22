@@ -31,10 +31,11 @@ def resolve_device(name: str) -> torch.device:
 class DenseAutoencoder(nn.Module):
     """Schema-derived input/output, ReLU hidden layers and an unconstrained linear output."""
 
-    def __init__(self, parameters: AEParameters) -> None:
+    def __init__(self, parameters: AEParameters, *, width: int = len(MATRIX_FEATURE_NAMES)) -> None:
         super().__init__()
         parameters = AEParameters.model_validate(parameters.model_dump())
-        width = len(MATRIX_FEATURE_NAMES)
+        if width <= parameters.latent_dim:
+            raise ValueError("the input must be wider than the latent dimension")
         dims = (
             width,
             *parameters.hidden_dims,

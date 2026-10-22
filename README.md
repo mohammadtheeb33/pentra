@@ -96,9 +96,15 @@ Memory is advisory: it never executes, approves or authorizes a response, and Ph
 gates do not read it. `python -m apps.immune_engine memory learn|rebuild|show` inspects
 and repairs it. Phases 4 and 5 were validated together with Phases 0 to 3 in the
 [Phase 4 + 5 full system validation](docs/PHASE_4_5_FULL_SYSTEM_VALIDATION.md), which is
-also the Phase 5 audit and fix verification. `frontend/` remains a placeholder for the
-API and dashboard phase (Phase 6). See
-[docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+also the Phase 5 audit and fix verification.
+The current Phase 6 work adds a Next.js operator console and a separate
+JWT-protected operator API. **Phase 6 remains partial**: the dashboard does not yet
+read Phase 5 immune memory, and the real Supabase browser E2E fixture is absent. See
+the [Phase 6 audit](docs/PHASE_6_AUDIT.md),
+[completion report](docs/PHASE_6_COMPLETION_REPORT.md) and
+[implementation status](docs/IMPLEMENTATION_STATUS.md).
+To try the dashboard without a hosted Supabase Auth project, use the
+[loopback-only viewer demo](docs/LOCAL_DASHBOARD_DEMO.md).
 
 ## Pipeline
 

@@ -119,6 +119,7 @@ class FeatureGeneratorService:
             retry_policy=retry_policy,
             stopping=stopping,
             allowed_lateness_seconds=settings.feature_generator_allowed_lateness_seconds,
+            feature_set_version=settings.feature_generator_feature_set,
             history_slack_seconds=settings.feature_generator_history_slack_seconds,
             idle_host_seconds=settings.feature_generator_idle_host_seconds,
             log_events=settings.log_event_lifecycle,

@@ -486,7 +486,7 @@ async def test_the_database_refuses_impossible_memory(migrated_database: Databas
             async with migrated_database.transaction() as session:
                 await session.execute(insert(ImmuneMemoryEncounterRecord).values(**values))
     async with migrated_database.session() as session:
-        indexes = set(
+        indexes: set[str] = set(
             (
                 await session.execute(
                     text(

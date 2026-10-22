@@ -1,7 +1,7 @@
-"""Pure weighted fusion, availability policy and bounded deterministic reason codes."""
+"""Pure weighted fusion, availability policy, detection level and bounded reason codes."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 
 from packages.features import EventFeatureVector
@@ -13,6 +13,7 @@ from packages.fusion.contracts import (
     refused_in_strict,
 )
 from packages.fusion.errors import DetectorUnavailableError, InvalidDetectorResultError
+from packages.fusion.levels import ScoreSample, adapt
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy
 
 HIGH_REASONS: dict[DetectorName, ReasonCode] = {
@@ -23,9 +24,18 @@ HIGH_REASONS: dict[DetectorName, ReasonCode] = {
 
 
 def fuse(
-    vector: EventFeatureVector, inputs: Mapping[DetectorName, Contribution], policy: FusionPolicy
+    vector: EventFeatureVector,
+    inputs: Mapping[DetectorName, Contribution],
+    policy: FusionPolicy,
+    *,
+    score_history: Sequence[ScoreSample] = (),
 ) -> FusionResult:
-    """Combine validated signals; zero-weight signals cannot inflate agreement reasons."""
+    """Combine validated signals; zero-weight signals cannot inflate agreement reasons.
+
+    Under a levelled policy the final score also gets a detection level whose starts are
+    adapted from ``score_history``: the host's earlier final scores under the same fusion
+    version, known before ``vector`` (empty means warm-up: the base starts apply).
+    """
     policy = FusionPolicy.model_validate(policy.model_dump())
     if set(inputs) != set(DETECTORS):
         raise InvalidDetectorResultError("fusion needs an explicit status for all three detectors")
@@ -74,6 +84,11 @@ def fuse(
         signals[name].missing_reason == "insufficient_history" for name in missing
     ):
         reasons.append("STATISTICAL_WARMUP")
+    level_evidence = (
+        None
+        if policy.levels is None
+        else adapt(policy.levels, score_history, observed_at=vector.window_end)
+    )
     return FusionResult(
         feature_vector_id=vector.id,
         event_id=vector.event_id,
@@ -93,4 +108,6 @@ def fuse(
         model_versions={name: value.model for name, value in signals.items()},
         detector_results=signals,
         created_at=datetime.now(UTC),
+        detection_level=None if level_evidence is None else level_evidence.thresholds.level(score),
+        level_evidence=level_evidence,
     )

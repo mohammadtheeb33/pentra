@@ -15,6 +15,7 @@ executes or authorizes a response. See docs/IMMUNE_MEMORY.md.
 from packages.immune_memory.fingerprint import (
     ACTIVITY_FEATURES,
     BEHAVIOR_FEATURE_SET,
+    BEHAVIOR_FEATURE_SETS,
     BEHAVIOR_V1,
     CURRENT_BEHAVIOR_VERSION,
     FINGERPRINT_PATTERN,
@@ -71,6 +72,7 @@ __all__ = [
     "ACTION_OUTCOMES",
     "ACTIVITY_FEATURES",
     "BEHAVIOR_FEATURE_SET",
+    "BEHAVIOR_FEATURE_SETS",
     "BEHAVIOR_V1",
     "BEST_ACTION_MIN_SAMPLES",
     "BEST_ACTION_RULE",

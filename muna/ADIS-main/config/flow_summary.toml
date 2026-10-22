@@ -1,0 +1,42 @@
+# ADIS network flow summaries (adis-flow-summary). Traffic statistics only, not threat
+# classification. Adjust the networks below to your own (authorized) network.
+
+window_seconds = [60, 300]           # 1- and 5-minute windows
+time_basis = "flow_end"              # or "observation_time"
+allowed_lateness_seconds = 120       # --follow: close a window this long after it ended
+top_n = 10
+include_sources = ["network_flow_collector"]   # add "pcap", "live_capture" to include them
+dedup_across_exporters = true        # count a 5-tuple seen by several exporters only once
+expected_exporters = []              # ids that should report; missing ones are listed
+max_summary_files = 0                # --output-dir: 0 keeps all files
+
+# The networks below describe the SYNTHETIC lab of adis-flow-simulate.
+internal_networks = ["10.0.0.0/8", "2001:db8:a::/48"]
+
+[exporter_priority]                  # higher wins when exporters overlap
+lab-edge-router = 10
+lab-branch-firewall = 8
+lab-access-router = 5
+lab-core-switch = 1
+
+[anonymization]
+mode = "none"                        # none | truncate | hash
+ipv4_prefix = 24
+ipv6_prefix = 48
+hash_key_env = "ADIS_SUMMARY_HASH_KEY"
+
+[[subnets]]
+name = "students (synthetic)"
+cidr = "10.10.0.0/24"
+
+[[subnets]]
+name = "staff (synthetic)"
+cidr = "10.20.0.0/24"
+
+[[subnets]]
+name = "servers (synthetic)"
+cidr = "10.30.0.0/24"
+
+[[subnets]]
+name = "branch (synthetic)"
+cidr = "10.40.0.0/24"

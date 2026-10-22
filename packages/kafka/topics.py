@@ -13,9 +13,11 @@ _MS_PER_HOUR: Final = 3_600_000
 class Topic(StrEnum):
     """Every ADIS Kafka topic. Producers and consumers may only use these."""
 
-    SYSTEM_EVENTS = "adis.system.events"
-    AUTH_EVENTS = "adis.auth.events"
-    NETWORK_EVENTS = "adis.network.events"
+    # The three raw telemetry topics carry the names the specification (pentra.pdf, section 2,
+    # step 1) gives them; every later stage reads only the normalized ``adis.*`` stream.
+    SYSTEM_EVENTS = "system_logs"
+    AUTH_EVENTS = "auth_events"
+    NETWORK_EVENTS = "network_flows"
     SECURITY_EVENTS = "adis.security.events"
     FEATURES = "adis.features"
     DETECTOR_SCORES = "adis.detector.scores"

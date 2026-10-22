@@ -5,6 +5,25 @@ from prometheus_client import Counter, Histogram
 from apps.detector.metrics import DetectorMetrics
 from packages.observability.metrics import LATENCY_BUCKETS
 
+STAGE_BUCKETS = (
+    0.001,
+    0.0025,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.075,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+)
+"""Finer than the shared buckets around the 150 ms per-vector target (pentra.pdf §3)."""
+
 
 class FusionMetrics(DetectorMetrics):
     """One per-worker registry; identities belong in logs, never metric labels."""
@@ -36,7 +55,15 @@ class FusionMetrics(DetectorMetrics):
         self.delivery_latency = Histogram(
             "adis_detection_latency_seconds",
             "Feature handling through durable delivery acknowledgement.",
-            buckets=LATENCY_BUCKETS,
+            buckets=STAGE_BUCKETS,
+            registry=self.registry,
+        )
+        self.stages = Histogram(
+            "adis_fusion_stage_seconds",
+            "Per-vector time of each fusion stage (find, detect, score_history, save, "
+            "publish, mark_published), retries included.",
+            ["stage"],
+            buckets=STAGE_BUCKETS,
             registry=self.registry,
         )
         self.database_retries = Counter(

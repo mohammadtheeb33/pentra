@@ -66,6 +66,8 @@ def immune_settings(
         "IMMUNE_CONSUMER_GROUP": f"{group}-immune",
         "IMMUNE_HEALTH_PORT": "0",
         "IMMUNE_POLL_TIMEOUT_MS": "100",
+        # The scenarios use score thresholds (IMMUNE_THREAT_MIN_SCORE): the v1 rule policy.
+        "RESPONSE_POLICY_ALGORITHM": "baseline-rules-v1",
         **extra,
     }.items():
         monkeypatch.setenv(name, value)

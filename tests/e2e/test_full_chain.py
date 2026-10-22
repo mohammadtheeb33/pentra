@@ -16,8 +16,8 @@ like the rest of ``tests/e2e``, although nothing is stopped or restarted here.
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -53,6 +53,7 @@ from packages.database.models import (
 from packages.database.repositories import AuditRepository, ResponseRepository
 from packages.execution.identity import effect_record_id
 from packages.kafka import Topic
+from packages.model_registry.service import ModelRegistry
 from tests.integration.detector.fusion_support import Approved, approved_models, worker_environment
 from tests.integration.kafka.helpers import commit_group_offsets, end_offsets
 from tests.services import require_variable
@@ -90,6 +91,22 @@ class Chain:
     client: httpx2.AsyncClient
     database: Database
     workers: dict[str, asyncio.Task[Any]]
+    factories: dict[str, Callable[[], Worker]] = field(default_factory=dict)
+    stop: asyncio.Event | None = None
+
+    async def restart(self, name: str, *, down_seconds: float = 0.0) -> None:
+        """Kill worker ``name`` (task cancellation, no clean shutdown) and start a new one.
+
+        The new instance is built from the same settings, as a supervisor restarting a
+        crashed process would; ``down_seconds`` is how long nothing runs in between.
+        """
+        assert self.stop is not None, "this chain was not started by running_chain"
+        task = self.workers[name]
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(down_seconds)
+        self.workers[name] = asyncio.create_task(self.factories[name]().run(self.stop))
 
     async def until(self, condition: Callable[[], Awaitable[bool]]) -> None:
         """Wait until ``condition`` holds, failing fast if a worker stopped."""
@@ -141,7 +158,7 @@ def failed_logins(
 async def running_chain(
     database: Database,
     kafka: KafkaSettings,
-    approved: Approved,
+    approved: Approved | ModelRegistry,
     group: str,
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -150,9 +167,11 @@ async def running_chain(
 ) -> AsyncIterator[Chain]:
     """Start every service of the layers; stop them and require clean exits.
 
-    ``respond`` adds the Phase 4 response engine, with its default (dry-run) settings
-    unless ``environment`` changes them. As in production, the immune engine loads Redis
-    settings only when ``IMMUNE_MEMORY_CACHE_ENABLED`` puts the cache in front of memory.
+    ``approved`` is the test's trained models or, directly, a registry whose active
+    versions the fusion worker loads. ``respond`` adds the Phase 4 response engine, with
+    its default (dry-run) settings unless ``environment`` changes them. As in production,
+    the immune engine loads Redis settings only when ``IMMUNE_MEMORY_CACHE_ENABLED`` puts
+    the cache in front of memory.
     """
     worker_environment(monkeypatch, group)
     for name, value in {
@@ -165,7 +184,9 @@ async def running_chain(
         "IMMUNE_CONSUMER_GROUP": f"{group}-immune",
         "IMMUNE_HEALTH_PORT": "0",
         "IMMUNE_POLL_TIMEOUT_MS": "100",
-        # Every anomaly becomes threat context, whatever the scores of these tiny models are.
+        # Every anomaly becomes threat context, whatever the scores of these tiny models are
+        # (a score threshold: the v1 rule policy).
+        "RESPONSE_POLICY_ALGORITHM": "baseline-rules-v1",
         "IMMUNE_THREAT_MIN_SCORE": "0.000001",
         **environment,
     }.items():
@@ -184,25 +205,28 @@ async def running_chain(
     immune = load_settings(ImmuneServiceSettings)
     cached = immune.immune_memory_enabled and immune.immune_memory_cache_enabled
     stop = asyncio.Event()
-    workers: dict[str, Worker] = {
-        "normalizer": NormalizerService.from_settings(load_settings(NormalizerServiceSettings)),
-        "feature generator": FeatureGeneratorService.from_settings(
+    registry = approved if isinstance(approved, ModelRegistry) else approved.registry
+    factories: dict[str, Callable[[], Worker]] = {
+        "normalizer": lambda: NormalizerService.from_settings(
+            load_settings(NormalizerServiceSettings)
+        ),
+        "feature generator": lambda: FeatureGeneratorService.from_settings(
             load_settings(FeatureGeneratorServiceSettings)
         ),
-        "fusion worker": fusion_service(
-            load_settings(FusionServiceSettings), approved.registry, database
+        "fusion worker": lambda: fusion_service(
+            load_settings(FusionServiceSettings), registry, database
         ),
-        "immune engine": ImmuneService.from_settings(
+        "immune engine": lambda: ImmuneService.from_settings(
             immune, database, redis_settings=load_settings(RedisSettings) if cached else None
         ),
     }
     if respond:
         monkeypatch.setenv("RESPONSE_ENGINE_HEALTH_PORT", "0")
         monkeypatch.setenv("RESPONSE_ENGINE_POLL_INTERVAL_SECONDS", "0.1")
-        workers["response engine"] = ResponseService.from_settings(
+        factories["response engine"] = lambda: ResponseService.from_settings(
             load_settings(ResponseEngineServiceSettings), database
         )
-    tasks = {name: asyncio.create_task(worker.run(stop)) for name, worker in workers.items()}
+    tasks = {name: asyncio.create_task(build().run(stop)) for name, build in factories.items()}
     try:
         async with (
             app.router.lifespan_context(app),
@@ -210,7 +234,7 @@ async def running_chain(
                 transport=httpx2.ASGITransport(app=app), base_url="http://adis-api.test"
             ) as client,
         ):
-            yield Chain(client, database, tasks)
+            yield Chain(client, database, tasks, factories, stop)
     finally:
         stop.set()
         await asyncio.wait_for(asyncio.gather(*tasks.values()), timeout=WAIT_SECONDS)

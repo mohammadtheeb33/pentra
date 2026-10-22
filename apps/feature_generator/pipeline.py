@@ -45,12 +45,14 @@ from apps.feature_generator.publisher import FeatureVectorPublisher
 from apps.feature_generator.store import FeatureStore
 from packages.events.canonical import AnyCanonicalEvent, CanonicalEventError, from_envelope
 from packages.features import (
+    FEATURE_SET_VERSION,
     MAX_AGGREGATION_WINDOW,
     Admission,
     EventFeatureVector,
     EventRecord,
     HostFeatureState,
     ObservationPoint,
+    feature_catalog,
 )
 from packages.kafka import (
     BatchAbortedError,
@@ -210,6 +212,7 @@ class FeatureGenerationPipeline:
         caught_up: Whether the consumer has read every record of a partition (no unread
             backlog). A quiet partition is released only when it is also caught up.
         jitter: Random source of the backoff.
+        feature_set_version: The feature set of every vector produced.
     """
 
     def __init__(
@@ -229,7 +232,10 @@ class FeatureGenerationPipeline:
         clock: Callable[[], float] = time.monotonic,
         jitter: Jitter = default_jitter,
         caught_up: Callable[[PartitionKey], bool] = lambda partition: True,
+        feature_set_version: str = FEATURE_SET_VERSION,
     ) -> None:
+        feature_catalog(feature_set_version)  # an unknown version fails at start-up
+        self._feature_set_version = feature_set_version
         self._store = store
         self._publisher = publisher
         self._dead_letter_sink = dead_letter
@@ -450,7 +456,9 @@ class FeatureGenerationPipeline:
         )
         host = self._hosts.get(host_id)
         if host is None:
-            state = HostFeatureState(host_id, complete_since=since)
+            state = HostFeatureState(
+                host_id, complete_since=since, feature_set_version=self._feature_set_version
+            )
             state.backfill(await self._history(host_id, since, received_until), since=since)
             host = _Host(state, partition=items[0].partition, last_seen=self._clock())
             for item in items:

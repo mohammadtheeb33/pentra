@@ -31,7 +31,7 @@ from tests.unit.normalizer.fakes import (
     transient_error,
 )
 
-NETWORK = ("adis.network.events", 0)
+NETWORK = ("network_flows", 0)
 
 
 def _pipeline(

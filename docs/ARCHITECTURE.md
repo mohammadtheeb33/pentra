@@ -198,9 +198,14 @@ The entry point for telemetry; the full reference is [API.md](API.md).
 Defensive telemetry collection on hosts the operator owns; the full reference is
 [AGENT.md](AGENT.md).
 
-- **Pipeline.** Collectors (log files; authentication and network-flow simulators in
-  development) submit canonical events to a durable local spool. A single batcher drains
-  the spool to `POST /api/v1/events/batch`. Collectors never touch the network.
+- **Pipeline.** Collectors submit canonical events to a durable local spool. A single
+  batcher drains the spool to `POST /api/v1/events/batch`; collectors never send
+  telemetry themselves. Since 2026-10-19 the collectors cover the four Phase 1 data types
+  of the specification (OD-39): system logs (log files, Windows Event Log, a syslog
+  receiver), network flows (PCAP files, live capture, NetFlow/IPFIX via GoFlow2), system
+  calls (auditd log, eBPF tracer output → call sequences) and user behavior (session
+  vectors from the Windows Security log and from sshd/PAM). The authentication and
+  network-flow simulators remain for development.
 - **Delivery.** Events are delivered at least once, and none is lost silently.
   - The spool is SQLite (WAL, `synchronous=FULL`) with a hard capacity. When it is full,
     collectors get backpressure instead of events being evicted.
@@ -218,8 +223,16 @@ Defensive telemetry collection on hosts the operator owns; the full reference is
   the key wrapped by DPAPI on Windows. A corrupt spool, or one the key cannot open, is
   set aside and replaced instead of stopping the agent (OD-19).
 - **Boundaries.**
-  - No privileged or kernel monitoring, and no host changes.
-  - Log lines are redacted before they leave the host.
+  - No host changes. Privileged sources stay outside the agent: the operator installs
+    audit rules or runs the eBPF tracer, grants "Event Log Readers", installs Npcap or
+    libpcap; the agent only reads the result. Live capture needs an explicitly named
+    interface and `AGENT_LIVE_CAPTURE_AUTHORIZED=true`, captures headers only and keeps
+    promiscuous mode off unless lab networks are named. Listeners (syslog, NetFlow) bind
+    one address, loopback unless explicitly allowed, and accept only listed senders or
+    exporters.
+  - Log lines are redacted before they leave the host; secret-looking event fields are
+    dropped; names typed for nonexistent accounts are withheld; command-line arguments of
+    processes are never collected.
   - Simulators emit only private and documentation addresses, labelled as simulated,
     and are refused outside `development`/`test`.
   - Outside development the server URL must be https.
@@ -286,8 +299,8 @@ All telemetry is normalized into one versioned canonical schema before detection
   `to_envelope`/`from_envelope` keep `event_id`, `event_type`, `timestamp` and
   `trace_id` identical, and `event_version` is the schema's major version.
   `telemetry_topic(category)` routes accepted system, process and security-tool events
-  to `adis.system.events`, authentication to `adis.auth.events` and network to
-  `adis.network.events`. The normalizer publishes all of them, normalized, to
+  to `system_logs`, authentication to `auth_events` and network to
+  `network_flows`. The normalizer publishes all of them, normalized, to
   `adis.security.events`.
 - **Versioning.** `MAJOR.MINOR` with one module per major version (`v1.py`). Minor
   versions are additive and deployed consumers-first; major versions coexist during
@@ -480,11 +493,15 @@ The row doubles as the outbox: bounded scans on normal/idle polls recover pendin
 publications across policy changes and input retention. Replays never replace the
 saved evidence. Kafka is at least once; duplicates retain identical envelopes/IDs.
 
-Final events are `detector.anomaly_fused` v1 on `adis.anomalies`, keyed by host; it is
-the only event type published there, and the only detection output later stages may
-consume. Component events go to the diagnostic `adis.detector.scores`. Under the default
-strict policy (`weighted-mean-v2`) statistical warm-up is an expected abstention: a new
-host is fused from IF and AE and flagged `degraded` with `STATISTICAL_WARMUP`.
+Final events are `detector.anomaly_fused` on `adis.anomalies`, keyed by host: version 2
+under the default `weighted-mean-v3`, which adds a detection level (low 0.3, medium 0.5,
+high 0.7, critical 0.9) under thresholds adapted to the host (pentra.pdf §3 step 4,
+OD-40), version 1 for earlier algorithms. It is the only event type published there,
+and the only detection output later stages may consume. Component events go to the
+diagnostic `adis.detector.scores`. Under the default strict policy statistical warm-up
+is an expected abstention: a new host is fused from IF and AE and flagged `degraded`
+with `STATISTICAL_WARMUP`. The three detectors and the host's score history are read
+concurrently per vector (p95 about 100 ms at light load).
 Database/Kafka outages (including during the statistical history read) are retried with
 a bounded budget before anything is saved, never turned into degraded results; after the
 budget the worker exits uncommitted. Inputs that can never be scored (a source that never
@@ -498,7 +515,8 @@ retention ordering, evidence schema and limits.
 
 `python -m apps.immune_engine run` consumes `adis.anomalies` on its own group
 ([IMMUNE_ENGINE.md](IMMUNE_ENGINE.md)). The intake (`packages/immune`) accepts only
-`detector.anomaly_fused` v1 whose identity matches its payload; component scores and
+`detector.anomaly_fused` v1 or v2 (with a detection level) whose identity matches its
+payload; component scores and
 malformed records are dead-lettered. Each accepted anomaly is verified against its
 stored `anomaly_results` row, or quarantined. Then, in one transaction under a per-host
 advisory lock:
@@ -710,7 +728,7 @@ libraries.
 |---|---|---|
 | OD-1 | Schema migration ownership | **Resolved (2026-09-25):** Alembic owns the `adis` schema; `supabase/migrations` holds Supabase-platform SQL only. See §5. Revisit if Supabase branching or preview environments become a requirement. |
 | OD-2 | Event normalization location | **Resolved (2026-09-25):** both. Agents emit canonical events, and the server-side normalizer (`apps/normalizer`) is the single choke point before storage and detection. Source-specific connectors (Zeek, Suricata, datasets) are still to come; they publish envelopes to the accepted-telemetry topics, and their source quirks are handled by the normalization rules. |
-| OD-3 | Kafka topics and wire format | **Partly resolved:** canonical telemetry, `EventFeatureVector`, independent detector results and final `detector.anomaly_fused` v1 are defined. Feature/anomaly streams use host keys. Still open: Phase 3/4 threats and response payloads, and whether to adopt a schema registry. |
+| OD-3 | Kafka topics and wire format | **Partly resolved:** canonical telemetry, `EventFeatureVector`, independent detector results and final `detector.anomaly_fused` v1/v2 (v2 adds the detection level) are defined. Feature/anomaly streams use host keys. Still open: Phase 3/4 threats and response payloads, and whether to adopt a schema registry. |
 | OD-4 | Kafka version | Local broker pinned to 3.9.1 until aiokafka compatibility with Kafka 4.x is verified. |
 | OD-5 | Kafka authentication | **Resolved (2026-09-26, Phase 0–1 remediation):** SASL (PLAIN, SCRAM-SHA-256/512) credentials are settings (`KAFKA_SASL_*`, password secret). Still open: client certificates (mTLS) and a custom CA bundle. |
 | OD-6 | Lab allowlist configuration | **Resolved (2026-10-02, Phase 4):** `RESPONSE_LAB_MODE` (refused in production, needs `RESPONSE_LAB_STATE_PATH`) declares the deployment as the isolated lab, and `RESPONSE_LAB_TARGETS` lists the exact lab host ids (no wildcard, pattern or subnet; empty by default). Both are gates of every high-impact mutation, with `DRY_RUN=false`, the enabled action and a human approval. Still open: verifying that a lab is really isolated (only a simulated controller exists). |
@@ -746,3 +764,5 @@ libraries.
 | OD-36 | Calibration retirement and pending responses | An eligibility verdict is immutable, so a detection calibration retired after a decision does not stop responses that relied on it. Retirement does not distinguish "superseded by a newer calibration" from "found wrong"; decide that distinction before re-checking calibrations at execution. |
 | OD-37 | Rollback authority for isolation | Only an admin may approve an isolation, but an analyst (`responses:rollback`) may undo it. Decide whether undoing a quarantine needs the authority that approved it. |
 | OD-38 | Retention of immune memory evidence | Learned incidents are memory provenance and are kept with everything their evidence references (DATA_MODEL §Retention); deleting encounters would make `memory rebuild` erase what memory learned. Decide whether, and how, old evidence may be archived (for example into a sealed summary that rebuilds can trust) before a retention job (OD-15) runs against production volumes. |
+| OD-39 | Phase 1 as the specification defines it (pentra.pdf §2) | **Resolved (2026-10-19):** the raw telemetry topics carry the specification's names (`system_logs`, `auth_events`, `network_flows`; only the normalizer reads them, so later phases are unaffected), and the agent gained the specification's sources by merging the separate "muna" implementation's collectors and adding syslog, auditd/eBPF and session vectors. Process events stay on `system_logs` and session vectors are authentication events (`authentication.session_*`), so the canonical schema is unchanged (v1.0). Verified on real data in the Phase 1 lab ([report](PHASE1_REAL_DATA_VERIFICATION.md)). Open: kernel audit could not be exercised in this environment (Docker Desktop has no access to the initial PID namespace), live capture on Windows needs Npcap, and the Security log needs "Event Log Readers". |
+| OD-40 | Phase 2 as the specification defines it (pentra.pdf §3) | **Resolved (2026-10-21):** fusion `weighted-mean-v3` keeps the specified score (`0.4·IF + 0.4·AE + 0.2·Stat`) and adds step 4, a detection level (`none`, `low` 0.3, `medium` 0.5, `high` 0.7, `critical` 0.9) under **dynamic thresholds** adapted per host (`adaptive-quantile-v1`, [FUSION.md](FUSION.md#detection-levels-and-dynamic-thresholds)). Decisions: (1) the context is the host's own earlier final scores, the same UTC hour over 7 days first, else its last 24 h, else the base starts; **no network-wide context**, because one noisy host would raise every host's thresholds (an evasion path) and it would cost a fleet-wide query per vector; (2) scores at or above the base high start never enter the context, so an ongoing attack is not learned as normal; (3) the shift is bounded (+0.15/−0.05 on the low start, proportionally less above; the critical start moves at most 0.021), so a slowly rising host cannot hide a critical score; (4) the history is read from PostgreSQL per vector (no cache: replays and other workers see the same truth), bounded to 2,000 rows by index range scans. The rule policy `baseline-rules-v2` (default) maps one action to each level as the specification's table does (low monitor, medium rate limit, high block, critical isolate); the specification's combined actions (high: block and isolate; critical: isolation, honeypots and forensics) stay single recommendations behind the existing gates, because every Phase 4 plan has at most one gated external effect. Still open: the levels need the deployment's own normal history to help (warm-up uses the base starts), and the specified F1 0.94 and 150 ms remain to be shown on real traffic ([PHASE2_SPEC_ALIGNMENT_REPORT.md](PHASE2_SPEC_ALIGNMENT_REPORT.md)). |

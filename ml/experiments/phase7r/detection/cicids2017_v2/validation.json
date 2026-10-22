@@ -1,0 +1,118 @@
+{
+  "autoencoder_training": {
+    "best_epoch": 259,
+    "best_selection_loss": 0.03145993548050877,
+    "calibration_quantile": 0.99,
+    "calibration_rows": 26474,
+    "epochs_completed": 279,
+    "selection_rows": 26475,
+    "threshold": 0.26394135938840213,
+    "training_rows": 476532
+  },
+  "chosen": {
+    "forest": "raw",
+    "k": 8,
+    "val_pr_auc": 0.8141203090854906,
+    "weights": {
+      "autoencoder": 0.4,
+      "isolation_forest:raw": 0.3,
+      "kmeans:8": 0.3
+    }
+  },
+  "fusion_val": {
+    "op_b": 0.3482960619352383,
+    "pr_auc": 0.8141203090854906,
+    "roc_auc": 0.9265896669502435
+  },
+  "partition": "CICIDS-2017 VAL (Tuesday, Wednesday)",
+  "scores_sha256": "cf131307d651eafc68d75abb73f386d9a8f5da8d5f49c6e98225b310e199882e",
+  "search": [
+    {
+      "forest": "raw",
+      "k": 8,
+      "val_pr_auc": 0.8141203090854906,
+      "weights": {
+        "autoencoder": 0.4,
+        "isolation_forest:raw": 0.3,
+        "kmeans:8": 0.3
+      }
+    },
+    {
+      "forest": "raw",
+      "k": 16,
+      "val_pr_auc": 0.8042709555139331,
+      "weights": {
+        "autoencoder": 0.6,
+        "isolation_forest:raw": 0.3,
+        "kmeans:16": 0.1
+      }
+    },
+    {
+      "forest": "raw",
+      "k": 32,
+      "val_pr_auc": 0.8072325979702079,
+      "weights": {
+        "autoencoder": 0.5,
+        "isolation_forest:raw": 0.3,
+        "kmeans:32": 0.2
+      }
+    },
+    {
+      "forest": "log1p",
+      "k": 8,
+      "val_pr_auc": 0.7916523748099907,
+      "weights": {
+        "autoencoder": 0.5,
+        "isolation_forest:log1p": 0.1,
+        "kmeans:8": 0.4
+      }
+    },
+    {
+      "forest": "log1p",
+      "k": 16,
+      "val_pr_auc": 0.7836548637786103,
+      "weights": {
+        "autoencoder": 0.5,
+        "isolation_forest:log1p": 0.4,
+        "kmeans:16": 0.1
+      }
+    },
+    {
+      "forest": "log1p",
+      "k": 32,
+      "val_pr_auc": 0.7934276791630384,
+      "weights": {
+        "autoencoder": 0.6,
+        "isolation_forest:log1p": 0.1,
+        "kmeans:32": 0.3
+      }
+    }
+  ],
+  "single_detectors_on_val": {
+    "autoencoder": {
+      "pr_auc": 0.7650185282894425,
+      "roc_auc": 0.9333924252217046
+    },
+    "isolation_forest:log1p": {
+      "pr_auc": 0.4977518485701855,
+      "roc_auc": 0.8381174964491532
+    },
+    "isolation_forest:raw": {
+      "pr_auc": 0.6509367425553962,
+      "roc_auc": 0.8325648336585655
+    },
+    "kmeans:16": {
+      "pr_auc": 0.601383505054897,
+      "roc_auc": 0.8508509676366315
+    },
+    "kmeans:32": {
+      "pr_auc": 0.6817251323523289,
+      "roc_auc": 0.8900565442963265
+    },
+    "kmeans:8": {
+      "pr_auc": 0.6550856710704954,
+      "roc_auc": 0.9030980093737693
+    }
+  },
+  "stage": "validation"
+}

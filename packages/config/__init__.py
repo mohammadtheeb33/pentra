@@ -26,6 +26,8 @@ from packages.config.sections import (
     ClusteringSettings,
     DatabaseSettings,
     DatabaseSslMode,
+    DetectionLevelName,
+    DetectionLevelSettings,
     DetectorSettings,
     FeatureGeneratorSettings,
     FusionSettings,
@@ -46,8 +48,12 @@ from packages.config.sections import (
     SupabaseSettings,
     SupabaseStorageSettings,
     bound_agent_id,
+    comma_list,
+    parse_exporters,
     parse_ingest_client_hosts,
     parse_ingest_tokens,
+    parse_listen_address,
+    parse_networks,
 )
 
 __all__ = [
@@ -66,6 +72,8 @@ __all__ = [
     "ConfigurationIssue",
     "DatabaseSettings",
     "DatabaseSslMode",
+    "DetectionLevelName",
+    "DetectionLevelSettings",
     "DetectorSettings",
     "DevelopmentDefault",
     "Environment",
@@ -88,7 +96,11 @@ __all__ = [
     "SupabaseSettings",
     "SupabaseStorageSettings",
     "bound_agent_id",
+    "comma_list",
     "load_settings",
+    "parse_exporters",
     "parse_ingest_client_hosts",
     "parse_ingest_tokens",
+    "parse_listen_address",
+    "parse_networks",
 ]

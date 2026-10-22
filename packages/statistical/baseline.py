@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from packages.config import StatisticalSettings
 from packages.detection.errors import InvalidFeatureError
-from packages.features import MAX_AGGREGATION_WINDOW, FeatureVector
+from packages.features import MAX_AGGREGATION_WINDOW, FeatureVector, vector_type
 from packages.features.catalog import FEATURE_CATALOG
 from packages.statistical.errors import BaselineIntegrityError
 from packages.statistical.result import FeatureDeviation, StatisticalEvaluation, StatisticalPolicy
@@ -19,6 +19,8 @@ from packages.statistical.result import FeatureDeviation, StatisticalEvaluation,
 NUMERIC_FEATURES: Final = tuple(
     spec for spec in FEATURE_CATALOG if spec.aggregation_window is not None
 )
+"""The windowed features of set 1.0; every later set keeps them, so the detector scores
+the same twelve features on vectors of every supported set."""
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -36,7 +38,9 @@ def checked_vector(vector: FeatureVector) -> FeatureVector:
     if not isinstance(vector, FeatureVector):
         raise InvalidFeatureError("statistical scoring requires a canonical FeatureVector")
     try:
-        checked = FeatureVector.model_validate(vector.model_dump(warnings=False))
+        checked = vector_type(vector.feature_set_version).model_validate(
+            vector.model_dump(warnings=False)
+        )
         if not all(math.isfinite(value) for value in checked.as_array()):
             raise ValueError("non-finite value")
     except (ValidationError, ValueError, TypeError, OverflowError):

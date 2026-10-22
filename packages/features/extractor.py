@@ -7,10 +7,10 @@ from typing import Final
 
 from packages.events.canonical import CanonicalEvent
 from packages.features import functions
-from packages.features.catalog import FEATURE_CATALOG, FEATURE_SET_VERSION, MAX_AGGREGATION_WINDOW
+from packages.features.catalog import FEATURE_SET_VERSION, MAX_AGGREGATION_WINDOW, feature_catalog
 from packages.features.observation import ObservationPoint, window_events
 from packages.features.spec import FeatureSpec
-from packages.features.vector import FeatureVector
+from packages.features.vector import FeatureVector, vector_type
 
 type WindowedFeatureFunction = Callable[
     [Iterable[CanonicalEvent], ObservationPoint, timedelta], int | float
@@ -31,6 +31,13 @@ WINDOWED_FUNCTIONS: Final[Mapping[str, WindowedFeatureFunction]] = MappingProxyT
         "process_spawn_count_5m": functions.process_spawn_count,
         "unique_processes_5m": functions.unique_processes,
         "event_rate": functions.event_rate,
+        "failed_logins_external_5m": functions.failed_logins_external,
+        "failed_login_usernames_5m": functions.failed_login_usernames,
+        "login_failure_ratio_5m": functions.login_failure_ratio,
+        "external_connection_count_5m": functions.external_connection_count,
+        "external_inbound_ports_5m": functions.external_inbound_ports,
+        "external_bytes_sent_5m": functions.external_bytes_sent,
+        "unique_destination_ips_5m": functions.unique_destination_ips,
     }
 )
 """Windowed features by name; the window comes from the feature's spec."""
@@ -54,8 +61,13 @@ def compute_feature(
     return WINDOWED_FUNCTIONS[spec.name](events, at, spec.aggregation_window)
 
 
-def extract_feature_vector(events: Iterable[CanonicalEvent], at: ObservationPoint) -> FeatureVector:
-    """Compute the whole feature set for ``at`` from ``events``.
+def extract_feature_vector(
+    events: Iterable[CanonicalEvent],
+    at: ObservationPoint,
+    *,
+    feature_set_version: str = FEATURE_SET_VERSION,
+) -> FeatureVector:
+    """Compute the whole feature set ``feature_set_version`` for ``at`` from ``events``.
 
     ``events`` may hold any events: other hosts', duplicates, and events after ``as_of``
     or received after ``known_at`` are ignored, so passing more history than needed never
@@ -63,10 +75,11 @@ def extract_feature_vector(events: Iterable[CanonicalEvent], at: ObservationPoin
     (``MAX_AGGREGATION_WINDOW``).
     """
     relevant = tuple(window_events(events, at, MAX_AGGREGATION_WINDOW))
-    values = {spec.name: compute_feature(spec, relevant, at) for spec in FEATURE_CATALOG}
-    return FeatureVector.model_validate(
+    catalog = feature_catalog(feature_set_version)
+    values = {spec.name: compute_feature(spec, relevant, at) for spec in catalog}
+    return vector_type(feature_set_version).model_validate(
         {
-            "feature_set_version": FEATURE_SET_VERSION,
+            "feature_set_version": feature_set_version,
             "host_id": at.host_id,
             "as_of": at.as_of,
             "known_at": at.known_at,

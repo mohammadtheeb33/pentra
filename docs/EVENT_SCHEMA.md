@@ -17,16 +17,32 @@ with the category**.
 
 | Model | `category` | Kafka topic | `event_type` examples | Extra required fields |
 |---|---|---|---|---|
-| `SystemEvent` | `system` | `adis.system.events` | `system.boot`, `system.service_stopped`, `system.config_changed` | none |
-| `AuthenticationEvent` | `authentication` | `adis.auth.events` | `authentication.login`, `authentication.logout` | `success` |
-| `NetworkFlowEvent` | `network` | `adis.network.events` | `network.flow`, `network.connection_opened` | `src_ip`, `dst_ip`, `protocol`; ports for TCP/UDP/SCTP |
-| `ProcessEvent` | `process` | `adis.system.events` | `process.started`, `process.terminated` | `process_id`, and `process_name` (or `executable_path`) |
-| `SecurityEvent` | `security` | `adis.system.events` | `security.alert`, `security.malware_detected` | none |
+| `SystemEvent` | `system` | `system_logs` | `system.boot`, `system.service_stopped`, `system.config_changed` | none |
+| `AuthenticationEvent` | `authentication` | `auth_events` | `authentication.login`, `authentication.logout` | `success` |
+| `NetworkFlowEvent` | `network` | `network_flows` | `network.flow`, `network.connection_opened` | `src_ip`, `dst_ip`, `protocol`; ports for TCP/UDP/SCTP |
+| `ProcessEvent` | `process` | `system_logs` | `process.started`, `process.terminated` | `process_id`, and `process_name` (or `executable_path`) |
+| `SecurityEvent` | `security` | `system_logs` | `security.alert`, `security.malware_detected` | none |
 
 The topic mapping is `packages.kafka.telemetry_topic(category)`. These are the *accepted*
-telemetry topics. The [normalizer](NORMALIZER.md) consumes them and publishes every
+telemetry topics; their names are the ones the specification gives them (pentra.pdf §2,
+step 1; until 2026-10-19 they were `adis.system.events`, `adis.auth.events` and
+`adis.network.events`). The [normalizer](NORMALIZER.md) consumes them and publishes every
 category, normalized, deduplicated and stored, to `adis.security.events`, which is what
 detection reads.
+
+### Event types produced by the agent's collectors
+
+| `event_type` | Model | Producer | Notes |
+|---|---|---|---|
+| `system.log_entry` | System | log files | one line |
+| `system.<name>` / `system.windows_event` | System | Windows Event Log | named for known provider/ID pairs (`system.service_installed`, `system.event_log_cleared`, ...); `metadata.windows_event_id` always |
+| `system.syslog` | System | syslog receiver | facility, severity, app name and message in `metadata` |
+| `authentication.login` / `authentication.login.ssh` / `authentication.login.pam` | Authentication | Windows Security log / sshd / PAM | the only login attempts for the feature generator |
+| `authentication.logout`, `.logout_requested`, `.explicit_credentials`, `.special_privileges`, `.account_locked` | Authentication | Windows Security log | 4634, 4647, 4648, 4672, 4740 |
+| `authentication.session_started`, `authentication.session_ended` | Authentication | Windows Security log, PAM via syslog | `metadata.session_vector` (`adis.session_vector.v1`): user behavior as session vectors |
+| `network.flow` | NetworkFlow | PCAP files, live capture, NetFlow/IPFIX | bidirectional (packet-derived) or as exported; extracted features in `metadata` |
+| `process.syscall_sequence` | Process | auditd, eBPF | `metadata.syscalls` (`adis.syscall_sequence.v1`): call sequences |
+| `process.started` | Process | auditd, eBPF | successful `execve`/`execveat` |
 
 ## Fields
 

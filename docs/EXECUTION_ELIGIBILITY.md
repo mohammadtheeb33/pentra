@@ -57,8 +57,20 @@ calibration for every eligible verdict. A trigger refuses updates.
 Calibration answers, per fusion version and exact detector set: *from which final anomaly
 score may each response tier act, so that on labelled benign observations its
 false-positive rate stays below the operator's target?* The bound is a one-sided
-Clopper-Pearson upper limit (`cp-fpr-v1`), so small samples cannot pass by luck; a more
-disruptive tier never gets a lower threshold than a less disruptive one.
+Clopper-Pearson upper limit, so small samples cannot pass by luck; a more disruptive tier
+never gets a lower threshold than a less disruptive one.
+
+The bound needs independent samples, and consecutive observations of one host are not:
+they share their aggregation windows. `compute` therefore counts **independence units**,
+one host within one UTC hour of the event's time (`cp-fpr-v2`): a benign unit is a false
+positive when any of its observations reaches the threshold, and the bound is computed
+over units. With 480 benign units (four lab days of five hosts) the 0.5 % `isolate` target
+is unreachable even with zero false positives, so `isolate` gets no threshold and stays
+blocked until enough units are labelled (about 600). `cp-fpr-v1`, which counted every
+observation as independent, exceeded its targets on every Phase 7 locked test
+(ADIS-P7-001); it remains readable for calibrations stored before the change. The
+guarantee still assumes that the labelled period represents the period the calibration is
+used in: a shift in benign behavior is not covered by either version.
 
 Operator workflow (all synthetic, lab-only labels come from the generator itself):
 

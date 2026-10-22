@@ -1,17 +1,28 @@
-"""The feature vector: one host's behavioral features at one point in time."""
+"""The feature vector: one host's behavioral features at one point in time.
 
-from typing import Any, Literal, Self
+:class:`FeatureVector` is feature set 1.0; :class:`FeatureVectorV2` (set 2.0) adds the
+context features after the same fields. :func:`vector_type` picks the class of a version.
+"""
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Any, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from packages.events.canonical.v1 import Identifier, UtcDatetime
-from packages.features.catalog import FEATURE_NAMES, FEATURE_SET_VERSION, FEATURES_BY_NAME
+from packages.features.catalog import (
+    FEATURE_SET_V2,
+    FEATURE_SET_VERSION,
+    FEATURES_BY_NAME_V2,
+    feature_names,
+)
 from packages.features.observation import ObservationPoint, ensure_observable
 
 
 def _feature(name: str) -> Any:  # noqa: ANN401 - returns a pydantic FieldInfo, typed as Any
     """Declare a vector field from its catalog spec, so bounds and docs cannot drift."""
-    spec = FEATURES_BY_NAME[name]
+    spec = FEATURES_BY_NAME_V2[name]
     constraints: dict[str, Any] = {"strict": True, "ge": 0}
     if spec.maximum is not None:
         constraints["le"] = spec.maximum
@@ -62,9 +73,38 @@ class FeatureVector(BaseModel):
         return ObservationPoint(host_id=self.host_id, as_of=self.as_of, known_at=self.known_at)
 
     def feature_values(self) -> dict[str, int | float]:
-        """Return the features by name, in catalog order."""
-        return {name: getattr(self, name) for name in FEATURE_NAMES}
+        """Return the features by name, in the catalog order of the vector's version."""
+        return {name: getattr(self, name) for name in feature_names(self.feature_set_version)}
 
     def as_array(self) -> tuple[float, ...]:
         """Return the feature values as floats in catalog order, for numeric models."""
-        return tuple(float(getattr(self, name)) for name in FEATURE_NAMES)
+        return tuple(float(getattr(self, name)) for name in feature_names(self.feature_set_version))
+
+
+class FeatureVectorV2(FeatureVector):
+    """Feature set 2.0: the fields of 1.0, then the context features (all required)."""
+
+    feature_set_version: Literal["2.0"] = Field(  # type: ignore[assignment]
+        default=FEATURE_SET_V2, description="Feature set the values belong to."
+    )
+    failed_logins_external_5m: int = _feature("failed_logins_external_5m")
+    failed_login_usernames_5m: int = _feature("failed_login_usernames_5m")
+    login_failure_ratio_5m: float = _feature("login_failure_ratio_5m")
+    external_connection_count_5m: int = _feature("external_connection_count_5m")
+    external_inbound_ports_5m: int = _feature("external_inbound_ports_5m")
+    external_bytes_sent_5m: int = _feature("external_bytes_sent_5m")
+    unique_destination_ips_5m: int = _feature("unique_destination_ips_5m")
+
+
+_VECTOR_TYPES: Final[Mapping[str, type[FeatureVector]]] = MappingProxyType(
+    {FEATURE_SET_VERSION: FeatureVector, FEATURE_SET_V2: FeatureVectorV2}
+)
+
+
+def vector_type(version: str) -> type[FeatureVector]:
+    """The vector class of a feature set version.
+
+    Raises:
+        KeyError: When ``version`` is not a supported feature set.
+    """
+    return _VECTOR_TYPES[version]

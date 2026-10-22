@@ -39,9 +39,9 @@ def _records(count: int, *, first_offset: int = 0) -> list[ConsumerRecord]:
 async def test_valid_records_are_stored_and_published_once() -> None:
     harness = Harness()
     records = [
-        record_of(envelope_of(system()), topic="adis.system.events", offset=0),
-        record_of(envelope_of(authentication()), topic="adis.auth.events", offset=0),
-        record_of(envelope_of(network()), topic="adis.network.events", offset=0),
+        record_of(envelope_of(system()), topic="system_logs", offset=0),
+        record_of(envelope_of(authentication()), topic="auth_events", offset=0),
+        record_of(envelope_of(network()), topic="network_flows", offset=0),
     ]
 
     await harness.pipeline(records)

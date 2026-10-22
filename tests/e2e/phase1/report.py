@@ -35,8 +35,8 @@ def render_markdown(run: VerificationRun) -> str:
         f"**Result: {verdict}.** Run `{run.run_id}`, started "
         f"{run.started_at:%Y-%m-%d %H:%M:%S} UTC, took {run.duration_seconds:.0f} s.",
         "",
-        "Flow under test: generator → ingestion API (HTTP) → Kafka (`adis.system.events`, "
-        "`adis.auth.events`, `adis.network.events`) → normalizer → Kafka "
+        "Flow under test: generator → ingestion API (HTTP) → Kafka (`system_logs`, "
+        "`auth_events`, `network_flows`) → normalizer → Kafka "
         "(`adis.security.events`) and PostgreSQL (`adis.security_events`). Every service ran "
         "as a real process against a real broker and database; outages were real container "
         "stops.",

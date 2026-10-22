@@ -110,8 +110,8 @@ def _scenario() -> tuple[ScenarioResult, Observations]:
     observations = Observations(
         published={first: [10.2, 10.9], second: [10.4]},
         dead_letters=[
-            DeadLetterSeen("m-1", "adis.network.events", "DeserializationError", "g"),
-            DeadLetterSeen("", "adis.auth.events", "CanonicalEventError", "g"),
+            DeadLetterSeen("m-1", "network_flows", "DeserializationError", "g"),
+            DeadLetterSeen("", "auth_events", "CanonicalEventError", "g"),
         ],
         stored={first: 1, second: 1},
     )

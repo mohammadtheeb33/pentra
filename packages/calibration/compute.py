@@ -8,6 +8,12 @@ rises with them, so the feasible thresholds form an interval and the search is b
 Nothing here decides; it measures. Too few benign observations make a strict target
 unreachable instead of passing it by luck, and a more disruptive tier is never given a
 lower threshold than a less disruptive one.
+
+When every sample names its independence unit (``cp-fpr-v2``), the bound is computed over
+units instead of observations: a benign unit is a false positive at ``t`` when any of its
+observations reaches ``t``, which is exactly when the unit's highest benign score does.
+The search above then runs on the units' highest scores, and the bound counts units.
+Correlated observations of one unit can no longer pass a strict target by sheer number.
 """
 
 import hashlib
@@ -20,6 +26,8 @@ from pydantic import JsonValue
 from scipy.stats import beta
 
 from packages.calibration.contracts import (
+    CALIBRATION_VERSION,
+    UNIT_CALIBRATION_VERSION,
     CalibrationEnvironment,
     CalibrationResult,
     CalibrationTargets,
@@ -43,9 +51,23 @@ def false_positive_rate_upper(false_positives: int, benign: int, confidence: flo
 
 
 def dataset_sha256(samples: Sequence[LabelledScore]) -> str:
-    """Fingerprint of the labelled scores (order-independent)."""
-    rows = sorted((str(s.event_id), s.label, repr(float(s.score))) for s in samples)
+    """Fingerprint of the labelled scores (order-independent; units count when present)."""
+    rows = sorted(
+        (str(s.event_id), s.label, repr(float(s.score)))
+        if s.unit is None
+        else (str(s.event_id), s.label, repr(float(s.score)), s.unit)
+        for s in samples
+    )
     return hashlib.sha256(canonical_json(rows).encode()).hexdigest()
+
+
+def unit_maxima(samples: Sequence[LabelledScore]) -> np.ndarray:
+    """The highest benign score of every benign unit, sorted ascending."""
+    highest: dict[str, float] = {}
+    for sample in samples:
+        if sample.label == "benign" and sample.unit is not None:
+            highest[sample.unit] = max(highest.get(sample.unit, 0.0), float(sample.score))
+    return np.sort(np.asarray(list(highest.values()), dtype=float))
 
 
 def calibrate(
@@ -64,16 +86,24 @@ def calibrate(
     """
     if len({sample.event_id for sample in samples}) != len(samples):
         raise ValueError("each labelled event may appear once")
+    with_unit = sum(sample.unit is not None for sample in samples)
+    if with_unit not in (0, len(samples)):
+        raise ValueError("either every sample names its unit or none does")
+    by_unit = bool(samples) and with_unit == len(samples)
     benign = np.sort(np.asarray([s.score for s in samples if s.label == "benign"], dtype=float))
     malicious = np.asarray([s.score for s in samples if s.label == "malicious"], dtype=float)
-    enough = len(benign) >= targets.min_benign and len(malicious) >= targets.min_malicious
+    # The population the bound is computed over: observations (v1) or units (v2).
+    population = unit_maxima(samples) if by_unit else benign
+    enough = len(population) >= targets.min_benign and len(malicious) >= targets.min_malicious
     tiers: dict[ResponseTier, TierCalibration] = {}
     floor = 0.0
     for tier in RESPONSE_TIERS:
         target = targets.max_false_positive_rate[tier]
         blocked_below = math.isinf(floor)
         threshold = (
-            _threshold(benign, target, targets.confidence) if enough and not blocked_below else None
+            _threshold(population, target, targets.confidence)
+            if enough and not blocked_below
+            else None
         )
         if threshold is not None:
             threshold = max(threshold, floor)
@@ -87,6 +117,7 @@ def calibrate(
             benign,
             malicious,
             targets.confidence,
+            units=population if by_unit else None,
             reason=(
                 "calibrated"
                 if threshold is not None
@@ -98,6 +129,7 @@ def calibrate(
             ),
         )
     return CalibrationResult(
+        calibration_version=UNIT_CALIBRATION_VERSION if by_unit else CALIBRATION_VERSION,
         fusion_version=fusion_version,
         model_versions=dict(model_versions),
         environment=environment,
@@ -145,6 +177,7 @@ def _measure(
     malicious: np.ndarray,
     confidence: float,
     *,
+    units: np.ndarray | None = None,
     reason: Literal[
         "calibrated", "insufficient_samples", "target_unreachable", "lower_tier_uncalibrated"
     ],
@@ -152,6 +185,11 @@ def _measure(
     cut = threshold if threshold is not None else math.inf
     false_positives = _false_positives(benign, cut)
     true_positives = int(np.count_nonzero(malicious >= cut))
+    if units is not None:
+        false_units = _false_positives(units, cut)
+        upper = false_positive_rate_upper(false_units, len(units), confidence)
+    else:
+        upper = false_positive_rate_upper(false_positives, len(benign), confidence)
     return TierCalibration(
         tier=tier,
         target_false_positive_rate=target,
@@ -160,10 +198,10 @@ def _measure(
         benign=len(benign),
         false_positives=false_positives,
         false_positive_rate=false_positives / len(benign) if len(benign) else 0.0,
-        false_positive_rate_upper=false_positive_rate_upper(
-            false_positives, len(benign), confidence
-        ),
+        false_positive_rate_upper=upper,
         malicious=len(malicious),
         true_positives=true_positives,
         recall=true_positives / len(malicious) if len(malicious) else 0.0,
+        benign_units=None if units is None else len(units),
+        false_positive_units=None if units is None else false_units,
     )

@@ -19,7 +19,7 @@ from tests.unit.normalizer.fakes import API_HEADERS, NOW, data_error, envelope_o
 
 def _normalized(**overrides: object) -> object:
     envelope = envelope_of(network(**overrides))
-    context = MessageContext("adis.network.events", 0, 3, 0, None, API_HEADERS)
+    context = MessageContext("network_flows", 0, 3, 0, None, API_HEADERS)
     return normalize_record(
         envelope, Provenance.of(envelope, context), normalizer="adis-normalizer", now=NOW
     )

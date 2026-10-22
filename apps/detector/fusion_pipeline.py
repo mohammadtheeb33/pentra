@@ -4,15 +4,15 @@ Every input is classified explicitly:
 
 - **Invalid input** (undecodable envelope, invalid feature vector): dead-lettered at once.
 - **Expected abstention** (statistical warm-up): handled inside fusion; a result exists.
-- **Transient dependency failure** (database or broker unavailable, statistical history
-  unreachable): retried with exponential backoff, jitter and a timeout per attempt, at
+- **Transient dependency failure** (database or broker unavailable, statistical or
+  score history unreachable): retried with exponential backoff, jitter and a timeout per attempt, at
   most ``max_transient_attempts`` times per operation, *before* any result is saved.
   When the budget is exhausted the worker stops with the input uncommitted (replayable)
   and exits for its supervisor to restart.
 - **Source not yet committed** (a feature published before its transaction committed):
   retried until ``source_commit_timeout_seconds`` elapse, then quarantined.
 - **Input-scoped integrity failure** (the input disagrees with stored truth, or its
-  host's history provenance is invalid): quarantined with a value-free reason.
+  host's feature or score history is invalid): quarantined with a value-free reason.
 - **System-scoped failure** (a required detector failing in strict mode, storage
   rejecting a valid result, delivery-receipt errors): the worker stops uncommitted.
 
@@ -35,6 +35,8 @@ from packages.features import EventFeatureVector, FeatureVectorError
 from packages.fusion.errors import (
     FeatureNotCommittedError,
     FusionPersistenceError,
+    ScoreHistoryIntegrityError,
+    ScoreHistoryUnavailableError,
     SourceNotCommittedError,
     TransientRetryExhaustedError,
 )
@@ -57,6 +59,7 @@ from packages.statistical.errors import BaselineIntegrityError, BaselineUnavaila
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 Dependency = Literal["database", "kafka"]
+Stage = Literal["find", "detect", "save", "publish", "mark_published"]
 QuarantineReason = Literal[
     "source_not_committed", "input_integrity_failure", "history_integrity_failure"
 ]
@@ -132,7 +135,8 @@ class FusionPipeline:
                     self._metrics.anomalies.labels("duplicate").inc()
                     continue
                 await self._deliver(saved)
-                self._metrics.delivery_latency.observe(time.perf_counter() - started)
+                elapsed = time.perf_counter() - started
+                self._metrics.delivery_latency.observe(elapsed)
                 logger.info(
                     "authoritative anomaly delivered",
                     extra={
@@ -141,7 +145,9 @@ class FusionPipeline:
                         "feature_vector_id": str(vector.id),
                         "host_id": vector.host_id,
                         "fusion_version": saved.result.fusion_version,
+                        "detection_level": saved.result.detection_level,
                         "degraded": saved.result.degraded,
+                        "latency_ms": round(elapsed * 1000, 3),
                     },
                 )
 
@@ -150,10 +156,10 @@ class FusionPipeline:
     ) -> StoredAnomaly | None:
         """The committed result for ``vector``, computing it once; ``None`` if quarantined."""
         try:
-            saved = await self._retry_operation(
+            saved = await self._timed(
+                "find",
                 partial(self._store.find, vector, self._detector.model_version),
                 dependency="database",
-                operation="find",
                 wait_for_source=True,
             )
         except SourceNotCommittedError as error:
@@ -165,20 +171,18 @@ class FusionPipeline:
         if saved is not None:
             return saved
         try:
-            result = await self._retry_operation(
-                partial(self._detector.detect_async, vector),
-                dependency="database",
-                operation="detect",
+            result = await self._timed(
+                "detect", partial(self._detector.detect_async, vector), dependency="database"
             )
-        except BaselineIntegrityError as error:
+        except (BaselineIntegrityError, ScoreHistoryIntegrityError) as error:
             await self._quarantine(record, vector, error, "history_integrity_failure")
             return None
-        return await self._retry_operation(
+        return await self._timed(
+            "save",
             partial(
                 self._store.save, vector, result, producer=self._producer_name, trace_id=trace_id
             ),
             dependency="database",
-            operation="save",
         )
 
     async def _quarantine(
@@ -214,7 +218,8 @@ class FusionPipeline:
         )
 
     async def _deliver(self, saved: StoredAnomaly) -> None:
-        await self._retry_operation(
+        await self._timed(
+            "publish",
             partial(
                 self._producer.publish,
                 FINAL_ANOMALIES_TOPIC,
@@ -222,12 +227,11 @@ class FusionPipeline:
                 key=saved.result.host_id,
             ),
             dependency="kafka",
-            operation="publish",
         )
-        await self._retry_operation(
+        await self._timed(
+            "mark_published",
             partial(self._store.mark_published, saved.result.id),
             dependency="database",
-            operation="mark_published",
         )
         self._metrics.anomalies.labels("degraded" if saved.result.degraded else "complete").inc()
         logger.info(
@@ -243,12 +247,29 @@ class FusionPipeline:
             },
         )
 
+    async def _timed(
+        self,
+        stage: Stage,
+        call: Callable[[], Awaitable[T]],
+        *,
+        dependency: Dependency,
+        wait_for_source: bool = False,
+    ) -> T:
+        """:meth:`_retry_operation` under the stage's latency histogram (retries included)."""
+        before = time.perf_counter()
+        try:
+            return await self._retry_operation(
+                call, dependency=dependency, operation=stage, wait_for_source=wait_for_source
+            )
+        finally:
+            self._metrics.stages.labels(stage).observe(time.perf_counter() - before)
+
     @staticmethod
     def _transient(error: Exception, dependency: Dependency) -> bool:
         if dependency == "kafka":
             return is_transient_transport_error(error)
         return is_transient_database_error(error) or isinstance(
-            error, BaselineUnavailableError | OSError | TimeoutError
+            error, BaselineUnavailableError | ScoreHistoryUnavailableError | OSError | TimeoutError
         )
 
     async def _retry_operation(

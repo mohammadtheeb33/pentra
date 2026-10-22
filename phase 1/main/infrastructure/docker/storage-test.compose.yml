@@ -1,0 +1,38 @@
+# Optional disposable Storage fidelity harness. See docs/MODEL_REGISTRY.md.
+# Requires the existing supabase-db-test service on adis_default.
+name: adis-storage-test
+services:
+  storage:
+    image: supabase/storage-api:v1.74.0
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL: ${TEST_STORAGE_DATABASE_URL:?Set the disposable database URL}
+      DB_INSTALL_ROLES: "false"
+      AUTH_JWT_SECRET: ${TEST_STORAGE_JWT_SECRET:?Set a random test JWT secret}
+      ANON_KEY: ${TEST_STORAGE_ANON_KEY:?Set a signed test anon JWT}
+      SERVICE_KEY: ${TEST_STORAGE_SERVICE_ROLE_KEY:?Set a signed test service_role JWT}
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      FILE_SIZE_LIMIT: "134217728"
+      TENANT_ID: adis-storage-test
+      REGION: local
+      GLOBAL_S3_BUCKET: adis-storage-test
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      POSTGREST_URL: http://unused-postgrest:3000
+    volumes:
+      - artifacts:/var/lib/storage
+    networks: [adis]
+  gateway:
+    image: nginx:1.28.0-alpine
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [storage]
+    ports: ["127.0.0.1:${TEST_STORAGE_HOST_PORT:-55434}:80"]
+    volumes:
+      - ./storage-test-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [adis]
+networks:
+  adis:
+    external: true
+    name: adis_default
+volumes:
+  artifacts:

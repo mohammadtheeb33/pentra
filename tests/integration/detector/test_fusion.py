@@ -184,6 +184,14 @@ async def test_complete_phase2_security_event_to_durable_fused_kafka_result(
         assert stat_version.version == statistical.algorithm_version
         assert not data["degraded"]
         assert data["missing_detectors"] == []
+        # pentra.pdf §3 step 4: the level under the host's thresholds; the host has no
+        # earlier result of this fusion version, so the base starts apply.
+        assert output.event_version == 2
+        assert final.level_evidence is not None
+        assert final.level_evidence.context == "base"
+        assert data["detection_level"] == final.level_evidence.thresholds.level(
+            final.final_anomaly_score
+        )
         async with asyncio.timeout(WAIT_SECONDS):
             while True:
                 async with migrated_database.session() as session:
@@ -193,6 +201,7 @@ async def test_complete_phase2_security_event_to_durable_fused_kafka_result(
                             key: value for key, value in data.items() if key != "id"
                         }
                         assert row.feature_vector_id == feature.id
+                        assert row.detection_level == data["detection_level"]
                         assert row.event_id == event.event_id
                         assert await session.get(FeatureVectorRecord, feature.id) is not None
                         break

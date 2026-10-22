@@ -15,6 +15,14 @@ after its last; every vector computed then aggregates attack activity. Otherwise
 ``benign``. The events themselves carry no label (``metadata`` holds only
 ``simulated`` and the run id), so nothing in the telemetry can inform a detector.
 
+Profiles: ``base`` (the default, ADIS-LAB-v1) is one random event a minute per host.
+``operations`` adds, from a separate random stream (so the base traffic is unchanged),
+the scheduled work of an ordinary site: every host is scraped by monitoring and ships
+logs; lab-host-01 serves HTTPS to outside clients, -02 receives nightly database batches,
+-03 rsyncs to the backup server every night, -04 deploys to internal hosts on weekdays and
+restarts a service weekly, and -05 sees the morning shift sign in (with the odd typo).
+Hosts beyond five repeat the roles. All of it is labelled benign.
+
 Safety: every address is private (RFC 1918) or documentation (RFC 5737); nothing is sent
 anywhere except, with ``post``, to the ingestion API you name.
 """
@@ -33,7 +41,14 @@ from typing import Annotated, Final, Literal
 from uuid import UUID, uuid5
 
 import httpx2
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from packages.calibration import EventLabel, LabelValue
 from packages.events.canonical import (
@@ -67,6 +82,21 @@ _USERS: Final = ("alice", "bob", "carol", "dave", "deploy", "backup")
 _SPRAYED: Final = ("root", "admin", "test", "oracle", "ubuntu", "postgres", "guest", "user")
 
 RunId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
+Profile = Literal["base", "operations"]
+
+_MONITOR: Final = IPv4Address("10.20.0.10")
+_SIEM: Final = IPv4Address("10.20.0.11")
+_SERVICE: Final = IPv4Address("10.20.0.40")
+_BACKUP_SERVER: Final = IPv4Address("10.20.0.250")
+_APPLICATIONS: Final = IPv4Network("10.20.3.0/24")
+_WORKSTATIONS: Final = IPv4Network("10.20.2.0/24")
+_DEPLOY_TARGETS: Final = IPv4Network("10.20.4.0/24")
+_STAFF: Final = (
+    "alice", "bob", "carol", "dave", "erik", "fatima", "george", "hana",
+    "igor", "julia", "kofi", "lars", "maya", "noah",
+)  # fmt: skip
+_DEPLOY_TOOLS: Final = ("ansible-playbook", "ssh", "python3", "rsync", "systemctl", "git")
+_ROLES: Final = ("web", "database", "file", "deployment", "jump")
 
 
 class LabScenarioConfig(BaseModel):
@@ -82,6 +112,16 @@ class LabScenarioConfig(BaseModel):
     attack_kinds: tuple[AttackKind, ...] = ATTACK_KINDS
     attack_free_minutes: Annotated[int, Field(ge=0)] = 0
     seed: int = 0
+    profile: Profile = "base"
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # The base profile is left out, so configs recorded before profiles existed
+        # (ADIS-LAB-v1's manifest) serialize exactly as they did.
+        document: dict[str, object] = handler(self)
+        if self.profile == "base":
+            document.pop("profile", None)
+        return document
 
 
 class AttackWindow(BaseModel):
@@ -222,6 +262,174 @@ class _Builder:
                     src=self._address(_INTERNAL),
                 )
 
+    def spawn(self, host_id: str, at: datetime, *, name: str) -> None:
+        self.events.append(
+            parse_canonical_event(
+                {
+                    **self._common(host_id, at),
+                    "category": "process",
+                    "event_type": "process.started",
+                    "process_name": name,
+                    "process_id": self.rng.randrange(1_000, 60_000),
+                    "parent_process_id": 1,
+                    "executable_path": f"/usr/bin/{name}",
+                }
+            )
+        )
+
+    def system(self, host_id: str, at: datetime, event_type: str) -> None:
+        self.events.append(
+            parse_canonical_event(
+                {**self._common(host_id, at), "category": "system", "event_type": event_type}
+            )
+        )
+
+    def operations(self, hosts: Sequence[str], start: datetime, end: datetime) -> None:
+        """The ``operations`` profile's scheduled benign work (see the module docstring).
+
+        It draws from its own random stream, so the base traffic and the attacks of a
+        seed stay the same with or without it.
+        """
+        base, self.rng = self.rng, random.Random(f"{self.config.seed}/operations")  # noqa: S311
+        try:
+            for host in hosts:
+                self._housekeeping(host, start, end)
+                role = _ROLES[(int(host.rsplit("-", 1)[1]) - 1) % len(_ROLES)]
+                day = start.replace(hour=0, minute=0, second=0, microsecond=0)
+                while day < end:
+                    self._role_day(host, role, day, start, end)
+                    day += timedelta(days=1)
+        finally:
+            self.rng = base
+
+    def _housekeeping(self, host: str, start: datetime, end: datetime) -> None:
+        rng, me = self.rng, str(_host_address(host))
+        at = start + timedelta(seconds=rng.uniform(0, 120))
+        while at < end:  # monitoring scrape, inbound
+            self.flow(
+                host,
+                at,
+                src=str(_MONITOR),
+                dst=me,
+                dst_port=9100,
+                sent=rng.randint(200, 400),
+                received=rng.randint(8_000, 30_000),
+            )
+            at += timedelta(seconds=120 + rng.uniform(-5, 5))
+        at = start + timedelta(seconds=rng.uniform(0, 300))
+        while at < end:  # log shipping, outbound
+            self.flow(
+                host,
+                at,
+                dst=str(_SIEM),
+                dst_port=514,
+                sent=rng.randint(2_000, 20_000),
+                received=rng.randint(0, 200),
+            )
+            at += timedelta(seconds=300 + rng.uniform(-10, 10))
+
+    def _role_day(
+        self, host: str, role: str, day: datetime, start: datetime, end: datetime
+    ) -> None:
+        rng, me = self.rng, str(_host_address(host))
+        weekday = day.weekday() < 5
+
+        def within(at: datetime) -> bool:
+            return start <= at < end
+
+        if role == "web":  # outside clients, busier by day
+            at = day
+            while at < day + timedelta(days=1):
+                per_minute = 1.0 if 7 <= at.hour < 22 else 0.2
+                at += timedelta(seconds=rng.expovariate(per_minute / 60))
+                if within(at) and at < day + timedelta(days=1):
+                    self.flow(
+                        host,
+                        at,
+                        src=self._attacker(),
+                        dst=me,
+                        dst_port=443,
+                        sent=rng.randint(500, 4_000),
+                        received=int(rng.lognormvariate(10, 1.2)),
+                    )
+        elif role == "database":  # nightly batches from the application hosts
+            begin = day + timedelta(hours=1, minutes=rng.uniform(0, 30))
+            span = rng.uniform(600, 1_500)
+            for _ in range(rng.randint(80, 200)):
+                at = begin + timedelta(seconds=rng.uniform(0, span))
+                if within(at):
+                    self.flow(
+                        host,
+                        at,
+                        src=self._address(_APPLICATIONS),
+                        dst=me,
+                        dst_port=5432,
+                        sent=rng.randint(2_000, 8_000),
+                        received=rng.randint(20_000, 60_000),
+                    )
+        elif role == "file":  # nightly rsync to the backup server
+            at = day + timedelta(hours=2, minutes=rng.uniform(0, 60))
+            parts = rng.randint(1, 3)
+            total = rng.uniform(300e6, 2e9)
+            for _ in range(parts):
+                if within(at):
+                    self.flow(
+                        host,
+                        at,
+                        dst=str(_BACKUP_SERVER),
+                        dst_port=873,
+                        sent=int(total / parts),
+                        received=rng.randint(20_000, 200_000),
+                    )
+                at += timedelta(seconds=rng.uniform(60, 300))
+        elif role == "deployment":
+            if weekday and rng.random() < 0.8:  # a deployment run
+                begin = day + timedelta(hours=10, minutes=rng.uniform(-60, 60))
+                span = rng.uniform(60, 180)
+                targets = [self._address(_DEPLOY_TARGETS) for _ in range(rng.randint(5, 30))]
+                for _ in range(rng.randint(20, 60)):
+                    at = begin + timedelta(seconds=rng.uniform(0, span))
+                    if within(at):
+                        self.flow(
+                            host,
+                            at,
+                            dst=rng.choice(targets),
+                            dst_port=22 if rng.random() < 1 / 3 else 443,
+                            sent=rng.randint(5_000, 50_000),
+                            received=rng.randint(10_000, 100_000),
+                        )
+                for _ in range(rng.randint(3, 8)):
+                    at = begin + timedelta(seconds=rng.uniform(0, span))
+                    if within(at):
+                        self.spawn(host, at, name=rng.choice(_DEPLOY_TOOLS))
+            if day.weekday() == 2:  # the weekly service restart
+                at = day + timedelta(hours=14, minutes=rng.uniform(-30, 30))
+                if within(at):
+                    self.system(host, at, "system.service_stopped")
+                    self.system(host, at + timedelta(seconds=5), "system.service_started")
+                    for _ in range(rng.randint(5, 15)):
+                        moment = at + timedelta(seconds=rng.uniform(6, 40))
+                        if within(moment):
+                            self.flow(
+                                host,
+                                moment,
+                                dst=str(_SERVICE),
+                                dst_port=rng.choice((5432, 6379, 443)),
+                                sent=rng.randint(500, 3_000),
+                                received=rng.randint(2_000, 10_000),
+                            )
+        elif role == "jump" and weekday:  # the morning shift signs in
+            begin = day + timedelta(hours=8, minutes=rng.uniform(-15, 15))
+            span = rng.uniform(120, 240)
+            for user in rng.sample(_STAFF, rng.randint(6, 12)):
+                at = begin + timedelta(seconds=rng.uniform(0, span))
+                source = self._address(_WORKSTATIONS)
+                if rng.random() < 0.15 and within(at):  # a typo first
+                    self.login(host, at, success=False, user=user, src=source)
+                    at += timedelta(seconds=rng.uniform(3, 15))
+                if within(at):
+                    self.login(host, at, success=True, user=user, src=source)
+
     def attack(self, host_id: str, kind: AttackKind, start: datetime) -> AttackWindow:
         rng, before = self.rng, len(self.events)
         minutes = rng.uniform(2, 8)
@@ -289,6 +497,8 @@ def generate(config: LabScenarioConfig) -> GeneratedRun:
     hosts = [lab_host(index) for index in range(1, config.hosts + 1)]
     for host in hosts:
         builder.benign(host, start, end)
+    if config.profile == "operations":
+        builder.operations(hosts, start, end)
     attacks: list[AttackWindow] = []
     earliest = start + timedelta(minutes=config.attack_free_minutes)
     latest = end - timedelta(minutes=10)

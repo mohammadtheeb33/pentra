@@ -96,6 +96,35 @@ of a connection is counted once.
 cosine), because 23:00 is next to 00:00. `count` and `sum` features are heavy-tailed, so
 a log transform usually helps. These choices belong to the models, not to the vector.
 
+### Feature set 2.0
+
+Added by the Phase 7 remediation ([plan](PHASE_7_REMEDIATION_PLAN.md) §1.2) because 1.0
+cannot tell who is on the other side of a connection or how many accounts a burst of
+failures targets. 2.0 is the fourteen features of 1.0, unchanged and in the same order,
+followed by seven 5-minute context features (`FeatureVectorV2`, `FEATURE_CATALOG_V2`):
+
+| Feature | Type | Definition (the host's events in the last 5 minutes) |
+|---|---|---|
+| `failed_logins_external_5m` | count | failed login attempts whose `src_ip` is external |
+| `failed_login_usernames_5m` | distinct count | distinct `username` values among failed login attempts |
+| `login_failure_ratio_5m` | ratio (0–1) | failed / all login attempts; 0 without attempts |
+| `external_connection_count_5m` | count | connections whose `src_ip` or `dst_ip` is external |
+| `external_inbound_ports_5m` | distinct count | distinct `(protocol, dst_port)` of connections whose `src_ip` is external |
+| `external_bytes_sent_5m` | sum | `bytes_sent` of connections whose `dst_ip` is external |
+| `unique_destination_ips_5m` | distinct count | distinct `dst_ip` of connections |
+
+**External** means outside 10/8, 172.16/12, 192.168/16, 100.64/10, 127/8, 169.254/16,
+::1, fe80::/10 and fc00::/7 (IPv4-mapped IPv6 addresses are judged as IPv4). This is
+part of the contract, not a setting: documentation ranges count as external because
+they stand for the internet in tests and simulations.
+
+The feature generator produces one set, `FEATURE_GENERATOR_FEATURE_SET` (default `1.0`);
+the active Isolation Forest and Autoencoder must be trained on the same set (their
+preprocessing records it and the registry and detectors refuse a mismatch). The
+statistical detector scores the twelve windowed features of 1.0 on vectors of either
+set, and `behavior/v1` fingerprints read only 1.0's activity features, so one behavior
+has one fingerprint under both sets.
+
 ## Avoiding future-data leakage
 
 A feature is always computed **as of an `ObservationPoint`** `(host_id, as_of, known_at)`:
@@ -159,8 +188,8 @@ These limits are tracked as open decisions in
 ## Versioning
 
 The catalog is a versioned contract, like the canonical event schema:
-`FEATURE_SET_VERSION = "1.0"`, and every `FeatureVector` carries its
-`feature_set_version`. A model trained on one feature set must only receive vectors of
+`FEATURE_SET_VERSION = "1.0"` (the default) and `FEATURE_SET_V2 = "2.0"`, and every
+`FeatureVector` carries its `feature_set_version`. A model trained on one feature set must only receive vectors of
 that set. Therefore:
 
 - The windows are part of the contract (the names carry them), not settings. Two

@@ -121,7 +121,7 @@ async def test_a_new_unknown_threat_has_no_memory(migrated_database: Database) -
     )
     assert context.fingerprint is not None
     assert (rule.decision, rule.reason_codes) == ("rate_limit", ["SCORE_IN_RATE_LIMIT_BAND"])
-    assert rule.state_version == "rule-input-v2"
+    assert rule.state_version == "rule-input-v3"
     assert rule.state["inputs"]["memory"] == {"recognized": False, "false_positive_history": False}
     assert rule.state["sources"]["known_threat"] == "threat.known_threat|immune_memory"
     assert rule.state["known_threat"] == {"analyst": False, "immune_memory": False}
@@ -397,7 +397,7 @@ async def test_other_fingerprint_versions_are_never_matched(migrated_database: D
             {"value": fingerprint.value},
         )
     async with migrated_database.session() as session:
-        versions = sorted(
+        versions: list[int] = sorted(
             (
                 await session.execute(
                     text(
@@ -456,7 +456,7 @@ async def audit_and_memory(database: Database, fingerprint: Fingerprint) -> tupl
         audits = (
             await session.execute(select(func.count()).select_from(AuditLogRecord))
         ).scalar_one()
-        updated = (
+        updated: datetime | None = (
             await session.execute(text("SELECT max(updated_at) FROM adis.immune_memory"))
         ).scalar_one()
     assert memory is not None
@@ -582,7 +582,7 @@ async def test_an_unreachable_database_records_no_decision(migrated_database: Da
                 .where(PolicyDecisionRecord.anomaly_result_id == behavior.anomaly_id)
             )
         ).scalar_one()
-        links = (
+        links: int = (
             await session.execute(
                 text("SELECT count(*) FROM adis.threat_anomalies WHERE anomaly_result_id = :id"),
                 {"id": behavior.anomaly_id},

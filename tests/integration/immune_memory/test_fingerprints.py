@@ -281,7 +281,7 @@ async def test_the_database_enforces_identity_format_and_immutability(
                     .values(**change)
                 )
     async with migrated_database.session() as session:
-        indexes = set(
+        indexes: set[str] = set(
             (
                 await session.execute(
                     text(

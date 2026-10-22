@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-10-09T21:14:03.512Z",
+  "source": "windows_eventlog",
+  "hostname": "WIN-LAB-01.lab.local",
+  "event_type": "logon_failure",
+  "category": "auth_events",
+  "source_ip": "192.0.2.50",
+  "username": "LAB\\lab.user01",
+  "severity": "medium",
+  "metadata": {
+    "windows_event_id": 4625,
+    "windows_channel": "Security",
+    "windows_record_id": 88213,
+    "logon_type": 3,
+    "authentication_package": "NTLM",
+    "status": "0xC000006D",
+    "sub_status": "0xC000006A",
+    "workstation_name": "LAB-CLIENT-07"
+  }
+}

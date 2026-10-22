@@ -3,6 +3,7 @@
 import asyncio
 import os
 import random
+import shutil
 from ipaddress import IPv4Address
 from pathlib import Path
 
@@ -141,6 +142,65 @@ async def test_truncation_restarts_with_a_new_generation(tmp_path: Path) -> None
 
     assert _messages(sink) == ["a longer original line", "short"]
     assert sink.events[0].event_id != sink.events[1].event_id
+
+
+async def test_lines_written_before_a_rotation_are_not_lost(tmp_path: Path) -> None:
+    # They used to be skipped: reading jumped to the new file (deep audit C-2).
+    log = tmp_path / "app.log"
+    log.write_text("one\ntwo\n")
+    sink = MemorySink()
+    collector = _collector(log)
+    await collector.poll(sink)
+    _append(log, "three\nfour\n")
+    os.replace(log, tmp_path / "app.log.1")
+    log.write_text("five\n")
+
+    await collector.poll(sink)
+    await collector.poll(sink)
+
+    assert _messages(sink) == ["one", "two", "three", "four", "five"]
+    assert len({event.event_id for event in sink.events}) == 5
+
+
+async def test_a_restart_after_rotation_still_reads_the_previous_file(tmp_path: Path) -> None:
+    log = tmp_path / "app.log"
+    log.write_text("one\n")
+    sink = MemorySink()
+    await _collector(log).poll(sink)
+    _append(log, "two\n")
+    os.replace(log, tmp_path / "app.log.1")
+    log.write_text("three\n")
+
+    restarted = _collector(log)  # only the checkpoint stored with the events survives
+    await restarted.poll(sink)
+    await restarted.poll(sink)
+
+    assert _messages(sink) == ["one", "two", "three"]
+
+
+async def test_copytruncate_refilled_past_the_old_offset_is_not_misread(tmp_path: Path) -> None:
+    log = tmp_path / "app.log"
+    log.write_text("2026-10-20T00:00:01 first\n2026-10-20T00:00:02 second\n")
+    sink = MemorySink()
+    collector = _collector(log)
+    await collector.poll(sink)
+    _append(log, "2026-10-20T00:00:03 third\n")
+    shutil.copyfile(log, tmp_path / "app.log.1")
+    with log.open("r+b") as handle:  # logrotate copytruncate, then the writer goes on
+        handle.truncate(0)
+        handle.write(b"2026-10-20T00:01:00 new content, longer than the old one\n")
+        handle.write(b"2026-10-20T00:01:01 more\n")
+
+    await collector.poll(sink)
+    await collector.poll(sink)
+
+    assert _messages(sink) == [
+        "2026-10-20T00:00:01 first",
+        "2026-10-20T00:00:02 second",
+        "2026-10-20T00:00:03 third",
+        "2026-10-20T00:01:00 new content, longer than the old one",
+        "2026-10-20T00:01:01 more",
+    ]
 
 
 async def test_secrets_are_scrubbed_before_leaving_the_host(tmp_path: Path) -> None:

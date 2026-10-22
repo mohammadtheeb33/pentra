@@ -51,7 +51,7 @@ def raw_envelope(payload: dict[str, object], **fields: object) -> EventEnvelope:
 def record_of(
     envelope: EventEnvelope | bytes | None,
     *,
-    topic: str = "adis.network.events",
+    topic: str = "network_flows",
     partition: int = 0,
     offset: int = 0,
     headers: Sequence[tuple[str, bytes]] = API_HEADERS,

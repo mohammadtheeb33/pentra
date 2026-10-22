@@ -35,3 +35,14 @@ class TransientRetryExhaustedError(FusionError):
 
     The input is left uncommitted (replayable); the worker stops for its supervisor.
     """
+
+
+class ScoreHistoryUnavailableError(FusionError):
+    """The host's earlier final scores cannot be read now (database outage); retry.
+
+    Never converted into base thresholds: a level is computed only from the real history.
+    """
+
+
+class ScoreHistoryIntegrityError(FusionError):
+    """A stored earlier final score is invalid. Input-scoped: the input is quarantined."""

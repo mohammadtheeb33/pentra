@@ -23,6 +23,19 @@ from packages.detection.normalization import ScoreNormalization
 from packages.detection.preprocessing import FeaturePreprocessor, PreprocessingMetadata
 from packages.features import FEATURE_SET_VERSION, EventFeatureVector
 
+
+def feature_set_of(records: Sequence[EventFeatureVector]) -> str:
+    """The one feature set of ``records`` (1.0 when empty).
+
+    Raises:
+        ValueError: The records mix feature sets.
+    """
+    versions = {record.feature_schema_version for record in records}
+    if len(versions) > 1:
+        raise ValueError("training records must share one feature set")
+    return versions.pop() if versions else FEATURE_SET_VERSION
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -52,7 +65,7 @@ def train(
     parameters = parameters or ForestParameters()
     splits = split_vectors(records, plan)
     coverage = calendar_coverage(splits.training)
-    preprocessing = PreprocessingMetadata()
+    preprocessing = PreprocessingMetadata.for_version(feature_set_of(splits.training))
     matrix = FeaturePreprocessor(preprocessing).transform([r.to_vector() for r in splits.training])
     if isinstance(parameters.max_samples, int) and parameters.max_samples > len(matrix):
         raise ValueError("max_samples exceeds the training set")
@@ -116,12 +129,13 @@ async def train_from_source(
     model_version: str,
     parameters: ForestParameters | None = None,
     anomaly_threshold: float | None = None,
+    feature_schema_version: str = FEATURE_SET_VERSION,
 ) -> TrainingResult:
     """Read the repository abstraction, then move CPU-bound training off the event loop."""
     import asyncio
 
     records = await source.load(
-        since=plan.since, until=plan.test_until, feature_schema_version=FEATURE_SET_VERSION
+        since=plan.since, until=plan.test_until, feature_schema_version=feature_schema_version
     )
     return await asyncio.to_thread(
         train,

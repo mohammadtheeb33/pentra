@@ -188,6 +188,39 @@ async def test_malformed_event_is_isolated_and_quarantined(tmp_path: Path) -> No
     assert batcher.batch_size == 2
 
 
+async def test_batch_size_is_restored_after_an_oversized_event_is_quarantined(
+    tmp_path: Path,
+) -> None:
+    # One oversized event among 1,011 used to leave the batch size at 1 for good: the
+    # remaining 1,010 events then cost one request each (deep audit C-1).
+    records = [spooled_payload() for _ in range(1_011)]
+    oversized = records[0][0].encode()
+
+    def refuse_oversized(payloads: object) -> SendResult:
+        batch = list(payloads)  # type: ignore[call-overload]
+        if oversized in b"".join(batch):
+            return SendResult(Outcome.TOO_LARGE, status=413, code="event_too_large")
+        return delivered(len(batch))
+
+    sender = ScriptedSender([refuse_oversized] * 100)
+    batcher = _batcher(spool := open_spool(tmp_path, max_events=2_000), sender, batch_size=500)
+
+    with spool:
+        await spool.append(records)
+        await batcher.flush()
+        quarantined = await spool.quarantined(5)
+        stats = await spool.stats()
+
+    assert quarantined == [(records[0][0], "event_too_large")]
+    assert stats.queued == 0
+    assert batcher.batch_size == 500
+    # 500, 250, ..., 3, 1 to isolate it, then the other 1,010 events in full batches.
+    assert [len(batch) for batch in sender.batches] == [
+        *(500, 250, 125, 62, 31, 15, 7, 3, 1),
+        *(500, 500, 10),
+    ]
+
+
 async def test_unresolved_events_stay_queued_and_back_off(tmp_path: Path) -> None:
     spool, ids = await _filled(tmp_path, 2)
     partial = SendResult(Outcome.DELIVERED, status=202, accepted=frozenset({0}))

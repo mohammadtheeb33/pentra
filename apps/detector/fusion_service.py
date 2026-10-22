@@ -15,6 +15,7 @@ from apps.detector.statistical import StatisticalRuntime
 from packages.autoencoder.errors import DeviceError
 from packages.database import Database
 from packages.detection.errors import ArtifactMissingError, ArtifactStorageError
+from packages.fusion.history import DatabaseScoreHistorySource
 from packages.fusion.policy import DetectorName, FusionPolicy
 from packages.fusion.storage import DatabaseFusionStore
 from packages.kafka import FEATURE_VECTORS_TOPIC, KafkaBatchConsumer, KafkaProducer, RetryPolicy
@@ -85,7 +86,12 @@ def fusion_service(
                     },
                 )
         return FusionRuntime(
-            policy, detectors, store=store, metrics=metrics, log_events=settings.log_event_lifecycle
+            policy,
+            detectors,
+            store=store,
+            metrics=metrics,
+            history=DatabaseScoreHistorySource(database),
+            log_events=settings.log_event_lifecycle,
         )
 
     def pipeline(runtime: DetectorRuntime, stopping: asyncio.Event) -> FusionPipeline:

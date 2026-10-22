@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADIS – نظام المناعة الرقمية التكيفي</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050d1a;
+    --bg2: #071224;
+    --card: rgba(10,25,50,0.85);
+    --blue: #00c3ff;
+    --cyan: #00ffe7;
+    --purple: #8b5cf6;
+    --green: #22d3a0;
+    --red: #ff4560;
+    --border: rgba(0,195,255,0.18);
+    --text: #e2eaf7;
+    --muted: #7a95be;
+  }
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  /* ─── Stars background ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 60%, rgba(255,255,255,.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 30%, rgba(255,255,255,.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 80%, rgba(255,255,255,.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 55% 10%, rgba(255,255,255,.4) 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* ─── Glow blobs ─── */
+  .blob {
+    position: fixed; border-radius: 50%; filter: blur(90px); z-index: 0; opacity: .18; pointer-events: none;
+  }
+  .blob-1 { width: 500px; height: 500px; background: #00c3ff; top: -150px; right: -100px; animation: drift 14s ease-in-out infinite alternate; }
+  .blob-2 { width: 400px; height: 400px; background: #8b5cf6; bottom: 0; left: -100px; animation: drift 18s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { from { transform: translate(0,0); } to { transform: translate(40px, 60px); } }
+
+  /* ─── Nav ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(5,13,26,.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-logo { font-size: 1.4rem; font-weight: 900; background: linear-gradient(90deg,var(--blue),var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .nav-links { display: flex; gap: 28px; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: .95rem; transition: color .3s; }
+  .nav-links a:hover { color: var(--cyan); }
+
+  /* ─── Wrapper ─── */
+  main { position: relative; z-index: 1; }
+
+  /* ─── Hero ─── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 120px 24px 80px;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,195,255,.08) 0%, transparent 70%);
+  }
+  .hero-badge {
+    display: inline-block;
+    background: rgba(0,195,255,.1); border: 1px solid rgba(0,195,255,.3);
+    color: var(--cyan); font-size: .85rem; font-weight: 700;
+    padding: 6px 20px; border-radius: 100px; margin-bottom: 28px;
+    letter-spacing: 2px; text-transform: uppercase;
+    animation: fadeDown .8s ease;
+  }
+  .hero h1 {
+    font-size: clamp(2.5rem, 6vw, 5rem); font-weight: 900; line-height: 1.15;
+    animation: fadeDown .9s ease .1s both;
+  }
+  .hero h1 span { background: linear-gradient(135deg,var(--blue),var(--cyan) 50%,var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero-sub {
+    font-size: 1.2rem; color: var(--muted); max-width: 680px; margin: 20px auto 0;
+    animation: fadeDown 1s ease .2s both;
+  }
+  .hero-chips { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 36px; animation: fadeDown 1s ease .3s both; }
+  .chip {
+    padding: 8px 22px; border-radius: 100px; font-size: .9rem; font-weight: 700; border: none; cursor: default;
+  }
+  .chip-blue  { background: rgba(0,195,255,.15); color: var(--blue);   border: 1px solid rgba(0,195,255,.3); }
+  .chip-green { background: rgba(34,211,160,.15); color: var(--green);  border: 1px solid rgba(34,211,160,.3); }
+  .chip-purple{ background: rgba(139,92,246,.15);  color: var(--purple); border: 1px solid rgba(139,92,246,.3); }
+  .scroll-hint { margin-top: 60px; color: var(--muted); font-size: .85rem; animation: bounce 2s infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)}50%{transform:translateY(8px)} }
+
+  /* ─── Section ─── */
+  section { padding: 90px 24px; max-width: 1100px; margin: 0 auto; }
+  .section-label {
+    font-size: .78rem; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 12px;
+  }
+  .section-title { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 900; margin-bottom: 16px; }
+  .section-desc { color: var(--muted); font-size: 1.05rem; max-width: 700px; }
+
+  /* ─── Cards grid ─── */
+  .cards { display: grid; gap: 24px; margin-top: 48px; }
+  .cards-2 { grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); }
+  .cards-3 { grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    backdrop-filter: blur(12px);
+    transition: transform .3s, border-color .3s, box-shadow .3s;
+    animation: fadeUp .7s ease both;
+  }
+  .card:hover { transform: translateY(-6px); border-color: var(--blue); box-shadow: 0 8px 40px rgba(0,195,255,.12); }
+  .card-icon { font-size: 2.4rem; margin-bottom: 18px; }
+  .card-title { font-size: 1.25rem; font-weight: 800; margin-bottom: 10px; }
+  .card-desc { color: var(--muted); font-size: .97rem; }
+
+  /* ─── Flow timeline ─── */
+  .flow { display: flex; flex-direction: column; gap: 0; margin-top: 48px; position: relative; }
+  .flow::before { content: ''; position: absolute; right: 22px; top: 0; bottom: 0; width: 2px; background: linear-gradient(to bottom, var(--blue), var(--purple)); opacity: .3; }
+  .flow-step {
+    display: flex; align-items: flex-start; gap: 24px;
+    padding: 24px 32px; margin-bottom: 16px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    backdrop-filter: blur(10px);
+    transition: border-color .3s, box-shadow .3s;
+    animation: fadeLeft .6s ease both;
+  }
+  .flow-step:hover { border-color: var(--cyan); box-shadow: 0 4px 30px rgba(0,195,255,.1); }
+  .flow-num {
+    width: 48px; height: 48px; border-radius: 50%; min-width: 48px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; font-weight: 900;
+    background: linear-gradient(135deg, var(--blue), var(--purple));
+    color: #fff;
+  }
+  .flow-body h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 6px; }
+  .flow-body p { color: var(--muted); font-size: .95rem; }
+
+  /* ─── Tech section ─── */
+  .tech-block {
+    background: var(--card); border: 1px solid var(--border); border-radius: 24px;
+    padding: 48px 40px; margin-top: 32px;
+    backdrop-filter: blur(14px);
+    animation: fadeUp .7s ease both;
+  }
+  .tech-block + .tech-block { margin-top: 24px; }
+  .tech-header { display: flex; align-items: center; gap: 20px; margin-bottom: 28px; }
+  .tech-logo {
+    width: 64px; height: 64px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; font-size: 2rem;
+  }
+  .logo-python { background: linear-gradient(135deg,#3776ab,#ffd43b); }
+  .logo-kafka  { background: linear-gradient(135deg,#231f20,#00b8e0); }
+  .logo-fastapi{ background: linear-gradient(135deg,#009688,#26a69a); }
+  .logo-fw     { background: linear-gradient(135deg,#8b5cf6,#6366f1); }
+  .tech-header h2 { font-size: 1.8rem; font-weight: 900; }
+  .tech-header span { color: var(--muted); font-size: 1rem; display: block; margin-top: 4px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .pill {
+    padding: 6px 18px; border-radius: 100px; font-size: .88rem; font-weight: 700;
+    background: rgba(0,195,255,.1); color: var(--blue); border: 1px solid rgba(0,195,255,.2);
+  }
+  .pill.green  { background: rgba(34,211,160,.1); color: var(--green);  border-color: rgba(34,211,160,.2); }
+  .pill.purple { background: rgba(139,92,246,.1);  color: var(--purple); border-color: rgba(139,92,246,.2); }
+  .pill.red    { background: rgba(255,69,96,.1);   color: var(--red);    border-color: rgba(255,69,96,.2); }
+
+  /* ─── Code block ─── */
+  .code-box {
+    background: #07111e; border: 1px solid rgba(0,195,255,.15);
+    border-radius: 14px; padding: 24px 28px; margin-top: 24px;
+    font-family: 'Courier New', monospace; font-size: .9rem;
+    overflow-x: auto; direction: ltr; text-align: left;
+    line-height: 1.8;
+  }
+  .kw { color: #c792ea; }
+  .fn { color: #82aaff; }
+  .str{ color: #c3e88d; }
+  .cm { color: #546e7a; font-style: italic; }
+  .br { color: #f78c6c; }
+
+  /* ─── Comparison ─── */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 32px; }
+  .compare-box { border-radius: 16px; padding: 28px; }
+  .compare-bad  { background: rgba(255,69,96,.07);  border: 1px solid rgba(255,69,96,.2); }
+  .compare-good { background: rgba(34,211,160,.07); border: 1px solid rgba(34,211,160,.2); }
+  .compare-box h4 { font-size: 1.1rem; font-weight: 800; margin-bottom: 14px; }
+  .compare-bad  h4 { color: var(--red); }
+  .compare-good h4 { color: var(--green); }
+  .compare-box li { color: var(--muted); margin-right: 16px; margin-bottom: 8px; font-size: .95rem; }
+
+  /* ─── System flow diagram ─── */
+  .diagram {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 0; margin-top: 48px;
+  }
+  .dia-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 22px 28px; text-align: center; min-width: 140px;
+    transition: transform .3s, border-color .3s;
+  }
+  .dia-box:hover { transform: scale(1.05); border-color: var(--cyan); }
+  .dia-box .ico { font-size: 2rem; display: block; margin-bottom: 8px; }
+  .dia-box span { font-size: .85rem; color: var(--muted); display: block; }
+  .dia-box strong { font-size: 1rem; font-weight: 800; }
+  .arrow { font-size: 2rem; color: var(--cyan); padding: 0 8px; opacity: .7; }
+
+  /* ─── CTA ─── */
+  .cta-section {
+    text-align: center; padding: 100px 24px;
+    background: radial-gradient(ellipse 70% 50% at 50% 100%, rgba(139,92,246,.1) 0%, transparent 70%);
+  }
+  .cta-section h2 { font-size: clamp(1.8rem,4vw,3rem); font-weight: 900; margin-bottom: 16px; }
+  .cta-section p { color: var(--muted); font-size: 1.05rem; }
+
+  /* ─── Footer ─── */
+  footer {
+    border-top: 1px solid var(--border);
+    text-align: center; padding: 32px 24px;
+    color: var(--muted); font-size: .9rem;
+  }
+  footer strong { color: var(--cyan); }
+
+  /* ─── Animations ─── */
+  @keyframes fadeDown { from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeUp   { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fadeLeft { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+
+  /* Stagger children */
+  .cards .card:nth-child(1){animation-delay:.05s}
+  .cards .card:nth-child(2){animation-delay:.15s}
+  .cards .card:nth-child(3){animation-delay:.25s}
+  .cards .card:nth-child(4){animation-delay:.35s}
+  .flow-step:nth-child(1){animation-delay:.1s}
+  .flow-step:nth-child(2){animation-delay:.2s}
+  .flow-step:nth-child(3){animation-delay:.3s}
+  .flow-step:nth-child(4){animation-delay:.4s}
+  .flow-step:nth-child(5){animation-delay:.5s}
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 0; }
+
+  /* Responsive */
+  @media(max-width:640px){
+    nav { padding: 12px 20px; }
+    .nav-links { display: none; }
+    .compare { grid-template-columns: 1fr; }
+    .diagram { gap: 8px; }
+    .arrow { transform: rotate(90deg); display: block; }
+    .tech-block { padding: 28px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">⚡ ADIS</div>
+  <ul class="nav-links">
+    <li><a href="#project">المشروع</a></li>
+    <li><a href="#phase1">المرحلة الأولى</a></li>
+    <li><a href="#python">Python</a></li>
+    <li><a href="#kafka">Kafka</a></li>
+    <li><a href="#fastapi">FastAPI</a></li>
+    <li><a href="#flow">آلية العمل</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">🛡️ نظام الأمن السيبراني المتقدم</div>
+  <h1><span>ADIS</span><br>Adaptive Digital Immune System</h1>
+  <p class="hero-sub">نظام مناعة رقمية ذكي مستوحى من جهاز المناعة البشري — يراقب، يتعلم، ويدافع عن البنية التحتية الرقمية في الوقت الحقيقي.</p>
+  <div class="hero-chips">
+    <span class="chip chip-blue">🐍 Python</span>
+    <span class="chip chip-green">⚡ FastAPI</span>
+    <span class="chip chip-purple">📨 Apache Kafka</span>
+    <span class="chip chip-blue">🔒 Cybersecurity</span>
+    <span class="chip chip-green">🤖 Machine Learning</span>
+  </div>
+  <div class="scroll-hint">↓ اكتشف المزيد</div>
+</div>
+
+<hr class="divider">
+
+<!-- PROJECT OVERVIEW -->
+<section id="project">
+  <div class="section-label">نظرة عامة</div>
+  <h2 class="section-title">ما هو مشروع <span style="color:var(--cyan)">ADIS</span>؟</h2>
+  <p class="section-desc">نظام دفاع رقمي ذكي يعتمد على الذكاء الاصطناعي لاكتشاف التهديدات والاستجابة لها تلقائيًا — تمامًا كما يعمل جهاز المناعة في الجسم البشري.</p>
+
+  <div class="cards cards-3">
+    <div class="card">
+      <div class="card-icon">🦠</div>
+      <div class="card-title">المشكلة</div>
+      <p class="card-desc">الهجمات الإلكترونية تتطور بسرعة. الأنظمة التقليدية تعتمد على قواعد ثابتة ولا تستطيع اكتشاف الهجمات الجديدة <strong>(Zero-Day)</strong>.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🧠</div>
+      <div class="card-title">الفكرة</div>
+      <p class="card-desc">استلهام آلية عمل جهاز المناعة البشري لبناء نظام يتعلم ويتكيف مع التهديدات الجديدة دون الحاجة إلى تدخل بشري مستمر.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🎯</div>
+      <div class="card-title">الهدف</div>
+      <p class="card-desc">اكتشاف السلوك غير الطبيعي، التحليل الفوري، واتخاذ قرارات دفاعية تلقائية لحماية الأنظمة والشبكات.</p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- PHASE 1 -->
+<section id="phase1">
+  <div class="section-label">المرحلة الأولى</div>
+  <h2 class="section-title">جمع البيانات <span style="color:var(--cyan)">(Data Collection)</span></h2>
+  <p class="section-desc">الأساس الذي يقوم عليه كل شيء — بدون بيانات لا يوجد تحليل، ولا يوجد حماية.</p>
+
+  <!-- Sources -->
+  <div class="cards cards-2" style="margin-top:48px">
+    <div class="card">
+      <div class="card-icon">📋</div>
+      <div class="card-title">System Logs · سجلات النظام</div>
+      <p class="card-desc">تتبع كل عملية أو خدمة تعمل على الخادم — من بداية تشغيل التطبيقات حتى أخطاء النظام.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🌐</div>
+      <div class="card-title">Network Traffic · حركة الشبكة</div>
+      <p class="card-desc">مراقبة كل الحزم القادمة والصادرة، تحليل البروتوكولات، واكتشاف الاتصالات المشبوهة.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">👤</div>
+      <div class="card-title">User Behavior · سلوك المستخدم</div>
+      <p class="card-desc">رصد أنماط استخدام المستخدمين — وقت الدخول، الملفات التي يصلون إليها، والتصرفات غير المعتادة.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔑</div>
+      <div class="card-title">Auth Events · أحداث المصادقة</div>
+      <p class="card-desc">تسجيل كل محاولة دخول، نجحت أم فشلت، مع التفاصيل الكاملة (الوقت، العنوان، الجهاز).</p>
+    </div>
+  </div>
+
+  <!-- Flow steps -->
+  <h3 style="margin-top:60px;font-size:1.4rem;font-weight:800;">مراحل النظام كاملة</h3>
+  <div class="flow" style="margin-top:28px">
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-body">
+        <h3>جمع البيانات <span style="color:var(--cyan);font-size:.85rem">(Data Collection)</span></h3>
+        <p>استقبال البيانات من كل مصادر النظام عبر FastAPI وتحويلها إلى Kafka — <strong>تركيزنا اليوم.</strong></p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-body">
+        <h3>تحليل البيانات <span style="color:var(--purple);font-size:.85rem">(Analysis)</span></h3>
+        <p>تحليل البيانات بخوارزميات الذكاء الاصطناعي لاكتشاف الأنماط الشاذة والتهديدات المحتملة.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-body">
+        <h3>اتخاذ القرار <span style="color:var(--green);font-size:.85rem">(Decision)</span></h3>
+        <p>تحديد مستوى الخطر وتصنيف التهديد — هجوم حقيقي أم سلوك طبيعي؟</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">4</div>
+      <div class="flow-body">
+        <h3>تنفيذ الاستجابة <span style="color:var(--red);font-size:.85rem">(Response)</span></h3>
+        <p>اتخاذ إجراء فوري: حجب IP، تنبيه المسؤول، عزل الجهاز المصاب.</p>
+      </div>
+    </div>
+    <div class="flow-step">
+      <div class="flow-num">5</div>
+      <div class="flow-body">
+        <h3>التعلم والتخزين <span style="color:var(--blue);font-size:.85rem">(Learning)</span></h3>
+        <p>تخزين ما تعلمه النظام لتحسين دقة الكشف في المستقبل.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- PYTHON -->
+<section id="python">
+  <div class="section-label">التقنيات المستخدمة</div>
+  <h2 class="section-title">🐍 ما هو <span style="color:var(--blue)">Python</span>؟</h2>
+
+  <div class="tech-block">
+    <div class="tech-header">
+      <div class="tech-logo logo-python">🐍</div>
+      <div>
+        <h2>Python</h2>
+        <span>لغة البرمجة الأكثر شعبية في الذكاء الاصطناعي وتحليل البيانات</span>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:1.05rem;line-height:1.9">
+      Python لغة برمجة عالية المستوى، مشهورة بسهولة قراءتها وكتابتها. تم إنشاؤها عام 1991 على يد <strong>Guido van Rossum</strong>. تُستخدم بشكل واسع في علم البيانات، الذكاء الاصطناعي، تطوير الويب، والأتمتة.
+    </p>
+    <div class="pills" style="margin-top:20px">
+      <span class="pill">سهلة التعلم</span>
+      <span class="pill green">مجتمع ضخم</span>
+      <span class="pill purple">AI & ML</span>
+      <span class="pill">مكتبات غنية</span>
+      <span class="pill red">متعددة الاستخدامات</span>
+    </div>
+
+    <div class="code-box">
+<span class="cm"># مثال بسيط: استقبال بيانات وإرسالها</span>
+<br><br>
+<span class="kw">from</span> <span class="fn">fastapi</span> <span class="kw">import</span> FastAPI
+<br>
+<span class="kw">import</span> <span class="fn">json</span>
+<br><br>
+app = FastAPI()
+<br><br>
+<span class="kw">@</span><span class="fn">app.post</span>(<span class="str">"/event"</span>)
+<br>
+<span class="kw">async def</span> <span class="fn">receive_event</span>(data: dict):
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># استقبل البيانات وأرسلها إلى Kafka</span>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">return</span> {<span class="str">"status"</span>: <span class="str">"received"</span>, <span class="str">"data"</span>: data}
+    </div>
+
+    <div class="cards cards-3" style="margin-top:24px">
+      <div class="card" style="padding:22px">
+        <div class="card-icon" style="font-size:1.8rem">📊</div>
+        <div class="card-title" style="font-size:1rem">Data Science</div>
+        <p class="card-desc" style="font-size:.88rem">تحليل البيانات مع Pandas وNumPy</p>
+      </div>
+      <div class="card" style="padding:22px">
+        <div class="card-icon" style="font-size:1.8rem">🤖</div>
+        <div class="card-title" style="font-size:1rem">Machine Learning</div>
+        <p class="card-desc" style="font-size:.88rem">بناء النماذج مع TensorFlow وScikit-learn</p>
+      </div>
+      <div class="card" style="padding:22px">
+        <div class="card-icon" style="font-size:1.8rem">🌐</div>
+        <div class="card-title" style="font-size:1rem">Web APIs</div>
+        <p class="card-desc" style="font-size:.88rem">بناء الخدمات مع FastAPI وDjango</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- FRAMEWORK -->
+<section id="framework">
+  <div class="section-label">المفاهيم الأساسية</div>
+  <h2 class="section-title">🏗️ ما هو <span style="color:var(--purple)">Framework</span>؟</h2>
+
+  <div class="tech-block">
+    <div class="tech-header">
+      <div class="tech-logo logo-fw">🏗️</div>
+      <div>
+        <h2>Framework · الإطار البرمجي</h2>
+        <span>البنية التحتية الجاهزة لبناء التطبيقات بسرعة واحترافية</span>
+      </div>
+    </div>
+
+    <p style="color:var(--muted);font-size:1.05rem;line-height:1.9">
+      Framework هو هيكل جاهز يوفر أدوات ومكونات مُعرَّفة مسبقًا لبناء التطبيقات. بدلًا من كتابة كل شيء من الصفر، يعطيك Framework الأساس ويُركز جهدك على المنطق الخاص بتطبيقك.
+    </p>
+
+    <div class="compare">
+      <div class="compare-box compare-bad">
+        <h4>❌ بدون Framework</h4>
+        <ul>
+          <li>كتابة كل أدوات الاستيثاق من الصفر</li>
+          <li>إدارة الجلسات يدويًا</li>
+          <li>التعامل مع HTTP بشكل كامل</li>
+          <li>وقت طويل جدًا للتطوير</li>
+          <li>أخطاء أمنية محتملة</li>
+        </ul>
+      </div>
+      <div class="compare-box compare-good">
+        <h4>✅ مع Framework</h4>
+        <ul>
+          <li>Authentication جاهز ومدمج</li>
+          <li>إدارة المسارات تلقائية</li>
+          <li>التحقق من البيانات مُضمَّن</li>
+          <li>توثيق تلقائي للـ API</li>
+          <li>أمان ومعايير جاهزة</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pills" style="margin-top:24px">
+      <span class="pill purple">Django</span>
+      <span class="pill purple">FastAPI</span>
+      <span class="pill purple">Flask</span>
+      <span class="pill">React (JS)</span>
+      <span class="pill">Spring (Java)</span>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- FASTAPI -->
+<section id="fastapi">
+  <div class="section-label">نقطة دخول البيانات</div>
+  <h2 class="section-title">⚡ ما هو <span style="color:var(--green)">FastAPI</span>؟</h2>
+
+  <div class="tech-block">
+    <div class="tech-header">
+      <div class="tech-logo logo-fastapi">⚡</div>
+      <div>
+        <h2>FastAPI</h2>
+        <span>أسرع Python Framework لبناء APIs في الوقت الحقيقي</span>
+      </div>
+    </div>
+
+    <p style="color:var(--muted);font-size:1.05rem;line-height:1.9">
+      <strong>API</strong> يعني: طريقة التواصل بين الأجهزة والأنظمة. FastAPI يجعل بناء هذه القنوات سريعًا وآمنًا وموثقًا تلقائيًا. في مشروع ADIS، FastAPI هو <strong>"باب الدخول"</strong> لكل البيانات القادمة من الأجهزة والخوادم.
+    </p>
+
+    <div class="cards cards-2" style="margin-top:28px">
+      <div class="card">
+        <div class="card-icon">🚀</div>
+        <div class="card-title">سرعة فائقة</div>
+        <p class="card-desc">أسرع من Django وFlask. يستطيع استقبال آلاف الطلبات في الثانية بفضل <strong>async/await</strong>.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📄</div>
+        <div class="card-title">توثيق تلقائي</div>
+        <p class="card-desc">يُنشئ صفحة توثيق تفاعلية (<strong>Swagger UI</strong>) تلقائيًا بدون أي جهد إضافي.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">✅</div>
+        <div class="card-title">التحقق من البيانات</div>
+        <p class="card-desc">يتحقق من صحة البيانات القادمة تلقائيًا ويرفض أي بيانات غير صالحة أو مشبوهة.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔄</div>
+        <div class="card-title">Async Support</div>
+        <p class="card-desc">يعالج طلبات متعددة بنفس الوقت — مثالي للأنظمة التي تستقبل آلاف الأحداث في الثانية.</p>
+      </div>
+    </div>
+
+    <div class="code-box" style="margin-top:28px">
+<span class="cm"># FastAPI يستقبل Log أمني ويرسله إلى Kafka</span>
+<br><br>
+<span class="kw">from</span> <span class="fn">fastapi</span> <span class="kw">import</span> FastAPI
+<br>
+<span class="kw">from</span> <span class="fn">pydantic</span> <span class="kw">import</span> BaseModel
+<br>
+<span class="kw">from</span> <span class="fn">kafka</span> <span class="kw">import</span> KafkaProducer
+<br><br>
+app = <span class="fn">FastAPI</span>()
+<br>
+producer = <span class="fn">KafkaProducer</span>(bootstrap_servers=<span class="str">"localhost:9092"</span>)
+<br><br>
+<span class="kw">class</span> <span class="br">SecurityEvent</span>(BaseModel):
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;source_ip: <span class="fn">str</span>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;event_type: <span class="fn">str</span>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;timestamp: <span class="fn">str</span>
+<br><br>
+<span class="kw">@</span><span class="fn">app.post</span>(<span class="str">"/api/security-event"</span>)
+<br>
+<span class="kw">async def</span> <span class="fn">collect_event</span>(event: SecurityEvent):
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># ✅ تحقق من البيانات تلقائيًا</span>
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;producer.<span class="fn">send</span>(<span class="str">"security-events"</span>, event.<span class="fn">json</span>().<span class="fn">encode</span>())
+<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">return</span> {<span class="str">"status"</span>: <span class="str">"✅ تم الاستقبال وإرسال البيانات إلى Kafka"</span>}
+    </div>
+
+    <div style="margin-top:24px;padding:20px 24px;background:rgba(34,211,160,.07);border:1px solid rgba(34,211,160,.2);border-radius:12px">
+      <p style="color:var(--green);font-weight:700;font-size:1rem">🎯 دور FastAPI في ADIS:</p>
+      <p style="color:var(--muted);margin-top:8px">يستقبل بيانات الأجهزة ← يتحقق منها ← يرسلها فورًا إلى Kafka لمعالجتها</p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- KAFKA -->
+<section id="kafka">
+  <div class="section-label">العمود الفقري للنظام</div>
+  <h2 class="section-title">📨 ما هو <span style="color:var(--blue)">Apache Kafka</span>؟</h2>
+
+  <div class="tech-block">
+    <div class="tech-header">
+      <div class="tech-logo logo-kafka">📨</div>
+      <div>
+        <h2>Apache Kafka</h2>
+        <span>منصة لنقل الأحداث بشكل موزع وفائق السرعة</span>
+      </div>
+    </div>
+
+    <p style="color:var(--muted);font-size:1.05rem;line-height:1.9">
+      Kafka هو نظام مصمم لنقل كميات ضخمة من البيانات بين الأنظمة المختلفة بشكل موثوق وفائق السرعة. ابتكرته شركة <strong>LinkedIn</strong> ثم أصبح مشروعًا مفتوح المصدر تحت مظلة <strong>Apache</strong>. يُستخدم اليوم في Netflix وUber وAirbnb وغيرها.
+    </p>
+
+    <!-- Kafka components -->
+    <div class="cards cards-3" style="margin-top:28px">
+      <div class="card" style="border-color:rgba(0,195,255,.3)">
+        <div class="card-icon">📤</div>
+        <div class="card-title" style="color:var(--blue)">Producer</div>
+        <p class="card-desc">المُرسِل — هو FastAPI في مشروعنا. يأخذ الحدث الأمني ويرسله إلى Kafka.</p>
+      </div>
+      <div class="card" style="border-color:rgba(139,92,246,.3)">
+        <div class="card-icon">📦</div>
+        <div class="card-title" style="color:var(--purple)">Topic</div>
+        <p class="card-desc">مثل "قناة" تخزن رسائل من نوع محدد — مثلاً قناة <code style="color:var(--cyan)">security-events</code>.</p>
+      </div>
+      <div class="card" style="border-color:rgba(34,211,160,.3)">
+        <div class="card-icon">📥</div>
+        <div class="card-title" style="color:var(--green)">Consumer</div>
+        <p class="card-desc">المُستقبِل — هو نظام التحليل الذي يقرأ البيانات من Kafka ويحللها.</p>
+      </div>
+    </div>
+
+    <!-- Compare with/without -->
+    <div class="compare" style="margin-top:28px">
+      <div class="compare-box compare-bad">
+        <h4>❌ بدون Kafka</h4>
+        <ul>
+          <li>البيانات قد تضيع إذا فشل النظام</li>
+          <li>النظام يبطئ تحت الضغط</li>
+          <li>لا يمكن معالجة ملايين الأحداث</li>
+          <li>لا توجد قابلية للتوسع</li>
+        </ul>
+      </div>
+      <div class="compare-box compare-good">
+        <h4>✅ مع Kafka</h4>
+        <ul>
+          <li>يتحمل ملايين الرسائل يوميًا</li>
+          <li>البيانات محفوظة ولا تضيع أبدًا</li>
+          <li>Real-time بكامل معنى الكلمة</li>
+          <li>يمكن إضافة نظام تحليل آخر بسهولة</li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="margin-top:24px;padding:20px 24px;background:rgba(0,195,255,.07);border:1px solid rgba(0,195,255,.2);border-radius:12px">
+      <p style="color:var(--blue);font-weight:700;font-size:1rem">🎯 دور Kafka في ADIS:</p>
+      <p style="color:var(--muted);margin-top:8px">يستقبل من FastAPI ← يرتب الأحداث ← يوزعها على نظام التحليل — الجسر الذي لا يفقد شيئًا</p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- SYSTEM FLOW -->
+<section id="flow">
+  <div class="section-label">آلية العمل الكاملة</div>
+  <h2 class="section-title">🔄 كيف تعمل <span style="color:var(--cyan)">المرحلة الأولى</span> فعليًا؟</h2>
+  <p class="section-desc">مثال عملي: شخص يحاول تسجيل الدخول بشكل مشبوه</p>
+
+  <div class="diagram">
+    <div class="dia-box" style="border-color:rgba(255,69,96,.3)">
+      <span class="ico">🖥️</span>
+      <strong>الجهاز / Server</strong>
+      <span>يحاول تسجيل الدخول</span>
+    </div>
+    <span class="arrow">←</span>
+    <div class="dia-box" style="border-color:rgba(34,211,160,.3)">
+      <span class="ico">⚡</span>
+      <strong>FastAPI</strong>
+      <span>يستقبل ويتحقق</span>
+    </div>
+    <span class="arrow">←</span>
+    <div class="dia-box" style="border-color:rgba(0,195,255,.3)">
+      <span class="ico">📨</span>
+      <strong>Kafka</strong>
+      <span>ينقل ويوزع</span>
+    </div>
+    <span class="arrow">←</span>
+    <div class="dia-box" style="border-color:rgba(139,92,246,.3)">
+      <span class="ico">🧠</span>
+      <strong>AI Analysis</strong>
+      <span>يحلل ويقرر</span>
+    </div>
+    <span class="arrow">←</span>
+    <div class="dia-box" style="border-color:rgba(255,69,96,.3)">
+      <span class="ico">🛡️</span>
+      <strong>Response</strong>
+      <span>يحجب ويتصرف</span>
+    </div>
+  </div>
+
+  <!-- Why powerful -->
+  <div class="cards cards-2" style="margin-top:60px">
+    <div class="card">
+      <div class="card-icon">📈</div>
+      <div class="card-title">Scalable · قابل للتوسع</div>
+      <p class="card-desc">يمكن إضافة المزيد من الخوادم والمحللين دون تغيير أي شيء في البنية الأساسية.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">⏱️</div>
+      <div class="card-title">Real-time · فوري</div>
+      <p class="card-desc">من لحظة الحدث إلى القرار في أجزاء من الثانية — لا تأخير، لا انتظار.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">💾</div>
+      <div class="card-title">لا يفقد البيانات</div>
+      <p class="card-desc">Kafka يحفظ كل شيء حتى لو سقط أحد الأنظمة — البيانات آمنة دائمًا.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔍</div>
+      <div class="card-title">رؤية 360°</div>
+      <p class="card-desc">جمع البيانات من كل مصدر ممكن يعطي صورة كاملة عن حالة النظام لحظة بلحظة.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section">
+  <h2>🛡️ ADIS — نظام يرى كل شيء، ويستجيب بسرعة</h2>
+  <p>Python + FastAPI + Kafka = بنية تحتية قوية وموثوقة للأمن السيبراني في الوقت الحقيقي</p>
+  <div class="hero-chips" style="margin-top:32px">
+    <span class="chip chip-blue">📊 Data Collection</span>
+    <span class="chip chip-green">⚡ FastAPI</span>
+    <span class="chip chip-purple">📨 Kafka</span>
+    <span class="chip chip-blue">🐍 Python</span>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <p>مشروع <strong>ADIS</strong> · Adaptive Digital Immune System</p>
+  <p style="margin-top:8px;font-size:.82rem">المرحلة الأولى: جمع البيانات · Data Collection Phase</p>
+</footer>
+
+<script>
+  // Intersection Observer for scroll animations
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if(e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0) translateX(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.card, .flow-step, .tech-block, .compare-box, .dia-box').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity .6s ease, transform .6s ease';
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>

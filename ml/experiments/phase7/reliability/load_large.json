@@ -1,0 +1,4841 @@
+{
+  "api_accept_rate_eps": 358.31492318317385,
+  "clock_skew_seconds_host_minus_db": 0.004723,
+  "drain_after_post_seconds": 2912.375,
+  "end_to_end_seconds": 2971.6720000000205,
+  "events_sent": 21247,
+  "final_lag": {
+    "features": 0,
+    "fusion": 0,
+    "immune": 0,
+    "normalizer": 0
+  },
+  "latency_seconds": {
+    "decision_to_response_done": {
+      "max": 5.232737,
+      "p50": 1.456038,
+      "p95": 2.7878116,
+      "p99": 3.5118921799999994
+    },
+    "features_to_final_anomaly": {
+      "max": 2882.057029,
+      "p50": 1450.449999,
+      "p95": 2732.0449485,
+      "p99": 2852.9428332400003
+    },
+    "final_anomaly_to_decision": {
+      "max": 3.013102,
+      "p50": 0.747062,
+      "p95": 1.280678,
+      "p99": 1.7090880400000004
+    },
+    "received_to_final_anomaly": {
+      "max": 2911.504718,
+      "p50": 1467.840252,
+      "p95": 2761.5094933,
+      "p99": 2883.79813158
+    },
+    "received_to_stored": {
+      "max": 33.704491,
+      "p50": 9.263853,
+      "p95": 27.80190760000001,
+      "p99": 30.643363
+    },
+    "stored_to_features": {
+      "max": 12.187946,
+      "p50": 6.052352,
+      "p95": 9.913744,
+      "p99": 11.611017
+    }
+  },
+  "max_lag": {
+    "features": 877,
+    "fusion": 21187,
+    "immune": 27,
+    "normalizer": 6469
+  },
+  "outcome": {
+    "accepted": 21247,
+    "duplicates": {
+      "anomaly_results": 0,
+      "feature_vectors": 0,
+      "responses": 0,
+      "rule_decisions": 0,
+      "security_events": 0
+    },
+    "feature_vectors": 21247,
+    "final_anomalies": 21247,
+    "high_impact_started_or_live": 0,
+    "logical_loss": 0,
+    "response_statuses": {
+      "cancelled": 19674,
+      "successful": 1281
+    },
+    "stored": 21247
+  },
+  "pipeline_throughput_eps": 7.1498469548455725,
+  "post_seconds": 59.29700000002049,
+  "profile": {
+    "attacks": 10,
+    "events": 20000,
+    "hosts": 50,
+    "name": "LARGE",
+    "window_minutes": 40
+  },
+  "rss_mb": {
+    "end": 390.15234375,
+    "start": 526.84765625
+  },
+  "samples": [
+    {
+      "lag": {
+        "features": 541,
+        "fusion": 14848,
+        "immune": 0,
+        "normalizer": 6469
+      },
+      "rss_mb": 553.7,
+      "t": 59.3
+    },
+    {
+      "lag": {
+        "features": 282,
+        "fusion": 17228,
+        "immune": 0,
+        "normalizer": 3969
+      },
+      "rss_mb": 557.7,
+      "t": 68.6
+    },
+    {
+      "lag": {
+        "features": 877,
+        "fusion": 19120,
+        "immune": 0,
+        "normalizer": 1969
+      },
+      "rss_mb": 556.2,
+      "t": 78.1
+    },
+    {
+      "lag": {
+        "features": 359,
+        "fusion": 21187,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 556.2,
+      "t": 87.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 21187,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 556.2,
+      "t": 94.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 21087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 556.3,
+      "t": 100.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 21087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 556.3,
+      "t": 106.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20987,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 556.5,
+      "t": 112.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 556.6,
+      "t": 118.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 556.8,
+      "t": 124.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20887,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 556.9,
+      "t": 130.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20887,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 557.0,
+      "t": 136.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20787,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.1,
+      "t": 142.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20787,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 557.2,
+      "t": 148.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20687,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 154.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20687,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 160.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20587,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 167.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 173.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 179.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20487,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 185.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20487,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 191.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20387,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 196.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20387,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 557.3,
+      "t": 203.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20287,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 209.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 215.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20187,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 221.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20187,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 227.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 232.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 238.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 20087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 244.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 251.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19987,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 257.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 555.3,
+      "t": 263.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19887,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.4,
+      "t": 269.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19887,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.4,
+      "t": 275.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19787,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 555.4,
+      "t": 281.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19787,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 555.5,
+      "t": 287.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 555.5,
+      "t": 293.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19687,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 555.5,
+      "t": 299.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19587,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 554.4,
+      "t": 305.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 554.4,
+      "t": 311.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 554.4,
+      "t": 318.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19487,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 556.3,
+      "t": 324.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19487,
+        "immune": 21,
+        "normalizer": 0
+      },
+      "rss_mb": 556.3,
+      "t": 330.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19387,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 556.3,
+      "t": 336.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19387,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 556.4,
+      "t": 342.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19287,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 348.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19287,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 355.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19187,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 361.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19187,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 367.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 373.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 19087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 379.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18987,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 385.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 391.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 397.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18887,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 403.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18887,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 409.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18787,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 415.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18787,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 422.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18787,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 428.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18687,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 435.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18687,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 441.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18587,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 448.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18587,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 454.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18487,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 460.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 466.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18487,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 473.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18387,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 479.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18387,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 485.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18287,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 491.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18287,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 497.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18187,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 557.4,
+      "t": 503.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18187,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 557.5,
+      "t": 509.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18087,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 557.5,
+      "t": 515.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 18087,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 557.5,
+      "t": 521.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 549.4,
+      "t": 528.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 549.4,
+      "t": 534.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17987,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 549.4,
+      "t": 540.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17887,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 549.4,
+      "t": 546.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17887,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 549.5,
+      "t": 553.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17787,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 549.7,
+      "t": 559.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17787,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 549.7,
+      "t": 565.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17787,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 549.8,
+      "t": 571.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17687,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 549.8,
+      "t": 577.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 550.5,
+      "t": 584.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17587,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 550.5,
+      "t": 590.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17587,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 550.6,
+      "t": 596.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 549.5,
+      "t": 602.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17487,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 549.5,
+      "t": 608.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17387,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 549.5,
+      "t": 614.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17387,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 549.6,
+      "t": 620.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17287,
+        "immune": 18,
+        "normalizer": 0
+      },
+      "rss_mb": 549.6,
+      "t": 627.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17287,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 549.6,
+      "t": 633.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17287,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 549.6,
+      "t": 639.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17187,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 549.8,
+      "t": 645.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17187,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 549.9,
+      "t": 651.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17087,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 550.1,
+      "t": 657.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 17087,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 550.4,
+      "t": 663.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16987,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 550.4,
+      "t": 669.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16987,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 550.4,
+      "t": 675.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16987,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 550.4,
+      "t": 681.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16887,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 550.4,
+      "t": 687.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 550.5,
+      "t": 694.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16787,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 700.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16687,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 706.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16687,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 712.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16687,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 718.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 723.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16587,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 550.7,
+      "t": 729.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16487,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 551.8,
+      "t": 735.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 552.0,
+      "t": 741.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16387,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 552.0,
+      "t": 747.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16387,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 552.0,
+      "t": 753.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16287,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 552.3,
+      "t": 760.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 552.3,
+      "t": 766.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16187,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 552.3,
+      "t": 772.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16187,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 552.6,
+      "t": 778.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16087,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 552.6,
+      "t": 784.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 16087,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 552.6,
+      "t": 790.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15987,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 552.6,
+      "t": 796.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 552.9,
+      "t": 802.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15887,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 552.9,
+      "t": 808.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15887,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 553.0,
+      "t": 814.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15787,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 553.2,
+      "t": 820.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15787,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 462.1,
+      "t": 826.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15687,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 462.1,
+      "t": 832.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15687,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 462.1,
+      "t": 838.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15687,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 462.3,
+      "t": 845.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15587,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 462.3,
+      "t": 851.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15587,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 462.3,
+      "t": 857.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15487,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 462.6,
+      "t": 863.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15487,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 462.6,
+      "t": 869.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15387,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 462.6,
+      "t": 875.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15387,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 462.6,
+      "t": 881.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15287,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 463.1,
+      "t": 887.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15287,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 463.1,
+      "t": 893.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15187,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 463.1,
+      "t": 899.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15187,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 905.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15087,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 911.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 15087,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 917.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14987,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 923.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14987,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 929.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14887,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 935.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14887,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 462.4,
+      "t": 941.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14887,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 462.7,
+      "t": 947.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 462.7,
+      "t": 953.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14787,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 462.7,
+      "t": 959.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14687,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 462.7,
+      "t": 965.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 463.3,
+      "t": 971.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14587,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 977.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14587,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 983.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14487,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 989.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14487,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 995.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14387,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1001.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14387,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1007.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14287,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1013.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14287,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1020.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1026.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.3,
+      "t": 1032.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14087,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1038.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14087,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1044.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 14087,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1050.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13987,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1056.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13987,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1062.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13887,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1068.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13887,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1074.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1080.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13787,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1086.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13687,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1092.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13687,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 464.4,
+      "t": 1098.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.5,
+      "t": 1104.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 464.5,
+      "t": 1110.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 464.5,
+      "t": 1117.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13487,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 464.5,
+      "t": 1123.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13387,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 443.3,
+      "t": 1129.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13387,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 443.4,
+      "t": 1135.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13287,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 443.7,
+      "t": 1141.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13287,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 443.7,
+      "t": 1147.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 443.7,
+      "t": 1153.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13187,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 443.7,
+      "t": 1160.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13087,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 443.7,
+      "t": 1166.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 13087,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 443.8,
+      "t": 1172.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 444.5,
+      "t": 1178.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 444.6,
+      "t": 1185.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12887,
+        "immune": 18,
+        "normalizer": 0
+      },
+      "rss_mb": 444.6,
+      "t": 1191.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12887,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 444.6,
+      "t": 1197.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 443.6,
+      "t": 1203.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12787,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 443.6,
+      "t": 1210.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 444.6,
+      "t": 1216.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12687,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1222.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12587,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1228.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12587,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1234.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12487,
+        "immune": 20,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1240.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12487,
+        "immune": 27,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1246.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12387,
+        "immune": 26,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1253.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12387,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 445.4,
+      "t": 1259.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12387,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 445.5,
+      "t": 1265.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12287,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 445.5,
+      "t": 1271.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 445.7,
+      "t": 1278.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12187,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 445.7,
+      "t": 1284.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12187,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1290.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12087,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1296.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 12087,
+        "immune": 15,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1303.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11987,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1310.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11987,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1316.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11987,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1322.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11887,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 445.8,
+      "t": 1328.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11887,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 446.1,
+      "t": 1334.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11787,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 446.3,
+      "t": 1340.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 446.3,
+      "t": 1346.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 446.3,
+      "t": 1352.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 446.3,
+      "t": 1358.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 446.3,
+      "t": 1364.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11587,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1371.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11587,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1377.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 446.7,
+      "t": 1383.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11487,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 447.6,
+      "t": 1389.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11387,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 447.7,
+      "t": 1395.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11387,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 447.7,
+      "t": 1401.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 447.8,
+      "t": 1408.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11287,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 447.8,
+      "t": 1414.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11187,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 447.8,
+      "t": 1420.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11187,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 447.8,
+      "t": 1426.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11087,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 445.3,
+      "t": 1432.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 11087,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 445.3,
+      "t": 1438.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10987,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 446.5,
+      "t": 1444.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1449.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10887,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1456.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10887,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1462.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10787,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1468.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10787,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1474.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 446.8,
+      "t": 1480.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 446.9,
+      "t": 1486.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10687,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 446.9,
+      "t": 1493.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10587,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 447.2,
+      "t": 1499.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10587,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 446.2,
+      "t": 1505.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10587,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1511.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10487,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1517.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1523.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10387,
+        "immune": 21,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1529.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10387,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1536.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10287,
+        "immune": 15,
+        "normalizer": 0
+      },
+      "rss_mb": 446.4,
+      "t": 1542.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 446.7,
+      "t": 1548.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10287,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 446.7,
+      "t": 1555.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10187,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 446.7,
+      "t": 1561.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10187,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 446.7,
+      "t": 1567.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10087,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 447.3,
+      "t": 1573.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 10087,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 447.4,
+      "t": 1579.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9987,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 447.5,
+      "t": 1585.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 447.5,
+      "t": 1591.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9887,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 448.9,
+      "t": 1597.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9887,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 448.9,
+      "t": 1603.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 448.9,
+      "t": 1609.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 448.9,
+      "t": 1616.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 448.9,
+      "t": 1622.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 449.1,
+      "t": 1628.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9687,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 449.3,
+      "t": 1634.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9587,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 449.9,
+      "t": 1640.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9587,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1646.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9487,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1652.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9487,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1658.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9387,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1664.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9387,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1671.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9287,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 450.0,
+      "t": 1677.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9287,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 450.1,
+      "t": 1683.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9187,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 450.1,
+      "t": 1689.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9187,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 450.1,
+      "t": 1695.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9087,
+        "immune": 17,
+        "normalizer": 0
+      },
+      "rss_mb": 450.2,
+      "t": 1701.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 9087,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 450.6,
+      "t": 1707.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8987,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 450.6,
+      "t": 1713.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8987,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 450.7,
+      "t": 1719.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8887,
+        "immune": 17,
+        "normalizer": 0
+      },
+      "rss_mb": 450.7,
+      "t": 1725.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8887,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 421.2,
+      "t": 1731.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 421.4,
+      "t": 1738.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 421.4,
+      "t": 1744.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8787,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 421.8,
+      "t": 1750.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 422.1,
+      "t": 1756.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8687,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 422.1,
+      "t": 1762.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 422.1,
+      "t": 1768.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 422.4,
+      "t": 1774.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8487,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 422.4,
+      "t": 1780.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8487,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 423.2,
+      "t": 1786.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8387,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 424.0,
+      "t": 1792.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8287,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 424.0,
+      "t": 1798.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8287,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1804.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8287,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1810.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8187,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1816.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1822.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8087,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1828.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8087,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1834.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 8087,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 423.1,
+      "t": 1840.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7987,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 424.4,
+      "t": 1846.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7987,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 424.4,
+      "t": 1852.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7887,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 424.4,
+      "t": 1858.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7887,
+        "immune": 16,
+        "normalizer": 0
+      },
+      "rss_mb": 424.5,
+      "t": 1864.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7787,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 424.5,
+      "t": 1870.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7787,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 424.5,
+      "t": 1876.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 424.5,
+      "t": 1882.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7687,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 424.8,
+      "t": 1888.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7587,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 424.9,
+      "t": 1894.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7587,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 424.9,
+      "t": 1901.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7487,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 424.9,
+      "t": 1906.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7487,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 424.9,
+      "t": 1913.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7387,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 424.9,
+      "t": 1919.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7387,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 425.2,
+      "t": 1926.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7287,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 425.2,
+      "t": 1932.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7287,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 425.2,
+      "t": 1938.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7287,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 425.2,
+      "t": 1944.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7187,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 425.5,
+      "t": 1950.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 425.5,
+      "t": 1956.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7087,
+        "immune": 17,
+        "normalizer": 0
+      },
+      "rss_mb": 425.5,
+      "t": 1962.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7087,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 425.5,
+      "t": 1968.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 7087,
+        "immune": 12,
+        "normalizer": 0
+      },
+      "rss_mb": 425.8,
+      "t": 1974.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6987,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 425.8,
+      "t": 1980.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6987,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 426.1,
+      "t": 1986.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 426.1,
+      "t": 1992.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6887,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 426.2,
+      "t": 1998.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6787,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 426.4,
+      "t": 2004.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 426.4,
+      "t": 2010.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6787,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 426.4,
+      "t": 2017.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 426.4,
+      "t": 2023.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6687,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 426.4,
+      "t": 2029.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6587,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2035.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2041.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6487,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2048.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6487,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2054.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6487,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2060.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6387,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2066.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6387,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2072.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6287,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2078.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6287,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 404.1,
+      "t": 2085.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6187,
+        "immune": 14,
+        "normalizer": 0
+      },
+      "rss_mb": 404.1,
+      "t": 2091.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6187,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 404.1,
+      "t": 2097.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6087,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 402.1,
+      "t": 2103.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 6087,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 402.4,
+      "t": 2109.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5987,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 402.4,
+      "t": 2115.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5987,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 402.4,
+      "t": 2122.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 402.7,
+      "t": 2128.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5887,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 402.7,
+      "t": 2134.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5787,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 402.7,
+      "t": 2140.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 402.7,
+      "t": 2146.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5787,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 402.7,
+      "t": 2152.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5687,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 402.8,
+      "t": 2159.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 403.0,
+      "t": 2165.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5587,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 403.0,
+      "t": 2171.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2177.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5487,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2184.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5487,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2190.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5387,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2196.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5387,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2202.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5387,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2208.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5287,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2214.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5287,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2220.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5187,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 404.7,
+      "t": 2227.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5187,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 404.8,
+      "t": 2233.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5087,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 404.8,
+      "t": 2239.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 5087,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 404.8,
+      "t": 2245.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4987,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 404.8,
+      "t": 2251.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4987,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 404.8,
+      "t": 2257.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 405.1,
+      "t": 2263.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4887,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 405.4,
+      "t": 2268.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4787,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 405.4,
+      "t": 2274.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4787,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 405.4,
+      "t": 2280.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 405.7,
+      "t": 2286.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 406.0,
+      "t": 2292.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4587,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 406.1,
+      "t": 2298.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4587,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 406.5,
+      "t": 2304.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4487,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 406.5,
+      "t": 2310.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4487,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 406.6,
+      "t": 2317.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4387,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 406.6,
+      "t": 2322.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4387,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 406.9,
+      "t": 2328.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4387,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 403.0,
+      "t": 2335.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4287,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 403.0,
+      "t": 2341.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4287,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 403.1,
+      "t": 2347.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2354.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4187,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2360.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4187,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2367.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4087,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2373.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4087,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2379.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 4087,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 404.0,
+      "t": 2386.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3987,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2392.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3987,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 403.3,
+      "t": 2398.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3987,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 403.5,
+      "t": 2404.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3887,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 403.5,
+      "t": 2411.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3887,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.5,
+      "t": 2418.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3787,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.5,
+      "t": 2424.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3787,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.5,
+      "t": 2430.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3787,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 403.6,
+      "t": 2436.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3687,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 403.9,
+      "t": 2442.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3687,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 403.9,
+      "t": 2449.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3587,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 404.2,
+      "t": 2455.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3587,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 404.2,
+      "t": 2461.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3487,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 404.2,
+      "t": 2468.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3487,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 404.3,
+      "t": 2474.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3487,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 404.3,
+      "t": 2480.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3387,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 404.3,
+      "t": 2486.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3387,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 404.7,
+      "t": 2492.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3287,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 405.0,
+      "t": 2498.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 405.0,
+      "t": 2504.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3287,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 405.0,
+      "t": 2510.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3187,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 405.0,
+      "t": 2516.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3187,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 405.3,
+      "t": 2522.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3087,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 405.3,
+      "t": 2529.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 3087,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 405.3,
+      "t": 2534.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2987,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 405.3,
+      "t": 2540.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2987,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 405.5,
+      "t": 2546.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 381.0,
+      "t": 2552.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 381.1,
+      "t": 2558.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2887,
+        "immune": 15,
+        "normalizer": 0
+      },
+      "rss_mb": 381.7,
+      "t": 2564.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2787,
+        "immune": 15,
+        "normalizer": 0
+      },
+      "rss_mb": 381.8,
+      "t": 2570.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 382.0,
+      "t": 2576.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2687,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 382.1,
+      "t": 2582.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2687,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 382.6,
+      "t": 2589.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2687,
+        "immune": 13,
+        "normalizer": 0
+      },
+      "rss_mb": 382.6,
+      "t": 2594.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2587,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 382.6,
+      "t": 2600.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2587,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 382.7,
+      "t": 2606.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2487,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 382.9,
+      "t": 2613.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2487,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 382.9,
+      "t": 2619.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2387,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 382.9,
+      "t": 2625.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2387,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 383.0,
+      "t": 2631.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 376.1,
+      "t": 2637.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2287,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 376.5,
+      "t": 2643.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 376.6,
+      "t": 2649.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2187,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 376.7,
+      "t": 2656.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2187,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 376.8,
+      "t": 2662.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2087,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 377.3,
+      "t": 2668.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 2087,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 377.4,
+      "t": 2674.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1987,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 377.4,
+      "t": 2680.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1987,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 377.4,
+      "t": 2687.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1987,
+        "immune": 10,
+        "normalizer": 0
+      },
+      "rss_mb": 377.4,
+      "t": 2693.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1887,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 377.5,
+      "t": 2698.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1887,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 377.5,
+      "t": 2704.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1787,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 377.6,
+      "t": 2710.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1787,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 377.7,
+      "t": 2716.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1687,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 377.8,
+      "t": 2722.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1687,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 377.8,
+      "t": 2728.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1587,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 378.1,
+      "t": 2735.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1587,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.1,
+      "t": 2741.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1487,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.1,
+      "t": 2747.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1487,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.8,
+      "t": 2753.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1487,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.9,
+      "t": 2759.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1387,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.9,
+      "t": 2765.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1387,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.9,
+      "t": 2772.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1287,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 378.9,
+      "t": 2778.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 379.1,
+      "t": 2784.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 379.1,
+      "t": 2790.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1187,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 378.5,
+      "t": 2796.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1187,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 378.5,
+      "t": 2802.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1087,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 378.5,
+      "t": 2808.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1087,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 378.8,
+      "t": 2814.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 1087,
+        "immune": 0,
+        "normalizer": 0
+      },
+      "rss_mb": 378.8,
+      "t": 2820.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 987,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 378.8,
+      "t": 2827.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 987,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 378.8,
+      "t": 2833.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 987,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 379.1,
+      "t": 2839.5
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 379.2,
+      "t": 2845.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 887,
+        "immune": 6,
+        "normalizer": 0
+      },
+      "rss_mb": 379.2,
+      "t": 2851.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 787,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 379.4,
+      "t": 2858.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 787,
+        "immune": 11,
+        "normalizer": 0
+      },
+      "rss_mb": 379.6,
+      "t": 2864.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 687,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 379.6,
+      "t": 2870.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 687,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 379.6,
+      "t": 2876.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 687,
+        "immune": 3,
+        "normalizer": 0
+      },
+      "rss_mb": 379.9,
+      "t": 2882.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 587,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 379.9,
+      "t": 2888.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 587,
+        "immune": 2,
+        "normalizer": 0
+      },
+      "rss_mb": 379.9,
+      "t": 2895.0
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 487,
+        "immune": 4,
+        "normalizer": 0
+      },
+      "rss_mb": 379.9,
+      "t": 2901.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 487,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 380.2,
+      "t": 2907.4
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 387,
+        "immune": 9,
+        "normalizer": 0
+      },
+      "rss_mb": 380.2,
+      "t": 2913.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 387,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 380.5,
+      "t": 2919.8
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 387,
+        "immune": 1,
+        "normalizer": 0
+      },
+      "rss_mb": 380.6,
+      "t": 2925.9
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 287,
+        "immune": 5,
+        "normalizer": 0
+      },
+      "rss_mb": 380.6,
+      "t": 2932.1
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 287,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 374.8,
+      "t": 2938.2
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 374.9,
+      "t": 2944.3
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 187,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 375.0,
+      "t": 2950.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 87,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 375.0,
+      "t": 2956.6
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 87,
+        "immune": 7,
+        "normalizer": 0
+      },
+      "rss_mb": 375.0,
+      "t": 2962.7
+    },
+    {
+      "lag": {
+        "features": 0,
+        "fusion": 87,
+        "immune": 8,
+        "normalizer": 0
+      },
+      "rss_mb": 375.0,
+      "t": 2969.0
+    }
+  ]
+}

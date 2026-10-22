@@ -1,0 +1,97 @@
+{
+  "created_at": "2026-10-04T22:58:12.891425+00:00",
+  "dataset_id": "adis_lab_v1",
+  "dataset_manifest_sha256": "f23449f93e7ddcef2a4edcf4c441776f9866410cc8fe1f9627979d6fcdf08579",
+  "detectors": {
+    "autoencoder": {
+      "artifacts": {
+        "autoencoder.adis": "a63204d3501303b269087c5a077c9284f438c3e1ad0a59ddb985b4fb55505fc8"
+      },
+      "identity": "ADIS AutoencoderModel p7-lab-ae-v1",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": true,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.5587297297536999
+        }
+      }
+    },
+    "fusion": {
+      "artifacts": {},
+      "identity": "ADIS fuse v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": false,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.5378446982231493
+        },
+        "OP-C block": {
+          "strict": false,
+          "threshold": 0.3975507439887913
+        },
+        "OP-C isolate": {
+          "strict": false,
+          "threshold": 0.44875156963770424
+        },
+        "OP-C rate_limit": {
+          "strict": false,
+          "threshold": 0.3645872199057667
+        }
+      }
+    },
+    "isolation_forest": {
+      "artifacts": {
+        "forest.adis": "ff66e64556e56ca632309da6e62ce22911537d71155016eea38c19c93f24d334"
+      },
+      "identity": "ADIS IsolationForestModel p7-lab-if-v1",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": true,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.4878788787019247
+        }
+      }
+    },
+    "statistical": {
+      "artifacts": {},
+      "identity": "ADIS StatisticalDetector host-zscore-v1 policy 671e9936c32e4e3bc27aa41a8f0f5fbd11a9f63a94e234f590e3e83e8aff3696",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": true,
+          "threshold": 0.0
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.5362555131313308
+        }
+      }
+    }
+  },
+  "fusion": {
+    "statistical_policy": "671e9936c32e4e3bc27aa41a8f0f5fbd11a9f63a94e234f590e3e83e8aff3696",
+    "version": "v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0"
+  },
+  "git_commit": "33212e845b349bb5dbc4e13d8336c7542769260d",
+  "git_dirty": true,
+  "plan": "docs/PHASE_7_EVALUATION_PLAN.md (frozen 2026-10-05)",
+  "runtime": {
+    "numpy": "2.5.3",
+    "pydantic": "2.13.5",
+    "python": "3.12.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "skops": "0.15.0",
+    "torch": "2.14.0+cpu"
+  },
+  "split_sha256": "c7532d0c6ba24e1626f4ca4cda88a15c576fb9e2d089fe6c8abda125b8cf500c",
+  "validation_report_sha256": "8e72d13625941d6d397c1e7a44e6873a0752d1dcf4e7cd27dce0d106f603dae3"
+}

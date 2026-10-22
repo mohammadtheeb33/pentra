@@ -1,0 +1,45 @@
+{
+  "created_at": "2026-10-13T17:10:05.372594+00:00",
+  "dataset_id": "cicids2017_v2",
+  "dataset_manifest_sha256": "cc72396e2ad06efaa4b6709c5e9b43bda325b593b7da70c8b0488f1fe7369cda",
+  "detectors": {
+    "fusion": {
+      "artifacts": {
+        "autoencoder.json": "91d72b9f3104da7dfb611e93caeebba0e759d46cc7f2d4bb3e0a37090d4007fa",
+        "autoencoder.pt": "f675d38c077db67d2422f94393df5755c334c15c7b91a94478feee867726bd10",
+        "forest.json": "5bf616af54fa4e59ce939f6479ccf20b3f2209eb26dbccf4c5425fe0fe9eef13",
+        "forest.skops": "2b4519769832ebef4b4d228dd722e6036cae20e6018106db647ab3f76d04348a",
+        "kmeans.npz": "92eac6f206219b27ae959e21087d4beba5c747def76afebe4174759356487092",
+        "preprocessing.json": "c539236c4be0c743cfc2b641479ca7bdba794ba76a7c3bed7000bd654ce7a67e"
+      },
+      "identity": "dataset-native IF (raw) + AE + K-Means (k=8), weighted mean",
+      "thresholds": {
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.3482960619352383
+        }
+      }
+    }
+  },
+  "fusion": {
+    "ae_weight": 0.4,
+    "forest_variant": "raw",
+    "if_weight": 0.3,
+    "kmeans_k": 8.0,
+    "kmeans_weight": 0.3
+  },
+  "git_commit": "33212e845b349bb5dbc4e13d8336c7542769260d",
+  "git_dirty": true,
+  "plan": "docs/PHASE_7_REMEDIATION_PLAN.md (pre-registered 2026-10-12)",
+  "runtime": {
+    "numpy": "2.5.3",
+    "pydantic": "2.13.5",
+    "python": "3.12.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "skops": "0.15.0",
+    "torch": "2.14.0+cpu"
+  },
+  "split_sha256": "a3b28db5a26f3ab6c783022a0427d4816096d4d4a1ad1a57e75c1d9effb8b7ed",
+  "validation_report_sha256": "101eb9a3eb3a7a69fa5dc01c1fb1c9cdb181fb174a3c044932e056b64b87e4ba"
+}

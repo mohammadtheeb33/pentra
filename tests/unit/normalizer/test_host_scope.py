@@ -13,7 +13,7 @@ from tests.unit.normalizer.fakes import API_HEADERS, NOW, envelope_of
 def _block(headers: tuple[tuple[str, bytes], ...], **overrides: object) -> Mapping[str, object]:
     envelope = envelope_of(system(**overrides))
     context = MessageContext(
-        topic="adis.system.events", partition=0, offset=7, timestamp_ms=0, key=None, headers=headers
+        topic="system_logs", partition=0, offset=7, timestamp_ms=0, key=None, headers=headers
     )
     normalized = normalize_record(
         envelope, Provenance.of(envelope, context), normalizer="adis-normalizer", now=NOW
@@ -50,7 +50,7 @@ def test_a_producer_cannot_claim_a_scope_in_the_event() -> None:
 def test_the_scope_is_forwarded_with_the_normalized_record() -> None:
     envelope = envelope_of(system())
     context = MessageContext(
-        topic="adis.system.events",
+        topic="system_logs",
         partition=0,
         offset=7,
         timestamp_ms=0,

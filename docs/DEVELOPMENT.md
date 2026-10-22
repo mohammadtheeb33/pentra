@@ -163,9 +163,9 @@ all local Kafka data**, and Prometheus and Grafana data too. Then repeat steps 2
 
 | Topic | Carries | Typical producer → consumer |
 |---|---|---|
-| `adis.system.events` | Accepted host, process and security-tool telemetry, not yet normalized | ingestion API, connectors → normalizer |
-| `adis.auth.events` | Accepted authentication and authorization telemetry, not yet normalized | ingestion API, connectors → normalizer |
-| `adis.network.events` | Accepted network telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `system_logs` | Accepted host, process and security-tool telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `auth_events` | Accepted authentication and authorization telemetry, not yet normalized | ingestion API, connectors → normalizer |
+| `network_flows` | Accepted network telemetry, not yet normalized | ingestion API, connectors → normalizer |
 | `adis.security.events` | Normalized, deduplicated, stored canonical events of every category ([NORMALIZER.md](NORMALIZER.md)) | normalizer → feature generator |
 | `adis.features` | One feature vector per event and feature schema version ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) | feature generator → detectors |
 | `adis.detector.scores` | Independent per-detector component scores (`detector.*_scored`); diagnostic only, never final anomalies | standalone IF/AE/statistical workers → operators |
@@ -659,6 +659,45 @@ All configuration is read through `packages/config`, built on Pydantic Settings.
 | `AGENT_SIMULATE_FLOWS_PER_MINUTE` | integer 0–60000 | no | `0` | Must be `0` | Synthetic network flows per minute (development and test only). |
 | `AGENT_SPOOL_ENCRYPTION` | boolean | no | `true` | Optional (`true`) | Encrypt queued and quarantined events at rest with AES-256-GCM ([AGENT.md](AGENT.md#encryption-at-rest)). |
 | `AGENT_SPOOL_KEY` | 32 bytes, base64url | **yes** | none (optional) | Optional | Supplies the spool key from a secret store instead of the key file in `AGENT_DATA_DIR`. Changing it makes the queued events unreadable (the spool is set aside). |
+| `AGENT_WINDOWS_EVENTLOG_CHANNELS` | comma-separated channel names | no | empty | Optional | Windows Event Log channels for system logs (e.g. `System,Application`); empty disables the collector. |
+| `AGENT_WINDOWS_EVENTLOG_LEVELS` | comma list of `critical`, `error`, `warning`, `information`, `verbose` | no | `critical,error,warning` | Optional | Levels collected from those channels. |
+| `AGENT_WINDOWS_EVENTLOG_EXTRA_EVENT_IDS` | comma-separated integers 0–65535 | no | `1,12,13,19,104,1033,1034,1074,6005,6006,7040,7045,11707,11724` | Optional | Event IDs collected at any level (time change, boot/shutdown, log cleared, service installed, software installed/removed...). |
+| `AGENT_WINDOWS_EVENTLOG_EXCLUDE_EVENT_IDS` | comma-separated integers 0–65535 | no | `10016` | Optional | Event IDs never collected. |
+| `AGENT_WINDOWS_EVENTLOG_BACKFILL_MINUTES` | integer 0–10080 | no | `0` | Optional (`0`) | First run only: also collect this many minutes of history (Event Log collectors). |
+| `AGENT_WINDOWS_EVENTLOG_POLL_INTERVAL_SECONDS` | number > 0, ≤ 3600 | no | `5` | Optional (`5`) | How often the Event Log channels are read. |
+| `AGENT_WINDOWS_EVENTLOG_INCLUDE_MESSAGE` | boolean | no | `false` | Optional (`false`) | Also send the rendered message text (redacted, truncated). |
+| `AGENT_WINDOWS_SECURITY_ENABLED` | boolean | no | `false` | Optional | Collect logons and logoffs from the Security log (needs "Event Log Readers" or an elevated agent). |
+| `AGENT_WINDOWS_SECURITY_EXCLUDE_LOGON_TYPES` | comma-separated integers 0–15 | no | `5` | Optional (`5`) | Logon types never collected (5 = service). |
+| `AGENT_SESSION_LOGON_TYPES` | comma-separated integers 0–15 | no | `2,7,10,11` | Optional | Windows logon types that open a session vector (interactive, unlock, remote interactive, cached). |
+| `AGENT_SESSION_FAILURE_WINDOW_SECONDS` | integer 60–86400 | no | `3600` | Optional (`3600`) | Failed logons in this window before a session count in its vector. |
+| `AGENT_SESSION_MAX_OPEN` | integer 10–100000 | no | `1000` | Optional (`1000`) | Most sessions (and accounts with failures) tracked at once. |
+| `AGENT_PCAP_FILES` | comma-separated paths | no | empty | Optional | PCAP/PCAPNG files to turn into flows (read once, again when changed); empty disables the collector. |
+| `AGENT_FLOW_IDLE_TIMEOUT_SECONDS` | number > 0, ≤ 3600 | no | `30` | Optional (`30`) | A flow ends after this long without packets. |
+| `AGENT_FLOW_ACTIVE_TIMEOUT_SECONDS` | number ≥ idle, ≤ 86400 | no | `120` | Optional (`120`) | Long flows are reported in pieces of this length. |
+| `AGENT_FLOW_MAX_ACTIVE` | integer 100–5000000 | no | `100000` | Optional | Flow table size (bounded memory); the oldest flow ends when it is full. |
+| `AGENT_FLOW_ALLOWED_NETWORKS` | comma-separated CIDRs | no | empty | Optional; required with promiscuous capture | Only flows touching these networks are reported; with promiscuous capture they also limit the capture filter. |
+| `AGENT_LIVE_CAPTURE_INTERFACE` | interface name, `#index` or description | no | empty | Optional | Interface to capture packet headers on (needs Npcap or libpcap, installed by an administrator); empty disables live capture. |
+| `AGENT_LIVE_CAPTURE_AUTHORIZED` | boolean | no | `false` | **Must be `true` with an interface** | Explicit confirmation that you own the network or are authorized to monitor it. |
+| `AGENT_LIVE_CAPTURE_PROMISCUOUS` | boolean | no | `false` | Optional (`false`) | Capture other hosts' traffic too (lab networks only; needs `AGENT_FLOW_ALLOWED_NETWORKS`). |
+| `AGENT_LIVE_CAPTURE_SNAPLEN` | integer 96–65535 | no | `160` | Optional (`160`) | Bytes captured per packet: headers only. |
+| `AGENT_LIVE_CAPTURE_FILTER` | BPF expression | no | empty | Optional | Extra capture filter, combined with the built-in own-traffic filter. |
+| `AGENT_NETFLOW_EXPORTERS` | `NAME=ADDRESS[,...]` | no | empty | Required for flow collection | Authorized NetFlow/IPFIX exporters; records from other addresses are refused. The name becomes the flows' `host_id`. |
+| `AGENT_NETFLOW_GOFLOW2_PATH` | file path | no | empty | Optional | GoFlow2 executable the agent runs as a child process. |
+| `AGENT_NETFLOW_MAPPING_FILE` | file path | no | `infrastructure/goflow2/adis-mapping.yaml` | Optional | GoFlow2 output mapping used with `AGENT_NETFLOW_GOFLOW2_PATH`. |
+| `AGENT_NETFLOW_LISTEN` | `HOST:PORT` (one address, never `0.0.0.0`) | no | `127.0.0.1:2055` | Optional | Where the agent's GoFlow2 receives exports. |
+| `AGENT_NETFLOW_ALLOW_NON_LOOPBACK` | boolean | no | `false` | Optional | Allow a non-loopback `AGENT_NETFLOW_LISTEN` (an approved management interface only). |
+| `AGENT_NETFLOW_RECORDS_FILE` | file path | no | empty | Optional | JSON output file of a separately run GoFlow2, read with a checkpoint. |
+| `AGENT_SYSLOG_UDP_LISTEN` | `HOST:PORT` (one address, never `0.0.0.0`) | no | empty | Optional | Syslog over UDP; empty disables it. |
+| `AGENT_SYSLOG_TCP_LISTEN` | `HOST:PORT` (one address, never `0.0.0.0`) | no | empty | Optional | Syslog over TCP (octet-counted or newline-framed); empty disables it. |
+| `AGENT_SYSLOG_ALLOWED_SENDERS` | comma-separated CIDRs | no | `127.0.0.0/8,::1/128` | Optional | Senders accepted; other senders are counted and dropped. |
+| `AGENT_SYSLOG_ALLOW_NON_LOOPBACK` | boolean | no | `false` | Optional | Allow non-loopback syslog listen addresses (an approved collection interface only). |
+| `AGENT_SYSLOG_MAX_MESSAGE_BYTES` | integer 480–65536 | no | `8192` | Optional (`8192`) | Longest message kept; longer ones are truncated. |
+| `AGENT_SYSLOG_MAX_PENDING_EVENTS` | integer 100–1000000 | no | `10000` | Optional (`10000`) | Most received events held in memory while the spool is full: beyond it UDP messages are dropped and counted, and TCP senders are no longer read (backpressure). |
+| `AGENT_AUDIT_LOG_FILE` | file path | no | empty | Optional | Linux audit log to read `SYSCALL` records from (rules: `infrastructure/auditd/adis.rules`). |
+| `AGENT_EBPF_EVENTS_FILE` | file path | no | empty | Optional | Output file of `infrastructure/ebpf/adis-syscalls.bt`. |
+| `AGENT_SYSCALL_WINDOW_SECONDS` | number > 0, ≤ 3600 | no | `10` | Optional (`10`) | Length of one process's call sequence window. |
+| `AGENT_SYSCALL_MAX_SEQUENCE` | integer 8–4096 | no | `256` | Optional (`256`) | Most calls in one sequence; a full sequence is sent at once. |
+| `AGENT_SYSCALL_READ_FROM_START` | boolean | no | `false` | Optional (`false`) | For files without a checkpoint, start at the beginning instead of the end. |
 
 #### Normalization pipeline: `NormalizerSettings`
 
@@ -691,6 +730,7 @@ All configuration is read through `packages/config`, built on Pydantic Settings.
 | `FEATURE_GENERATOR_MAX_ATTEMPTS` | integer 1–20 | no | `3` | Optional (`3`) | Attempts per vector for failures other than outages before its event is dead-lettered. |
 | `FEATURE_GENERATOR_HEALTH_HOST` | IP address or hostname | no | `127.0.0.1` | **Required** | Listen address of the feature generator's `/health`, `/ready` and `/metrics`. |
 | `FEATURE_GENERATOR_HEALTH_PORT` | integer 0–65535 | no | `9103` | Optional (`9103`) | Port of that listener; `0` disables it. |
+| `FEATURE_GENERATOR_FEATURE_SET` | `1.0` or `2.0` | no | `1.0` | Optional (`1.0`) | Feature set of the produced vectors ([FEATURES.md](FEATURES.md)); the active Isolation Forest and Autoencoder must be trained on the same set. |
 
 ### Variable reference: local infrastructure only
 
@@ -977,8 +1017,8 @@ Shared `DETECTOR_*` batch/poll/publish-timeout/health-host controls still apply.
 Run `python -m apps.detector --fusion` / `make fusion-detector` after applying Alembic
 migrations and explicitly activating the IF and AE models. This worker consumes
 `adis.features`, calls the three existing runtimes, persists `adis.anomaly_results`,
-and publishes final `detector.anomaly_fused` v1 events on `adis.anomalies` (the only
-event type there). Independent worker modes keep their event contracts and publish them
+and publishes final `detector.anomaly_fused` events on `adis.anomalies` (the only
+event type there; version 2 carries the detection level, `FUSION_ALGORITHM`). Independent worker modes keep their event contracts and publish them
 on `adis.detector.scores`. In the compose `app` profile the worker runs as `fusion`.
 
 `FusionServiceSettings` composes existing application/Kafka/detector, database,
@@ -989,6 +1029,7 @@ fusion overrides only its own group and health port. Readiness requires PostgreS
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `FUSION_ALGORITHM` | `weighted-mean-v3` | `weighted-mean-v3` adds a detection level under dynamic thresholds (`DETECTION_LEVEL_*`, event version 2); `weighted-mean-v2` is the same score without a level (event version 1, the fusion version of earlier deployments, so stored results and approved calibrations keep matching). |
 | `FUSION_IF_WEIGHT` | `0.4` | Nonnegative finite IF weight, at most 1. |
 | `FUSION_AE_WEIGHT` | `0.4` | Nonnegative finite AE weight, at most 1. |
 | `FUSION_STAT_WEIGHT` | `0.2` | Nonnegative finite statistical weight, at most 1. All three must sum to 1 within absolute tolerance 1e-9. |
@@ -999,6 +1040,27 @@ fusion overrides only its own group and health port. Readiness requires PostgreS
 | `FUSION_HEALTH_PORT` | `9107` | Health/readiness/metrics listener; 0 disables it. |
 | `FUSION_MAX_TRANSIENT_ATTEMPTS` | `30` | Attempts per operation while PostgreSQL, the statistical history or Kafka is unavailable (exponential backoff with jitter from `KAFKA_RETRY_*`, each attempt bounded by `DETECTOR_PUBLISH_TIMEOUT_SECONDS`). When exhausted, the worker exits with the input uncommitted for its supervisor to restart; nothing is saved from a partial state. |
 | `FUSION_SOURCE_COMMIT_TIMEOUT_SECONDS` | `300` | How long a feature vector may wait for its source event and vector rows to become visible before it is quarantined to `adis.deadletter` (reason `SourceNotCommittedError`) instead of blocking its partition. |
+
+Dynamic detection levels (pentra.pdf §3 step 4; [FUSION.md](FUSION.md#detection-levels-and-dynamic-thresholds)).
+Fusion and the immune engine both read them. They are part of the fusion version, so a
+change starts a new scoring version whose hosts warm up again.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DETECTION_LEVEL_LOW` | `0.3` | Base start of the `low` level (log and monitor); below it a result is `none`. |
+| `DETECTION_LEVEL_MEDIUM` | `0.5` | Base start of `medium` (rate limit); must exceed `low`. |
+| `DETECTION_LEVEL_HIGH` | `0.7` | Base start of `high` (block); must exceed `medium`. Scores at or above it never enter a host's adaptation context. |
+| `DETECTION_LEVEL_CRITICAL` | `0.9` | Base start of `critical` (isolate); must exceed `high` and stay below 1. |
+| `DETECTION_LEVEL_ADAPTIVE` | `true` | Adapt the starts to the host's context; `false` keeps the base starts. |
+| `DETECTION_LEVEL_HOST_HOUR_DAYS` | `7` | Days over which the same UTC hour forms the first context. |
+| `DETECTION_LEVEL_HOST_HOURS` | `24` | Hours forming the second context (the host's recent history). |
+| `DETECTION_LEVEL_MIN_HOST_HOUR_SAMPLES` | `30` | Samples the hour context needs to be used. |
+| `DETECTION_LEVEL_MIN_HOST_SAMPLES` | `50` | Samples the host context needs; with fewer the base starts apply (warm-up). |
+| `DETECTION_LEVEL_QUANTILE` | `0.95` | Quantile of the context's scores that measures the host's routine level (0.5 to <1). |
+| `DETECTION_LEVEL_MARGIN` | `0.05` | Added to that quantile before comparing it with the low start. |
+| `DETECTION_LEVEL_MAX_RAISE` | `0.15` | Largest upward shift of the low start (below `1 - low`); higher starts move proportionally less (critical by at most 0.021 with the defaults). |
+| `DETECTION_LEVEL_MAX_LOWER` | `0.05` | Largest downward shift for a quiet host (below `low`). |
+| `DETECTION_LEVEL_MAX_SAMPLES` | `2000` | Bound on earlier results read per vector (half for the host context, half spread over the hour context's days). |
 
 Statistical warm-up is not a failure: later observations cannot supply causal history
 to an older vector, so the warm-up result fuses IF and AE and records the abstention.
@@ -1024,6 +1086,7 @@ values fail at start-up.
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `RESPONSE_POLICY_ALGORITHM` | `baseline-rules-v2` | `baseline-rules-v2` starts from the anomaly's detection level, one action per level (`low` monitor, `medium` rate limit, `high` block, `critical` isolate; `DETECTION_LEVEL_*`); `baseline-rules-v1` starts from the `RESPONSE_POLICY_*_SCORE` thresholds below. Every other rule and gate is the same. |
 | `RESPONSE_POLICY_REVISION` | `v1` | Operator revision in the content-addressed policy version. |
 | `RESPONSE_POLICY_MONITOR_SCORE` | `0.3` | Anomaly score at which monitoring starts (inclusive), >0 and ≤1. |
 | `RESPONSE_POLICY_ALERT_SCORE` | `0.5` | Score at which alerting starts; must exceed the monitor score. |
@@ -1069,7 +1132,7 @@ parameters (`--parameters`), environment and reward (`--environment`), and simul
 ## Immune engine (Phase 3 runtime)
 
 `python -m apps.immune_engine run` is the Phase 3 worker. It consumes final fused
-anomalies from `adis.anomalies` (only `detector.anomaly_fused` v1; component scores and
+anomalies from `adis.anomalies` (only `detector.anomaly_fused` v1 or v2; component scores and
 malformed records are dead-lettered), opens or joins threats, and stores the rule
 policy's authoritative recommendation and, optionally, a shadow DQN recommendation in
 `adis.policy_decisions`. Nothing is executed. It needs the database, Kafka and the rule
@@ -1085,7 +1148,8 @@ and uses the registry's active `dqn` version. It serves `/health`, `/ready` and
 | `IMMUNE_HEALTH_PORT` | `9108` | Health, readiness and metrics listener; `0` disables it. |
 | `IMMUNE_POLL_TIMEOUT_MS` | `1000` | Longest wait of one Kafka poll. |
 | `IMMUNE_BATCH_MAX_RECORDS` | `100` | Records per batch; offsets are committed after the whole batch is stored or dead-lettered. |
-| `IMMUNE_THREAT_MIN_SCORE` | `0.5` | Final score from which an anomaly opens or joins a threat (the default alert threshold). Lower scores still get a recorded recommendation, without a threat. |
+| `IMMUNE_THREAT_MIN_SCORE` | `0.5` | Under `baseline-rules-v1`: final score from which an anomaly opens or joins a threat. Lower scores still get a recorded recommendation, without a threat. |
+| `IMMUNE_THREAT_MIN_LEVEL` | `medium` | Under `baseline-rules-v2`: detection level (`low`, `medium`, `high`, `critical`) from which an anomaly opens or joins a threat; the threat's severity is the level. |
 | `IMMUNE_THREAT_JOIN_WINDOW_SECONDS` | `3600` | An anomaly joins the host's most recently seen open or investigating threat whose seen interval overlaps its observation time ± this window; otherwise it opens a new threat. |
 | `IMMUNE_THREAT_TYPE` | `anomaly` | `threat_type` of threats the worker opens. |
 | `IMMUNE_RECENT_ALERT_WINDOW_SECONDS` | `3600` | Window, before an anomaly's observation time, in which the host's alert-or-stronger rule decisions count as `recent_alert_count`. |
@@ -1166,6 +1230,83 @@ ADIS's database can change. See [RESPONSE_ENGINE.md](RESPONSE_ENGINE.md).
 | `RESPONSE_MONITORING_DURATION_SECONDS` | `3600` | `increase_monitoring`: how long a host stays under enhanced observation. |
 | `RESPONSE_HONEYPOT_TEMPLATE` | `ssh-decoy` | `deploy_honeypot`: the predefined decoy (`ssh-decoy` or `http-decoy`). |
 | `RESPONSE_AUDIT_RETENTION_DAYS` | `365` | Intended retention of the audit trail; no deletion job exists yet (OD-15). |
+
+## Operator console (Phase 6, partial)
+
+The console has two processes. `python -m apps.operator_api` runs the authenticated
+operator API on port 8001 by default. It uses the existing PostgreSQL database and
+Phase 4 operator policy; it does not replace the ingestion API or execute responses.
+The Phase 4 worker must be running separately for approved actions to progress.
+From `frontend/`, run `npm ci` and `npm run dev` for the Next.js console. Copy
+`frontend/.env.example` to `frontend/.env.local` and set its three `NEXT_PUBLIC_*`
+values to the Supabase Auth URL, its **publishable/anon** key, and the operator API
+URL. Never place a service-role key or a database URL in `frontend/.env.local`.
+
+Supabase Auth must issue asymmetric access JWTs (RS256, ES256 or EdDSA). Set
+`JWT_ISSUER` to the Auth issuer (usually the Supabase URL plus `/auth/v1`) and
+`JWT_AUDIENCE` to the access-token audience. The API fetches that issuer's JWKS and
+checks signature, issuer, audience, issue time and expiry. Legacy HS256 projects
+need an asymmetric signing key before this API can authenticate them. Provision the
+JWT subject UUID in the existing `RESPONSE_OPERATORS` map with `viewer`, `analyst`
+or `admin`. The browser token's role claim does not grant ADIS permissions.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OPERATOR_API_HOST` | `127.0.0.1` | Operator API bind address. |
+| `OPERATOR_API_PORT` | `8001` | Operator API port. |
+| `OPERATOR_CORS_ORIGINS` | local Next.js origins | Exact comma-separated browser origins. Staging and production require HTTPS origins. |
+| `OPERATOR_JWKS_CACHE_SECONDS` | `300` | Issuer signing-key cache lifetime. |
+
+The browser sends the access token in each REST `Authorization` header and as the
+first WebSocket message. The WebSocket URL is derived from `NEXT_PUBLIC_OPERATOR_API_URL`.
+The API allows only configured origins for its WebSocket. Read APIs are paginated;
+live events are capped at 100 per poll, and the browser retains at most 500.
+For a release build run `npm run typecheck`, `npm run lint`, `npm run test` and
+`npm run build` in `frontend/`. The console currently shows stored known-threat
+observations, while encounter aggregates and historical best action remain
+unavailable because Phase 5 memory tables/services are absent. See
+[Phase 6 audit](PHASE_6_AUDIT.md) for other acceptance limits.
+For a disposable viewer login without a hosted Auth project, see the
+[local dashboard demo](LOCAL_DASHBOARD_DEMO.md).
+
+## Phase 7 evaluation
+
+The plan, the frozen protocol and every report are in `docs/PHASE_7_*.md`. Public
+dataset copies are read from `ADIS_PUBLIC_DATASETS_DIR` (NSL-KDD at its root,
+CICIDS-2017 MachineLearningCVE files under `cicids2017/`); they are never committed.
+
+| Step | Command | Output |
+|---|---|---|
+| 7.1 datasets | `python -m ml.datasets.benchmarks prepare --out ml/experiments/phase7/datasets [--check]` | manifests, quality audits, split manifests (`--check` regenerates and compares byte for byte) |
+| 7.2 detection | `python -m ml.evaluation.detection validate --dataset D`, then `... test --dataset D` (once), `... recompute --dataset D --of test` | `ml/experiments/phase7/detection/D/{validation,freeze,test}.json`, the ledger `ml/experiments/phase7/locked_test_ledger.jsonl`; artifacts and score arrays in `ml/experiments/phase7/cache/` (git-ignored) |
+| 7.3 simulation | `TEST_E2E=1 PHASE7_SIMULATION_REPORT=... python -m pytest tests/e2e/test_phase7_simulation.py` | per-scenario observations |
+| 7.4 reliability | `TEST_E2E=1 PHASE7_RELIABILITY_DIR=... python -m pytest tests/e2e/test_phase7_reliability.py` (`PHASE7_LOAD_PROFILES`, `PHASE7_SOAK_SECONDS`) | load, fault and soak measurements; stops and restarts the test containers |
+| 7.5 secrets | `python scripts/phase7_secret_scan.py --history --out FILE` | paths and finding kinds, never values |
+| 7.6 final loop | `TEST_E2E=1 PHASE7_FINAL_REPORT=... python -m pytest tests/e2e/test_phase7_final.py` | MTTD, MTTR and the loop's evidence |
+| ADIS-P7-001 holdout | `python -m ml.evaluation.detection.holdout freeze`, then `... holdout test` (once) | `ml/experiments/phase7/detection/adis_lab_holdout_v1/{freeze,test}.json`: `cp-fpr-v1` and `cp-fpr-v2` from VAL, measured on a fresh lab run |
+| audit | `python scripts/phase7_audit_checks.py --out FILE` | ledger, thresholds, recomputation, partitions, overlaps, safety defaults, holdout |
+| remediation (ADIS-P7-002) | `python -m ml.datasets.benchmarks prepare --out ml/experiments/phase7r/datasets --dataset adis_lab_v2`, then `python -m ml.evaluation.detection.remediation validate-lab` / `test-lab` / `validate-native` / `test-external` (each test once) | `ml/experiments/phase7r/detection/*`, ledger `ml/experiments/phase7r/locked_test_ledger.jsonl`; CSE-CIC-IDS2018 under `$ADIS_PUBLIC_DATASETS_DIR/cse-cic-ids2018` |
+| simulation set v2 | `TEST_E2E=1 PHASE7R_SIMULATION_DIR=... python -m pytest tests/e2e/test_phase7r_simulation.py` | three runs of the pre-registered scenarios with the frozen v2 candidate |
+
+### Browser journeys (Playwright)
+
+`cd frontend && npm run test:e2e` drives the operator console in Chromium against the
+real stack that `tests/browser/stack.py` starts: the loopback Auth fixture (port 46321,
+a viewer and an analyst with random passwords), the operator API (8011), the response
+engine in lab mode for one host with the simulated lab controller, and a production
+build of a copy of `frontend/` (3100), so a running `next dev` is never disturbed. It
+needs `TEST_DATABASE_URL` (the disposable database, migrated and emptied; the stack
+runs from `.verification/browser-e2e`, which holds no `.env`, so no other database can
+be reached) and, once, `npx playwright install chromium`. Results and traces go to
+`.verification/browser-e2e`.
+
+`dataset` is one of `adis_lab_v1`, `nsl_kdd`, `cicids2017`. A locked test is read once
+per freeze: a second `test` run is refused (exit 3); `--force` reads anyway and records
+the candidate as invalidated. The 7.3, 7.4 and 7.6 tests need the 7.2 lab freeze and its
+cached artifacts. They use the same service variables as the rest of `tests/e2e`
+(`TEST_DATABASE_URL`, `TEST_KAFKA_BOOTSTRAP_SERVERS`, `TEST_REDIS_URL`), and they empty
+the disposable test database, so do not run them while another suite or the local
+dashboard demo uses it.
 
 ## Policy evaluation and acceptance gates
 

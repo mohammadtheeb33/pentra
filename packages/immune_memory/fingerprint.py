@@ -54,6 +54,7 @@ from packages.events.canonical import (
     NetworkProtocol,
 )
 from packages.events.envelope import EVENT_TYPE_PATTERN
+from packages.features import FEATURE_SET_VERSIONS, FEATURES_BY_NAME, feature_catalog
 
 FingerprintType = Literal["behavior"]
 """The kinds of fingerprint. ``behavior`` is the only one (network, authentication and
@@ -66,7 +67,7 @@ CURRENT_BEHAVIOR_VERSION: Final = BEHAVIOR_V1
 
 FINGERPRINT_PATTERN: Final = r"^[0-9a-f]{64}$"
 BEHAVIOR_FEATURE_SET: Final = "1.0"
-"""``behavior/v1`` is defined over feature set 1.0 only."""
+"""``behavior/v1`` is defined over the activity features of feature set 1.0."""
 
 ACTIVITY_FEATURES: Final[tuple[str, ...]] = (
     "connection_count_5m",
@@ -78,6 +79,19 @@ ACTIVITY_FEATURES: Final[tuple[str, ...]] = (
     "unique_processes_5m",
     "unique_source_ips_5m",
 )
+BEHAVIOR_FEATURE_SETS: Final[tuple[str, ...]] = tuple(
+    version
+    for version in FEATURE_SET_VERSIONS
+    if all(
+        any(spec == FEATURES_BY_NAME[name] for spec in feature_catalog(version))
+        for name in ACTIVITY_FEATURES
+    )
+)
+"""Feature sets that define every activity feature exactly as 1.0 does (1.0 and 2.0).
+
+The normalized input holds only activity levels, the event's kind and its port class, so
+one behavior has one fingerprint whichever of these sets the vector came from.
+"""
 """The window features ``behavior/v1`` reduces to activity levels (sorted)."""
 
 HIGH_ACTIVITY: Final = 10
@@ -204,8 +218,8 @@ class BehaviorEvidence(BaseModel):
 
     @model_validator(mode="after")
     def _feature_set(self) -> Self:
-        if self.feature_schema_version != BEHAVIOR_FEATURE_SET:
-            raise ValueError("behavior fingerprints are defined over feature set 1.0")
+        if self.feature_schema_version not in BEHAVIOR_FEATURE_SETS:
+            raise ValueError("behavior fingerprints need the activity features of set 1.0")
         return self
 
 

@@ -8,8 +8,9 @@ import pytest
 from pydantic import ValidationError
 
 from packages.config import ConfigurationError, ResponsePolicySettings, load_settings
+from packages.fusion.levels import LevelThresholds
 from packages.response import BaselinePolicyEngine, ResponsePolicy
-from tests.unit.response.helpers import CUSTOM, DEFAULT
+from tests.unit.response.helpers import CUSTOM, DEFAULT, LEVELLED
 
 SCORE_FIELDS = ("monitor_score", "alert_score", "rate_limit_score", "block_score", "isolate_score")
 CONFIDENCE_GATES = (
@@ -136,17 +137,36 @@ def test_a_policy_is_immutable() -> None:
 # -------------------------------------------------------------------------- configuration
 
 
-def test_settings_defaults_are_the_default_policy(clean_environment: None) -> None:
+def test_settings_default_to_one_action_per_detection_level(clean_environment: None) -> None:
+    """Services run ``baseline-rules-v2`` with the specification's base level starts."""
+    settings = load_settings(ResponsePolicySettings)
+    policy = ResponsePolicy.from_settings(settings)
+    assert policy == LEVELLED
+    assert policy.levels == LevelThresholds(low=0.3, medium=0.5, high=0.7, critical=0.9)
+    assert policy.model_copy(update={"algorithm": "baseline-rules-v1", "levels": None}) == DEFAULT
+
+
+def test_v1_settings_are_the_pinned_v1_policy(
+    clean_environment: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RESPONSE_POLICY_ALGORITHM", "baseline-rules-v1")
     settings = load_settings(ResponsePolicySettings)
     assert ResponsePolicy.from_settings(settings) == DEFAULT
     assert BaselinePolicyEngine.from_settings(settings).policy_version == PINNED_DEFAULT_VERSION
+
+
+def test_only_v2_carries_level_starts() -> None:
+    with pytest.raises(ValidationError):
+        ResponsePolicy(algorithm="baseline-rules-v2")
+    with pytest.raises(ValidationError):
+        DEFAULT.model_validate({**DEFAULT.model_dump(), "levels": LEVELLED.levels})
 
 
 def test_every_threshold_comes_from_the_environment(
     clean_environment: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for field, value in CUSTOM.model_dump(mode="json").items():
-        if field != "algorithm":
+        if field != "levels":
             monkeypatch.setenv(f"RESPONSE_POLICY_{field.upper()}", str(value).lower())
 
     policy = ResponsePolicy.from_settings(load_settings(ResponsePolicySettings))

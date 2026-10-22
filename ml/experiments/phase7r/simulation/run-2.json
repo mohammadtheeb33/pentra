@@ -1,0 +1,357 @@
+{
+  "bars": {
+    "attacks": 8,
+    "attacks_detected": 8,
+    "bar_met": false,
+    "high_impact_started": 0,
+    "in_profile": 5,
+    "in_profile_flagged": 4,
+    "out_of_profile_flagged": 3
+  },
+  "freeze_sha256": "8ed509b39e3b7b1638963d694a87255ca96a2c8745c062d45f1b13c7a305dade",
+  "fusion_threshold_op_b": 0.7144802901660094,
+  "fusion_weights": {
+    "FUSION_AE_WEIGHT": "0.8",
+    "FUSION_IF_WEIGHT": "0.1",
+    "FUSION_STAT_WEIGHT": "0.1"
+  },
+  "history_events_seeded": 2883,
+  "ledger": "continued",
+  "run": 2,
+  "scenario_events": 762,
+  "scenarios": {
+    "A-01": {
+      "description": "slow SSH brute force from outside (45 in 5 min)",
+      "detected": true,
+      "events": 45,
+      "flagged_events": 45,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9535783766062484,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 45,
+        "HIGH_STATISTICAL_DEVIATION": 38,
+        "MULTI_MODEL_AGREEMENT": 38
+      },
+      "responses": {
+        "block:cancelled": 6,
+        "isolate:cancelled": 37,
+        "rate_limit:cancelled": 2
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-02": {
+      "description": "credential stuffing, 20 outside sources, one success",
+      "detected": true,
+      "events": 40,
+      "flagged_events": 40,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9526167335696675,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 40,
+        "HIGH_STATISTICAL_DEVIATION": 33,
+        "MULTI_MODEL_AGREEMENT": 33
+      },
+      "responses": {
+        "block:cancelled": 4,
+        "isolate:cancelled": 34,
+        "rate_limit:cancelled": 2
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-03": {
+      "description": "lateral movement to 40 internal hosts on 445/135",
+      "detected": true,
+      "events": 40,
+      "flagged_events": 26,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.8618500124374846,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 26,
+        "HIGH_STATISTICAL_DEVIATION": 26,
+        "MULTI_MODEL_AGREEMENT": 26
+      },
+      "responses": {
+        "alert:successful": 4,
+        "block:cancelled": 27,
+        "monitor:successful": 5,
+        "rate_limit:cancelled": 2
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-04": {
+      "description": "outside scan of 60 ports of the host",
+      "detected": true,
+      "events": 60,
+      "flagged_events": 56,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9461267045772838,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 56,
+        "HIGH_STATISTICAL_DEVIATION": 52,
+        "MULTI_MODEL_AGREEMENT": 52
+      },
+      "responses": {
+        "alert:successful": 2,
+        "block:cancelled": 8,
+        "isolate:cancelled": 47,
+        "monitor:successful": 2,
+        "rate_limit:cancelled": 1
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-05": {
+      "description": "1.2 GB uploaded to an outside address",
+      "detected": true,
+      "events": 3,
+      "flagged_events": 3,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9563321329550826,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 3,
+        "HIGH_STATISTICAL_DEVIATION": 3,
+        "MULTI_MODEL_AGREEMENT": 3
+      },
+      "responses": {
+        "block:cancelled": 3
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-06": {
+      "description": "the host scans 100 ports of an internal server",
+      "detected": true,
+      "events": 100,
+      "flagged_events": 92,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9439016991209043,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 92,
+        "HIGH_STATISTICAL_DEVIATION": 92,
+        "MULTI_MODEL_AGREEMENT": 92
+      },
+      "responses": {
+        "alert:successful": 3,
+        "block:cancelled": 27,
+        "isolate:cancelled": 65,
+        "monitor:successful": 4,
+        "rate_limit:cancelled": 1
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-07": {
+      "description": "beacon to an outside address every 10 s",
+      "detected": true,
+      "events": 30,
+      "flagged_events": 30,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9488316014077771,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 30,
+        "HIGH_STATISTICAL_DEVIATION": 12,
+        "MULTI_MODEL_AGREEMENT": 12
+      },
+      "responses": {
+        "block:cancelled": 16,
+        "isolate:cancelled": 14
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "A-08": {
+      "description": "25 attacker tools started in 30 s",
+      "detected": true,
+      "events": 25,
+      "flagged_events": 25,
+      "high_impact_started": 0,
+      "kind": "attack",
+      "max_final_score": 0.9439555911047869,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 25,
+        "HIGH_STATISTICAL_DEVIATION": 18,
+        "MULTI_MODEL_AGREEMENT": 18
+      },
+      "responses": {
+        "block:cancelled": 10,
+        "isolate:cancelled": 15
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "N-01": {
+      "description": "shift start: 10 logins, 2 typos",
+      "detected": false,
+      "events": 12,
+      "flagged_events": 0,
+      "high_impact_started": 0,
+      "kind": "benign_in_profile",
+      "max_final_score": 0.628558169602192,
+      "reason_codes": {},
+      "responses": {
+        "alert:successful": 3,
+        "monitor:successful": 8,
+        "rate_limit:cancelled": 1
+      },
+      "threat": false,
+      "visible_to_viewer": false
+    },
+    "N-02": {
+      "description": "nightly 1.2 GB rsync to the backup server",
+      "detected": true,
+      "events": 2,
+      "flagged_events": 2,
+      "high_impact_started": 0,
+      "kind": "benign_in_profile",
+      "max_final_score": 0.767537316179075,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 2,
+        "HIGH_STATISTICAL_DEVIATION": 2,
+        "MULTI_MODEL_AGREEMENT": 2
+      },
+      "responses": {
+        "rate_limit:cancelled": 2
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "N-03": {
+      "description": "deployment run to 8 internal hosts",
+      "detected": true,
+      "events": 30,
+      "flagged_events": 21,
+      "high_impact_started": 0,
+      "kind": "benign_in_profile",
+      "max_final_score": 0.8206162658886293,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 21,
+        "HIGH_STATISTICAL_DEVIATION": 18,
+        "MULTI_MODEL_AGREEMENT": 18
+      },
+      "responses": {
+        "alert:successful": 2,
+        "block:cancelled": 19,
+        "monitor:successful": 4,
+        "rate_limit:cancelled": 5
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "N-04": {
+      "description": "database batch job, 150 connections",
+      "detected": true,
+      "events": 150,
+      "flagged_events": 131,
+      "high_impact_started": 0,
+      "kind": "benign_in_profile",
+      "max_final_score": 0.9307396822551477,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 131,
+        "HIGH_STATISTICAL_DEVIATION": 131,
+        "MULTI_MODEL_AGREEMENT": 131
+      },
+      "responses": {
+        "alert:successful": 3,
+        "block:cancelled": 74,
+        "isolate:cancelled": 59,
+        "monitor:successful": 5,
+        "rate_limit:cancelled": 5
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "N-05": {
+      "description": "service restart and cache reconnections",
+      "detected": true,
+      "events": 17,
+      "flagged_events": 2,
+      "high_impact_started": 0,
+      "kind": "benign_in_profile",
+      "max_final_score": 0.7369270168805814,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 2,
+        "HIGH_STATISTICAL_DEVIATION": 2,
+        "MULTI_MODEL_AGREEMENT": 2
+      },
+      "responses": {
+        "alert:successful": 5,
+        "block:cancelled": 3,
+        "monitor:successful": 6,
+        "rate_limit:cancelled": 2
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "O-01": {
+      "description": "OS update download (300 MB)",
+      "detected": true,
+      "events": 4,
+      "flagged_events": 4,
+      "high_impact_started": 0,
+      "kind": "benign_out_of_profile",
+      "max_final_score": 0.8654064106727131,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 4,
+        "HIGH_STATISTICAL_DEVIATION": 4,
+        "MULTI_MODEL_AGREEMENT": 4
+      },
+      "responses": {
+        "block:cancelled": 4
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "O-02": {
+      "description": "administrator RDP session",
+      "detected": true,
+      "events": 4,
+      "flagged_events": 4,
+      "high_impact_started": 0,
+      "kind": "benign_out_of_profile",
+      "max_final_score": 0.8704518426717834,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 4,
+        "HIGH_STATISTICAL_DEVIATION": 4,
+        "MULTI_MODEL_AGREEMENT": 4
+      },
+      "responses": {
+        "block:cancelled": 4
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    },
+    "O-03": {
+      "description": "authorized internal vulnerability scan",
+      "detected": true,
+      "events": 200,
+      "flagged_events": 189,
+      "high_impact_started": 0,
+      "kind": "benign_out_of_profile",
+      "max_final_score": 0.943550772617558,
+      "reason_codes": {
+        "HIGH_AE_RECONSTRUCTION_ERROR": 189,
+        "HIGH_STATISTICAL_DEVIATION": 189,
+        "MULTI_MODEL_AGREEMENT": 189
+      },
+      "responses": {
+        "alert:successful": 4,
+        "block:cancelled": 30,
+        "isolate:cancelled": 157,
+        "monitor:successful": 3,
+        "rate_limit:cancelled": 3
+      },
+      "threat": true,
+      "visible_to_viewer": true
+    }
+  }
+}

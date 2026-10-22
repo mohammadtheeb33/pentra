@@ -1,0 +1,8 @@
+{
+  "event_uid": "4625",
+  "timestamp": "2026-10-09T21:14:03Z",
+  "source": "windows_eventlog",
+  "hostname": "win-lab-01",
+  "event_type": "logon_failure",
+  "category": "auth_events"
+}

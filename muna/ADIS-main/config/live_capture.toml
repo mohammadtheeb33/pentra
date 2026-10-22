@@ -1,0 +1,35 @@
+# ADIS live capture (packet headers -> flows -> gateway -> Kafka network_flows).
+#   .\.venv\Scripts\python.exe -m adis.collectors.livecapture --list-interfaces
+#   .\.venv\Scripts\python.exe -m adis.collectors.livecapture --interface "Wi-Fi 3" --duration 60
+# Needs Npcap, installed by you. Only capture on your own computer or authorized lab networks.
+
+gateway_url = "http://127.0.0.1:8000/api/security-event"
+request_timeout_seconds = 15
+require_published = true
+
+sensor_name = ""                  # sent as hostname; empty: this computer's name
+
+# --- capture safeguards -------------------------------------------------------------------
+allowed_interfaces = []           # if not empty, only these interface names may be selected
+promiscuous = false               # true also captures other devices; needs allowed_networks
+local_traffic_only = true         # keep only packets to/from this computer's own addresses
+allowed_networks = []             # e.g. ["10.10.0.0/24"]; required for promiscuous mode
+capture_filter = ""               # extra BPF filter, e.g. "tcp or udp"
+snaplen = 160                     # bytes kept per packet: headers, not payloads
+exclude_tcp_ports = [9092]        # ADIS's own Kafka traffic (the gateway port is always excluded)
+default_duration_seconds = 60
+max_duration_seconds = 3600       # --duration can never exceed this
+
+# --- flows (same logic as offline PCAP processing) ----------------------------------------
+idle_timeout_seconds = 30
+active_timeout_seconds = 120
+max_active_flows = 100000
+
+# --- delivery and visibility ---------------------------------------------------------------
+queue_size = 10000                # packets waiting for aggregation (overflow is counted)
+max_pending_flows = 10000         # finished flows waiting for the gateway (overflow is counted)
+retry_initial_seconds = 2
+retry_max_seconds = 30
+give_up_after_seconds = 120       # gateway/Kafka down this long: stop and report
+status_interval_seconds = 10      # status line in the log, and in the status file
+status_file = ".adis/live_capture_status.json"

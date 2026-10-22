@@ -4,6 +4,7 @@ import math
 from typing import Final
 
 from packages.config import AssetCriticalityLevel
+from packages.fusion.levels import LevelThresholds
 from packages.response import BaselinePolicyEngine, PolicyInput, Recommendation, ResponsePolicy
 
 DEFAULT: Final = ResponsePolicy()
@@ -28,6 +29,12 @@ CUSTOM: Final = ResponsePolicy(
     honeypot_min_confidence=0.6,
 )
 """A deliberately different policy: every boundary must follow the configuration."""
+
+LEVELLED: Final = ResponsePolicy(
+    algorithm="baseline-rules-v2",
+    levels=LevelThresholds(low=0.3, medium=0.5, high=0.7, critical=0.9),
+)
+"""The services' default: one action per detection level (pentra.pdf §3 step 4)."""
 
 POLICIES: Final = (DEFAULT, CUSTOM)
 

@@ -1,0 +1,1007 @@
+{
+  "detectors": {
+    "autoencoder": {
+      "abstained_benign": 0,
+      "abstained_malicious": 0,
+      "benign_scores": {
+        "count": 28185,
+        "maximum": 0.6276862214356166,
+        "minimum": 0.011323698731605733,
+        "p50": 0.20122321306062224,
+        "p95": 0.4039656272911707,
+        "p99": 0.48395129156430805
+      },
+      "conservative_recall": {},
+      "detector": "autoencoder",
+      "malicious_scores": {
+        "count": 4172,
+        "maximum": 0.9827643524012069,
+        "minimum": 0.08985806952133853,
+        "p50": 0.9262306376364735,
+        "p95": 0.9713648181520613,
+        "p99": 0.9781521331618198
+      },
+      "points": [
+        {
+          "confusion": {
+            "fn": 141,
+            "fp": 188,
+            "tn": 27997,
+            "tp": 4031
+          },
+          "f1": 0.9607913240376593,
+          "f1_ci": {
+            "high": 0.9687867914672555,
+            "low": 0.9475561323150391,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.006670214653184318,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9782608695652174,
+            "exfiltration": 1.0,
+            "password_spray": 0.9579611140304782,
+            "port_scan": 0.9627249357326478
+          },
+          "flagged_ratio": 0.13038909664060327,
+          "fpr_ci": {
+            "high": 0.007690043127765992,
+            "low": 0.00578484406742366,
+            "method": "wilson"
+          },
+          "operating_point": "OP-A as-configured",
+          "precision": 0.9554396776487319,
+          "precision_ci": {
+            "high": 0.9612624572649638,
+            "low": 0.9487882840368959,
+            "method": "wilson"
+          },
+          "recall": 0.966203259827421,
+          "recall_ci": {
+            "high": 0.9712719897025239,
+            "low": 0.9602767863610631,
+            "method": "wilson"
+          },
+          "threshold": 0.5
+        },
+        {
+          "confusion": {
+            "fn": 185,
+            "fp": 24,
+            "tn": 28161,
+            "tp": 3987
+          },
+          "f1": 0.9744592447757546,
+          "f1_ci": {
+            "high": 0.9794035042455296,
+            "low": 0.9694969434875403,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.0008515167642362959,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9707880434782609,
+            "exfiltration": 1.0,
+            "password_spray": 0.9442984760903836,
+            "port_scan": 0.9537275064267352
+          },
+          "flagged_ratio": 0.12396081218901629,
+          "fpr_ci": {
+            "high": 0.0012667696353418623,
+            "low": 0.00057230767815561,
+            "method": "wilson"
+          },
+          "operating_point": "OP-B validation-max-F1",
+          "precision": 0.994016454749439,
+          "precision_ci": {
+            "high": 0.9959757090883576,
+            "low": 0.9911118361229738,
+            "method": "wilson"
+          },
+          "recall": 0.9556567593480345,
+          "recall_ci": {
+            "high": 0.9614953261608938,
+            "low": 0.9489798529120514,
+            "method": "wilson"
+          },
+          "threshold": 0.5587297297536999
+        }
+      ],
+      "pr_auc": 0.9880199534981106,
+      "pr_auc_ci": {
+        "high": 0.9914756270507912,
+        "low": 0.9825324994858589,
+        "method": "bootstrap-percentile"
+      },
+      "prevalence": 0.12893655159625428,
+      "roc_auc": 0.9954034610047197,
+      "roc_auc_ci": {
+        "high": 0.9968986042033605,
+        "low": 0.9934913895619836,
+        "method": "bootstrap-percentile"
+      },
+      "rows": 32357,
+      "scored": 32357
+    },
+    "fusion": {
+      "abstained_benign": 0,
+      "abstained_malicious": 0,
+      "benign_scores": {
+        "count": 28185,
+        "maximum": 0.6376632623443916,
+        "minimum": 0.1645250133754353,
+        "p50": 0.24802761359930053,
+        "p95": 0.34645546550031475,
+        "p99": 0.42009993555715924
+      },
+      "conservative_recall": {},
+      "detector": "fusion",
+      "malicious_scores": {
+        "count": 4172,
+        "maximum": 0.8727068305806018,
+        "minimum": 0.19389789939919044,
+        "p50": 0.7930724109110974,
+        "p95": 0.8602172994389456,
+        "p99": 0.8692076237439923
+      },
+      "points": [
+        {
+          "confusion": {
+            "fn": 210,
+            "fp": 82,
+            "tn": 28103,
+            "tp": 3962
+          },
+          "f1": 0.9644595910418696,
+          "f1_ci": {
+            "high": 0.971636761550392,
+            "low": 0.9531686691649723,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.002909348944474011,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9646739130434783,
+            "exfiltration": 1.0,
+            "password_spray": 0.930635838150289,
+            "port_scan": 0.9665809768637532
+          },
+          "flagged_ratio": 0.12498068424143154,
+          "fpr_ci": {
+            "high": 0.003609474365777169,
+            "low": 0.002344706442465098,
+            "method": "wilson"
+          },
+          "operating_point": "OP-A as-configured",
+          "precision": 0.9797230464886251,
+          "precision_ci": {
+            "high": 0.9836335802006998,
+            "low": 0.9749019848583148,
+            "method": "wilson"
+          },
+          "recall": 0.9496644295302014,
+          "recall_ci": {
+            "high": 0.9558949615179849,
+            "low": 0.9426065829011868,
+            "method": "wilson"
+          },
+          "threshold": 0.5
+        },
+        {
+          "confusion": {
+            "fn": 252,
+            "fp": 35,
+            "tn": 28150,
+            "tp": 3920
+          },
+          "f1": 0.9646856158484065,
+          "f1_ci": {
+            "high": 0.9713778366398476,
+            "low": 0.9577277598568975,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.0012417952811779316,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9599184782608695,
+            "exfiltration": 0.8947368421052632,
+            "password_spray": 0.9159222280609564,
+            "port_scan": 0.9601542416452442
+          },
+          "flagged_ratio": 0.12223012022128132,
+          "fpr_ci": {
+            "high": 0.0017264609154747544,
+            "low": 0.0008930670608191451,
+            "method": "wilson"
+          },
+          "operating_point": "OP-B validation-max-F1",
+          "precision": 0.9911504424778761,
+          "precision_ci": {
+            "high": 0.993629917345169,
+            "low": 0.9877177926884904,
+            "method": "wilson"
+          },
+          "recall": 0.9395973154362416,
+          "recall_ci": {
+            "high": 0.9464298462851919,
+            "low": 0.9319559919156399,
+            "method": "wilson"
+          },
+          "threshold": 0.5378446982231493
+        },
+        {
+          "confusion": {
+            "fn": 120,
+            "fp": 400,
+            "tn": 27785,
+            "tp": 4052
+          },
+          "f1": 0.9397031539888683,
+          "f1_ci": {
+            "high": 0.9544993820708727,
+            "low": 0.9103619958743746,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.014191946070604932,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9816576086956522,
+            "exfiltration": 1.0,
+            "password_spray": 0.9605885444035733,
+            "port_scan": 0.9768637532133676
+          },
+          "flagged_ratio": 0.13759001143492908,
+          "fpr_ci": {
+            "high": 0.015640523022071213,
+            "low": 0.01287577694701321,
+            "method": "wilson"
+          },
+          "operating_point": "OP-C block",
+          "precision": 0.9101527403414196,
+          "precision_ci": {
+            "high": 0.9182029763352597,
+            "low": 0.9013953046517298,
+            "method": "wilson"
+          },
+          "recall": 0.9712368168744008,
+          "recall_ci": {
+            "high": 0.9758912226241445,
+            "low": 0.9657154065486122,
+            "method": "wilson"
+          },
+          "threshold": 0.3975507439887913
+        },
+        {
+          "confusion": {
+            "fn": 162,
+            "fp": 197,
+            "tn": 27988,
+            "tp": 4010
+          },
+          "f1": 0.957154791741258,
+          "f1_ci": {
+            "high": 0.9669421560174168,
+            "low": 0.9372693071163872,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.006989533439772929,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9721467391304348,
+            "exfiltration": 1.0,
+            "password_spray": 0.9474513925380977,
+            "port_scan": 0.9730077120822622
+          },
+          "flagged_ratio": 0.13001823407608865,
+          "fpr_ci": {
+            "high": 0.008031583500566092,
+            "low": 0.006081854236911545,
+            "method": "wilson"
+          },
+          "operating_point": "OP-C isolate",
+          "precision": 0.9531732826241978,
+          "precision_ci": {
+            "high": 0.9591543538159912,
+            "low": 0.9463653712291509,
+            "method": "wilson"
+          },
+          "recall": 0.961169702780441,
+          "recall_ci": {
+            "high": 0.9666203118792988,
+            "low": 0.9548706110751181,
+            "method": "wilson"
+          },
+          "threshold": 0.44875156963770424
+        },
+        {
+          "confusion": {
+            "fn": 94,
+            "fp": 858,
+            "tn": 27327,
+            "tp": 4078
+          },
+          "f1": 0.8954765041721564,
+          "f1_ci": {
+            "high": 0.9237020615449738,
+            "low": 0.8494814992868382,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.03044172432144758,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9864130434782609,
+            "exfiltration": 1.0,
+            "password_spray": 0.9695218076720967,
+            "port_scan": 0.9794344473007712
+          },
+          "flagged_ratio": 0.15254813487035263,
+          "fpr_ci": {
+            "high": 0.03251227312285837,
+            "low": 0.028499154442659096,
+            "method": "wilson"
+          },
+          "operating_point": "OP-C rate_limit",
+          "precision": 0.8261750405186385,
+          "precision_ci": {
+            "high": 0.8364922129057599,
+            "low": 0.8153505692649703,
+            "method": "wilson"
+          },
+          "recall": 0.9774688398849473,
+          "recall_ci": {
+            "high": 0.9815520918644338,
+            "low": 0.9725071173482474,
+            "method": "wilson"
+          },
+          "threshold": 0.3645872199057667
+        }
+      ],
+      "pr_auc": 0.9881985363771417,
+      "pr_auc_ci": {
+        "high": 0.9912515506591122,
+        "low": 0.983527198286811,
+        "method": "bootstrap-percentile"
+      },
+      "prevalence": 0.12893655159625428,
+      "roc_auc": 0.9958255285283799,
+      "roc_auc_ci": {
+        "high": 0.9969350674146457,
+        "low": 0.994492304985951,
+        "method": "bootstrap-percentile"
+      },
+      "rows": 32357,
+      "scored": 32357
+    },
+    "isolation_forest": {
+      "abstained_benign": 0,
+      "abstained_malicious": 0,
+      "benign_scores": {
+        "count": 28185,
+        "maximum": 0.5645570931552079,
+        "minimum": 0.37871535756432617,
+        "p50": 0.4169968650539237,
+        "p95": 0.4661933197563893,
+        "p99": 0.4974220645642846
+      },
+      "conservative_recall": {},
+      "detector": "isolation_forest",
+      "malicious_scores": {
+        "count": 4172,
+        "maximum": 0.7150223895808753,
+        "minimum": 0.38446625484402125,
+        "p50": 0.5624903265349712,
+        "p95": 0.682756364971766,
+        "p99": 0.7080551224255135
+      },
+      "points": [
+        {
+          "confusion": {
+            "fn": 581,
+            "fp": 249,
+            "tn": 27936,
+            "tp": 3591
+          },
+          "f1": 0.8964053919121318,
+          "f1_ci": {
+            "high": 0.9157745486237393,
+            "low": 0.8703665591395753,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.00883448642895157,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.8519021739130435,
+            "exfiltration": 0.631578947368421,
+            "password_spray": 0.8344718864950079,
+            "port_scan": 0.9473007712082262
+          },
+          "flagged_ratio": 0.11867602064468276,
+          "fpr_ci": {
+            "high": 0.00999584785775464,
+            "low": 0.007806993012942468,
+            "method": "wilson"
+          },
+          "operating_point": "OP-A as-configured",
+          "precision": 0.93515625,
+          "precision_ci": {
+            "high": 0.9425181946838593,
+            "low": 0.9269245322868153,
+            "method": "wilson"
+          },
+          "recall": 0.860738255033557,
+          "recall_ci": {
+            "high": 0.8709125704500242,
+            "low": 0.849900235707147,
+            "method": "wilson"
+          },
+          "threshold": 0.5
+        },
+        {
+          "confusion": {
+            "fn": 428,
+            "fp": 485,
+            "tn": 27700,
+            "tp": 3744
+          },
+          "f1": 0.8913224616117128,
+          "f1_ci": {
+            "high": 0.9136249810392649,
+            "low": 0.8611174436582136,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.01720773461060848,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.8960597826086957,
+            "exfiltration": 0.7368421052631579,
+            "password_spray": 0.8749343142406726,
+            "port_scan": 0.9588688946015425
+          },
+          "flagged_ratio": 0.1306981487776988,
+          "fpr_ci": {
+            "high": 0.01879305890418055,
+            "low": 0.015753996186512624,
+            "method": "wilson"
+          },
+          "operating_point": "OP-B validation-max-F1",
+          "precision": 0.8853156774651217,
+          "precision_ci": {
+            "high": 0.8945715158410047,
+            "low": 0.8753604628794988,
+            "method": "wilson"
+          },
+          "recall": 0.8974113135186961,
+          "recall_ci": {
+            "high": 0.9062558180113253,
+            "low": 0.8878356322269406,
+            "method": "wilson"
+          },
+          "threshold": 0.4878788787019247
+        }
+      ],
+      "pr_auc": 0.9564842978792417,
+      "pr_auc_ci": {
+        "high": 0.9711521122689267,
+        "low": 0.9350102681714297,
+        "method": "bootstrap-percentile"
+      },
+      "prevalence": 0.12893655159625428,
+      "roc_auc": 0.9878639641418644,
+      "roc_auc_ci": {
+        "high": 0.9909102219713292,
+        "low": 0.9842456870730286,
+        "method": "bootstrap-percentile"
+      },
+      "rows": 32357,
+      "scored": 32357
+    },
+    "statistical": {
+      "abstained_benign": 0,
+      "abstained_malicious": 0,
+      "benign_scores": {
+        "count": 28185,
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "p50": 0.0,
+        "p95": 0.0201289718136214,
+        "p99": 0.422065953251557
+      },
+      "conservative_recall": {},
+      "detector": "statistical",
+      "malicious_scores": {
+        "count": 4172,
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "p50": 1.0,
+        "p95": 1.0,
+        "p99": 1.0
+      },
+      "points": [
+        {
+          "confusion": {
+            "fn": 132,
+            "fp": 1601,
+            "tn": 26584,
+            "tp": 4040
+          },
+          "f1": 0.8233975338836237,
+          "f1_ci": {
+            "high": 0.8644691049024201,
+            "low": 0.757450309241957,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.05680326414759624,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.9789402173913043,
+            "exfiltration": 0.8947368421052632,
+            "password_spray": 0.954282711508145,
+            "port_scan": 0.9845758354755784
+          },
+          "flagged_ratio": 0.17433631053558735,
+          "fpr_ci": {
+            "high": 0.05956641026851993,
+            "low": 0.05416091206588344,
+            "method": "wilson"
+          },
+          "operating_point": "OP-A as-configured",
+          "precision": 0.7161850735685162,
+          "precision_ci": {
+            "high": 0.7278000966969556,
+            "low": 0.7042758115092511,
+            "method": "wilson"
+          },
+          "recall": 0.9683604985618408,
+          "recall_ci": {
+            "high": 0.9732560567787945,
+            "low": 0.9626032277601508,
+            "method": "wilson"
+          },
+          "threshold": 0.0
+        },
+        {
+          "confusion": {
+            "fn": 381,
+            "fp": 201,
+            "tn": 27984,
+            "tp": 3791
+          },
+          "f1": 0.9287114159725625,
+          "f1_ci": {
+            "high": 0.9504589853718204,
+            "low": 0.9047955888772742,
+            "method": "bootstrap-percentile"
+          },
+          "false_positive_rate": 0.007131452900478978,
+          "family_counts": {
+            "brute_force": 1472,
+            "exfiltration": 19,
+            "password_spray": 1903,
+            "port_scan": 778
+          },
+          "family_recall": {
+            "brute_force": 0.953125,
+            "exfiltration": 0.8947368421052632,
+            "password_spray": 0.8507619548081976,
+            "port_scan": 0.9665809768637532
+          },
+          "flagged_ratio": 0.12337361312853479,
+          "fpr_ci": {
+            "high": 0.008183213091882805,
+            "low": 0.006214024886611713,
+            "method": "wilson"
+          },
+          "operating_point": "OP-B validation-max-F1",
+          "precision": 0.9496492985971944,
+          "precision_ci": {
+            "high": 0.9560107675055937,
+            "low": 0.9424232762363541,
+            "method": "wilson"
+          },
+          "recall": 0.9086768935762224,
+          "recall_ci": {
+            "high": 0.9170462041030627,
+            "low": 0.8995556792842974,
+            "method": "wilson"
+          },
+          "threshold": 0.5362555131313308
+        }
+      ],
+      "pr_auc": 0.9532069650906482,
+      "pr_auc_ci": {
+        "high": 0.9671937918462863,
+        "low": 0.9335336171238758,
+        "method": "bootstrap-percentile"
+      },
+      "prevalence": 0.12893655159625428,
+      "roc_auc": 0.9812741532243731,
+      "roc_auc_ci": {
+        "high": 0.9860545325827911,
+        "low": 0.9764125754038979,
+        "method": "bootstrap-percentile"
+      },
+      "rows": 32357,
+      "scored": 32357
+    }
+  },
+  "examples_at_fusion_op_b": {
+    "false_negatives": [
+      {
+        "family": "password_spray",
+        "features": {
+          "bytes_received_5m": 75974,
+          "bytes_sent_5m": 24655,
+          "connection_count_1m": 1,
+          "connection_count_5m": 2,
+          "day_of_week": 6,
+          "event_rate": 1.0,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 1,
+          "hour_of_day": 5,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 2,
+          "unique_destination_ports_5m": 2,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 4
+        },
+        "host_id": "lab-host-01",
+        "score": 0.19389789939919044,
+        "window_end": "2026-06-21T05:56:48.466258+00:00"
+      },
+      {
+        "family": "password_spray",
+        "features": {
+          "bytes_received_5m": 173356,
+          "bytes_sent_5m": 27906,
+          "connection_count_1m": 1,
+          "connection_count_5m": 5,
+          "day_of_week": 6,
+          "event_rate": 1.4,
+          "failed_logins_1m": 1,
+          "failed_logins_5m": 1,
+          "hour_of_day": 5,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 1,
+          "unique_destination_ports_5m": 2,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 3
+        },
+        "host_id": "lab-host-01",
+        "score": 0.20962846973562327,
+        "window_end": "2026-06-21T05:45:50.253509+00:00"
+      },
+      {
+        "family": "password_spray",
+        "features": {
+          "bytes_received_5m": 22352,
+          "bytes_sent_5m": 5147,
+          "connection_count_1m": 0,
+          "connection_count_5m": 3,
+          "day_of_week": 6,
+          "event_rate": 1.4,
+          "failed_logins_1m": 1,
+          "failed_logins_5m": 1,
+          "hour_of_day": 6,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 3,
+          "unique_destination_ports_5m": 2,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 5
+        },
+        "host_id": "lab-host-02",
+        "score": 0.22727599411767702,
+        "window_end": "2026-06-21T06:31:39.109734+00:00"
+      },
+      {
+        "family": "port_scan",
+        "features": {
+          "bytes_received_5m": 113176,
+          "bytes_sent_5m": 56717,
+          "connection_count_1m": 3,
+          "connection_count_5m": 5,
+          "day_of_week": 4,
+          "event_rate": 1.4,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 0,
+          "hour_of_day": 1,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 2,
+          "unique_destination_ports_5m": 3,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 4
+        },
+        "host_id": "lab-host-05",
+        "score": 0.23101036744068276,
+        "window_end": "2026-06-19T01:16:12.102258+00:00"
+      },
+      {
+        "family": "password_spray",
+        "features": {
+          "bytes_received_5m": 75104,
+          "bytes_sent_5m": 23322,
+          "connection_count_1m": 1,
+          "connection_count_5m": 3,
+          "day_of_week": 6,
+          "event_rate": 1.2,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 1,
+          "hour_of_day": 9,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 2,
+          "unique_destination_ports_5m": 2,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 4
+        },
+        "host_id": "lab-host-01",
+        "score": 0.23276131916005324,
+        "window_end": "2026-06-21T09:14:07.128387+00:00"
+      }
+    ],
+    "false_positives": [
+      {
+        "family": "benign",
+        "features": {
+          "bytes_received_5m": 6116833,
+          "bytes_sent_5m": 6851,
+          "connection_count_1m": 0,
+          "connection_count_5m": 6,
+          "day_of_week": 6,
+          "event_rate": 1.8,
+          "failed_logins_1m": 1,
+          "failed_logins_5m": 2,
+          "hour_of_day": 10,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 1,
+          "unique_destination_ports_5m": 4,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 4
+        },
+        "host_id": "lab-host-03",
+        "score": 0.6376632623443916,
+        "window_end": "2026-06-21T10:31:27.271562+00:00"
+      },
+      {
+        "family": "benign",
+        "features": {
+          "bytes_received_5m": 4705279,
+          "bytes_sent_5m": 72469,
+          "connection_count_1m": 0,
+          "connection_count_5m": 3,
+          "day_of_week": 6,
+          "event_rate": 1.0,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 0,
+          "hour_of_day": 21,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 2,
+          "unique_destination_ports_5m": 1,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 3
+        },
+        "host_id": "lab-host-01",
+        "score": 0.6140827542680807,
+        "window_end": "2026-06-21T21:54:44.736605+00:00"
+      },
+      {
+        "family": "benign",
+        "features": {
+          "bytes_received_5m": 4851970,
+          "bytes_sent_5m": 7401,
+          "connection_count_1m": 0,
+          "connection_count_5m": 3,
+          "day_of_week": 4,
+          "event_rate": 0.8,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 0,
+          "hour_of_day": 9,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 1,
+          "unique_destination_ports_5m": 3,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 2
+        },
+        "host_id": "lab-host-01",
+        "score": 0.6012858352144025,
+        "window_end": "2026-06-19T09:46:08.171589+00:00"
+      },
+      {
+        "family": "benign",
+        "features": {
+          "bytes_received_5m": 4705279,
+          "bytes_sent_5m": 72469,
+          "connection_count_1m": 1,
+          "connection_count_5m": 3,
+          "day_of_week": 6,
+          "event_rate": 0.6,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 0,
+          "hour_of_day": 21,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 0,
+          "unique_destination_ports_5m": 1,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 1
+        },
+        "host_id": "lab-host-01",
+        "score": 0.5921535676551448,
+        "window_end": "2026-06-21T21:53:03.981148+00:00"
+      },
+      {
+        "family": "benign",
+        "features": {
+          "bytes_received_5m": 235422,
+          "bytes_sent_5m": 349530,
+          "connection_count_1m": 0,
+          "connection_count_5m": 6,
+          "day_of_week": 4,
+          "event_rate": 1.8,
+          "failed_logins_1m": 0,
+          "failed_logins_5m": 0,
+          "hour_of_day": 10,
+          "process_spawn_count_5m": 0,
+          "successful_logins_5m": 3,
+          "unique_destination_ports_5m": 5,
+          "unique_processes_5m": 0,
+          "unique_source_ips_5m": 4
+        },
+        "host_id": "lab-host-01",
+        "score": 0.5898189628532348,
+        "window_end": "2026-06-19T10:12:19.497918+00:00"
+      }
+    ]
+  },
+  "freeze_sha256": "c48c3cb6ac7f320dd23c6ad7870be9c2c7f23e2eb0bee6877c0dfe37141bc2a2",
+  "incidents": {
+    "autoencoder": {
+      "OP-A as-configured": {
+        "attacks": 35,
+        "delay_max_seconds": 38.034457,
+        "delay_mean_seconds": 8.62703482857143,
+        "delay_median_seconds": 6.221668,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-B validation-max-F1": {
+        "attacks": 35,
+        "delay_max_seconds": 47.334403,
+        "delay_mean_seconds": 11.91521677142857,
+        "delay_median_seconds": 8.974504,
+        "detected": 35,
+        "detection_rate": 1.0
+      }
+    },
+    "fusion": {
+      "OP-A as-configured": {
+        "attacks": 35,
+        "delay_max_seconds": 50.018169,
+        "delay_mean_seconds": 14.36251257142857,
+        "delay_median_seconds": 10.765034,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-B validation-max-F1": {
+        "attacks": 35,
+        "delay_max_seconds": 60.703394,
+        "delay_mean_seconds": 17.37113002857143,
+        "delay_median_seconds": 12.079458,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-C block": {
+        "attacks": 35,
+        "delay_max_seconds": 26.847105,
+        "delay_mean_seconds": 8.673916485714287,
+        "delay_median_seconds": 6.760771,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-C isolate": {
+        "attacks": 35,
+        "delay_max_seconds": 38.773321,
+        "delay_mean_seconds": 11.93728197142857,
+        "delay_median_seconds": 7.580308,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-C rate_limit": {
+        "attacks": 35,
+        "delay_max_seconds": 25.655067,
+        "delay_mean_seconds": 6.189959057142856,
+        "delay_median_seconds": 4.391439,
+        "detected": 35,
+        "detection_rate": 1.0
+      }
+    },
+    "isolation_forest": {
+      "OP-A as-configured": {
+        "attacks": 35,
+        "delay_max_seconds": 107.326324,
+        "delay_mean_seconds": 38.12379334285714,
+        "delay_median_seconds": 33.974528,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-B validation-max-F1": {
+        "attacks": 35,
+        "delay_max_seconds": 77.435098,
+        "delay_mean_seconds": 29.187267142857145,
+        "delay_median_seconds": 27.752612,
+        "detected": 35,
+        "detection_rate": 1.0
+      }
+    },
+    "statistical": {
+      "OP-A as-configured": {
+        "attacks": 35,
+        "delay_max_seconds": 42.730237,
+        "delay_mean_seconds": 8.172150085714286,
+        "delay_median_seconds": 5.073466,
+        "detected": 35,
+        "detection_rate": 1.0
+      },
+      "OP-B validation-max-F1": {
+        "attacks": 35,
+        "delay_max_seconds": 120.994102,
+        "delay_mean_seconds": 19.49847132352941,
+        "delay_median_seconds": 13.280308000000002,
+        "detected": 34,
+        "detection_rate": 0.9714285714285714
+      }
+    }
+  },
+  "independent": true,
+  "ledger_status": "first",
+  "partition": "TEST",
+  "scores_sha256": "081e5a30abec98af7e23548a3fcae91ff812d4e95bed9b09b9ea02217d5b4e65",
+  "stage": "locked-test"
+}

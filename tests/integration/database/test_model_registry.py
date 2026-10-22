@@ -232,16 +232,24 @@ async def test_invalid_artifact_blocks_activation_and_runtime_without_fallback(
         await RuntimeDetector.load_active(registry, model_name=KEY.model_name)
 
 
-@pytest.mark.parametrize(("schema", "preprocessing"), [("2.0", "iforest-1.0"), ("1.0", "unknown")])
+@pytest.mark.parametrize(
+    ("schema", "preprocessing", "error"),
+    [
+        ("9.0", "iforest-1.0", CompatibilityError),  # a feature set the runtime lacks
+        ("1.0", "unknown", CompatibilityError),
+        ("2.0", "iforest-1.0", IntegrityError),  # a supported set the artifact is not on
+    ],
+)
 async def test_compatibility_rejected_before_upload(
     registry: ModelRegistry,
     storage: MemoryStorage,
     trained_model: TrainingResult,
     schema: str,
     preprocessing: str,
+    error: type[Exception],
 ) -> None:
     await reserve(registry, trained_model, schema=schema, preprocessing=preprocessing)
-    with pytest.raises(CompatibilityError):
+    with pytest.raises(error):
         await seal(registry, trained_model)
     assert storage.objects == {}
     assert (await registry.get_version(KEY)).artifact_checksum is None
@@ -434,7 +442,9 @@ async def test_runtime_compatibility_is_checked_again_before_activation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     await candidate(registry, trained_model)
-    monkeypatch.setattr("packages.model_registry.isolation_forest.FEATURE_SET_VERSION", "2.0")
+    monkeypatch.setattr(
+        "packages.model_registry.isolation_forest.SUPPORTED_FEATURE_SCHEMA_VERSIONS", ("2.0",)
+    )
     with pytest.raises(CompatibilityError):
         await registry.activate_version(KEY, audit=AUDIT)
     assert (await registry.get_version(KEY)).status == ModelStatus.CANDIDATE

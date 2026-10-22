@@ -1,0 +1,110 @@
+{
+  "controls": {
+    "duplicates": "exact-duplicate groups never span FIT and CAL; later days may repeat earlier flows (reported as overlap)",
+    "labels_in_features": "the label is a separate array",
+    "session": "UNVERIFIED: this edition has no flow, session or address ids",
+    "temporal": "day boundary: fit Monday, validation Tuesday-Wednesday, test Thursday-Friday; row order within a day is unknown"
+  },
+  "dataset_id": "cicids2017",
+  "duplicate_overlap": {
+    "FIT->CAL": 0,
+    "FIT->TEST": 3646,
+    "FIT->VAL": 2179,
+    "VAL->TEST": 58991
+  },
+  "excluded": {
+    "nonfinite:BENIGN": 1777,
+    "nonfinite:Bot": 10,
+    "nonfinite:DDoS": 2,
+    "nonfinite:DoS Hulk": 949,
+    "nonfinite:FTP-Patator": 3,
+    "nonfinite:Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": 34,
+    "nonfinite:Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": 371,
+    "nonfinite:Friday-WorkingHours-Morning.pcap_ISCX.csv": 122,
+    "nonfinite:Monday-WorkingHours.pcap_ISCX.csv": 437,
+    "nonfinite:PortScan": 126,
+    "nonfinite:Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": 207,
+    "nonfinite:Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": 135,
+    "nonfinite:Tuesday-WorkingHours.pcap_ISCX.csv": 264,
+    "nonfinite:Wednesday-workingHours.pcap_ISCX.csv": 1297
+  },
+  "method": "day-temporal: monday(fit/cal) | tuesday+wednesday(val) | thursday+friday(test)",
+  "partitions": {
+    "CAL": {
+      "binary_counts": {
+        "benign": 52949,
+        "malicious": 0
+      },
+      "family_counts": {
+        "benign": 52949
+      },
+      "row_ids_sha256": "c6e2d9fefce97f4eef57b3dacd8cf7588311fab6346b11b6ca0b5357b997fd77",
+      "rows": 52949,
+      "source_counts": {
+        "Monday-WorkingHours.pcap_ISCX.csv": 52949
+      },
+      "use": "autoencoder checkpoint selection and threshold"
+    },
+    "FIT": {
+      "binary_counts": {
+        "benign": 476532,
+        "malicious": 0
+      },
+      "family_counts": {
+        "benign": 476532
+      },
+      "row_ids_sha256": "f95403dbf341cbbfed5a489f64c128722bc665f3f6b6fd1c10fbc96b3d4ee0d2",
+      "rows": 476532,
+      "source_counts": {
+        "Monday-WorkingHours.pcap_ISCX.csv": 476532
+      },
+      "use": "fit of detectors and preprocessing"
+    },
+    "TEST": {
+      "binary_counts": {
+        "benign": 870343,
+        "malicious": 291001
+      },
+      "family_counts": {
+        "benign": 870343,
+        "bot": 1956,
+        "ddos": 128025,
+        "infiltration": 36,
+        "portscan": 158804,
+        "web_attack": 2180
+      },
+      "row_ids_sha256": "340febdaab90b5dd691410012209d1bc97540d94229f515c7bd3bc01b3f608c6",
+      "rows": 1161344,
+      "source_counts": {
+        "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": 225711,
+        "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": 286096,
+        "Friday-WorkingHours-Morning.pcap_ISCX.csv": 190911,
+        "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": 288395,
+        "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": 170231
+      },
+      "use": "locked test, read once"
+    },
+    "VAL": {
+      "binary_counts": {
+        "benign": 871496,
+        "malicious": 265555
+      },
+      "family_counts": {
+        "benign": 871496,
+        "brute_force": 13832,
+        "dos": 251712,
+        "heartbleed": 11
+      },
+      "row_ids_sha256": "4b72390f316ddfd13490da6eca38413e54cc2ff956d5abd35bee127bc529d1a1",
+      "rows": 1137051,
+      "source_counts": {
+        "Tuesday-WorkingHours.pcap_ISCX.csv": 445645,
+        "Wednesday-workingHours.pcap_ISCX.csv": 691406
+      },
+      "use": "operating points"
+    }
+  },
+  "seed": 20261005,
+  "split_sha256": "a3b28db5a26f3ab6c783022a0427d4816096d4d4a1ad1a57e75c1d9effb8b7ed",
+  "split_version": "split-v1"
+}

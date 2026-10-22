@@ -31,6 +31,7 @@ from tests.unit.detection.samples import sample
 from tests.unit.detection.test_service import FAST_RETRY, PARTITION, record_of
 from tests.unit.fusion.helpers import (
     MemoryFusionStore,
+    MemoryScoreHistory,
     policy,
     results,
     signals,
@@ -57,7 +58,7 @@ def test_default_strict_policy_fuses_statistical_warmup() -> None:
     result = fuse(sample(1), warmup_signals((0.8, 0.6)), policy())
 
     assert result.policy.mode == "strict"
-    assert result.policy.algorithm == "weighted-mean-v2"
+    assert result.policy.algorithm == "weighted-mean-v3"
     assert result.stat_score is None
     assert result.degraded is True
     assert result.missing_detectors == ("statistical",)
@@ -90,11 +91,17 @@ def test_strict_policy_still_refuses_genuine_detector_failures(reason: str) -> N
 
 def test_historical_v1_policy_keeps_its_original_semantics() -> None:
     """Stored v1 evidence stays valid; v1 strict still refused warm-up."""
-    v1 = FusionPolicy.model_validate({**policy().model_dump(), "algorithm": "weighted-mean-v1"})
+    v1 = FusionPolicy.model_validate(
+        {**policy().model_dump(), "algorithm": "weighted-mean-v1", "levels": None}
+    )
     with pytest.raises(DetectorUnavailableError):
         fuse(sample(1), warmup_signals(), v1)
     v1_degraded = FusionPolicy.model_validate(
-        {**policy(fusion_mode="degraded").model_dump(), "algorithm": "weighted-mean-v1"}
+        {
+            **policy(fusion_mode="degraded").model_dump(),
+            "algorithm": "weighted-mean-v1",
+            "levels": None,
+        }
     )
     stored = fuse(sample(1), warmup_signals(), v1_degraded)
     assert "STATISTICAL_WARMUP" not in stored.reason_codes
@@ -132,7 +139,9 @@ def fusion_runtime(
         "autoencoder": PerVectorDetector("autoencoder"),  # type: ignore[dict-item]
         "statistical": stat,  # type: ignore[dict-item]
     }
-    return FusionRuntime(policy(), detectors, store=store, metrics=metrics), stat
+    return FusionRuntime(
+        policy(), detectors, store=store, metrics=metrics, history=MemoryScoreHistory()
+    ), stat
 
 
 async def test_strict_runtime_counts_warmup_separately_from_failures() -> None:

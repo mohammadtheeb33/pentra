@@ -1,0 +1,117 @@
+{
+  "controls": {
+    "labels_in_features": "vectors are computed from events only; labels attach after",
+    "session": "each injected attack is a group; later partitions drop seen groups",
+    "temporal": "window_end and known_at strictly before each cutoff; 600 s embargo",
+    "vectors_sha256:CAL": "faac31257fa690b912fe15f482b4633593071b1dfac4111d2d806ac988b7e9c7",
+    "vectors_sha256:TEST": "6c8a5641f35e3112a311f6ef723d76c630e16e2dc53a7c8c7b7d8c65e6e7a9e7",
+    "vectors_sha256:TRAIN": "9d60bd3eff2e20e2a1e67549b40cb08ee7ce5d0f32e1aebf8ac895d3817501da",
+    "vectors_sha256:VAL": "7b37ae89f0ef942deae7f4f03052fd344e70223a29fd232b6505d4eb9e4fc3bd"
+  },
+  "dataset_id": "adis_lab_v2",
+  "duplicate_overlap": {},
+  "excluded": {
+    "embargo_or_known_at": 281,
+    "group_purged:CAL": 0,
+    "group_purged:TEST": 0,
+    "group_purged:VAL": 0
+  },
+  "method": "chronological 10/3/4/4 days, 600 s embargo, known_at cutoff, attack-group purge",
+  "partitions": {
+    "CAL": {
+      "binary_counts": {
+        "benign": 40012,
+        "malicious": 4006
+      },
+      "family_counts": {
+        "benign": 40012,
+        "brute_force": 1067,
+        "exfiltration": 88,
+        "password_spray": 512,
+        "port_scan": 2339
+      },
+      "row_ids_sha256": "ca920a7dae9def8f8303e70278c2d354e4a72b1a4a800c1b74808582eae51c3a",
+      "rows": 44018,
+      "source_counts": {
+        "lab-host-01": 11050,
+        "lab-host-02": 8829,
+        "lab-host-03": 7862,
+        "lab-host-04": 8078,
+        "lab-host-05": 8199
+      },
+      "use": "AE checkpoint selection and threshold (benign rows)"
+    },
+    "TEST": {
+      "binary_counts": {
+        "benign": 53104,
+        "malicious": 4059
+      },
+      "family_counts": {
+        "benign": 53104,
+        "brute_force": 1330,
+        "exfiltration": 162,
+        "password_spray": 792,
+        "port_scan": 1775
+      },
+      "row_ids_sha256": "a443760f2fff64175d4581a033b801c868598a804b3375cc615877d98e27cc34",
+      "rows": 57163,
+      "source_counts": {
+        "lab-host-01": 14237,
+        "lab-host-02": 11007,
+        "lab-host-03": 10252,
+        "lab-host-04": 10907,
+        "lab-host-05": 10760
+      },
+      "use": "locked test, read once"
+    },
+    "TRAIN": {
+      "binary_counts": {
+        "benign": 133104,
+        "malicious": 6780
+      },
+      "family_counts": {
+        "benign": 133104,
+        "brute_force": 2871,
+        "exfiltration": 448,
+        "password_spray": 1667,
+        "port_scan": 1794
+      },
+      "row_ids_sha256": "d2239cb3fa95e498b884d130ad41075884cb56e74b9ba94052407dac8a111e47",
+      "rows": 139884,
+      "source_counts": {
+        "lab-host-01": 35529,
+        "lab-host-02": 27229,
+        "lab-host-03": 25669,
+        "lab-host-04": 25661,
+        "lab-host-05": 25796
+      },
+      "use": "IF fit (all rows) and AE fit (benign rows)"
+    },
+    "VAL": {
+      "binary_counts": {
+        "benign": 52777,
+        "malicious": 4867
+      },
+      "family_counts": {
+        "benign": 52777,
+        "brute_force": 1812,
+        "exfiltration": 209,
+        "password_spray": 1008,
+        "port_scan": 1838
+      },
+      "row_ids_sha256": "ceb71345aead4198befd65a54aff98b0c8b5d5d204cd834fb3e0080a1aebe28d",
+      "rows": 57644,
+      "source_counts": {
+        "lab-host-01": 14616,
+        "lab-host-02": 11028,
+        "lab-host-03": 10711,
+        "lab-host-04": 10833,
+        "lab-host-05": 10456
+      },
+      "use": "operating points, detector comparison, tier calibration"
+    }
+  },
+  "seed": null,
+  "split_sha256": "f5e388faf1954ad8daea9bbf449be2ae144aa2de593f6a526f27775e425f9fd0",
+  "split_version": "split-v1"
+}

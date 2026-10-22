@@ -1,4 +1,4 @@
-# ADIS Python services (api, normalizer); the command picks the service.
+# ADIS Python services (api, normalizer, agent...); the command picks the service.
 #
 # Build from the repository root (docker compose --profile app build, or
 #   docker build -f infrastructure/docker/Dockerfile -t adis-python:local .).
@@ -20,6 +20,10 @@ FROM python:3.12-slim
 ENV PATH=/opt/adis/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
+# libpcap lets the agent's live capture collector open an interface it is authorized to use.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpcap0.8 \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 adis \
     && useradd --system --uid 10001 --gid adis --home-dir /app --shell /usr/sbin/nologin adis
 COPY --from=build /opt/adis /opt/adis

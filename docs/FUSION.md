@@ -38,7 +38,8 @@ the complete bounded component result, result ID, exact model identity, score or
 explicit unavailability reason.
 
 **`adis.anomalies` carries only final results**: `detector.anomaly_fused`, event
-version 1, published by the fusion worker (ADIS-P2-012). The standalone IF, statistical
+version 2 for levelled results (version 1 for `weighted-mean-v1`/`v2`), published by the
+fusion worker (ADIS-P2-012). The standalone IF, statistical
 and AE modes publish their independent component events (`detector.*_scored`) on
 **`adis.detector.scores`**, which is diagnostic only: no later stage may treat a
 component score as a final anomaly. Consumers of `adis.anomalies` still check the
@@ -67,8 +68,8 @@ check this invariant. The complete policy and actual effective weights are persi
 
 ## Strict and degraded policies
 
-`FUSION_MODE=strict` is the default. Under the default algorithm `weighted-mean-v2`
-every detector must return a valid score **or an expected abstention**. The only
+`FUSION_MODE=strict` is the default. Under the default algorithm `weighted-mean-v3` (whose
+availability rules are those of `weighted-mean-v2`) every detector must return a valid score **or an expected abstention**. The only
 expected abstention is statistical warm-up (`insufficient_history`: a host with fewer
 than `STATISTICAL_MIN_HISTORY` spaced samples). A new host is therefore scored at once
 by IF and AE, with the statistical weight renormalized away (defaults: IF 0.5, AE 0.5,
@@ -120,6 +121,71 @@ be classified as `inference_failed`, counted and recorded as absent in degraded 
 a returned invalid result is always rejected. Unexpected programming exceptions stop
 processing. Degradation never bypasses final-result persistence: PostgreSQL is mandatory.
 
+## Detection levels and dynamic thresholds
+
+pentra.pdf §3 step 4 classifies the final score into levels with dynamic thresholds.
+Under the default algorithm `weighted-mean-v3` (the `v2` score, unchanged, plus a level)
+every result carries `detection_level` and its `level_evidence`
+([`packages/fusion/levels.py`](../packages/fusion/levels.py), `adaptive-quantile-v1`).
+
+| Level | Base start (`DETECTION_LEVEL_*`) | Specified action (taken by the rule policy, Phase 3) |
+|---|---|---|
+| `none` | below 0.3 | none |
+| `low` | 0.3 | log and monitor |
+| `medium` | 0.5 | enhanced monitoring and access restriction (`rate_limit`) |
+| `high` | 0.7 | IP block (`block`) |
+| `critical` | 0.9 | isolation (`isolate`) |
+
+Starts are inclusive, like the response policy bands. The specification also pairs high
+with isolation and critical with honeypots and forensics; a recommendation is one action
+behind one safety gate ([RESPONSE_POLICY.md](RESPONSE_POLICY.md)), and deception stays
+opt-in.
+
+**Adaptation.** "Fixed thresholds fail when network patterns change": the starts move
+with the host's own context, within bounds.
+
+1. **History.** The host's earlier final scores under the same `fusion_version`, read
+   causally from `anomaly_results` (observed before the current vector, whose source
+   event was received before the current one) in one round trip of index range scans
+   (`packages/database/repositories/score_history.py`): half of
+   `DETECTION_LEVEL_MAX_SAMPLES` for the latest `DETECTION_LEVEL_HOST_HOURS`, the other
+   half spread over the same UTC hour today and on each of the
+   `DETECTION_LEVEL_HOST_HOUR_DAYS` earlier days. Scores at or above the base `high`
+   start are excluded: an ongoing attack is never learned as normal.
+2. **Context.** The same UTC hour over the last `HOST_HOUR_DAYS` days if it has
+   `MIN_HOST_HOUR_SAMPLES` scores (a host busy every night at 02:00 is judged against its
+   nights); else the last `HOST_HOURS` with `MIN_HOST_SAMPLES` scores; else **base**
+   (warm-up: the base starts, no shift). There is no network-wide context: one noisy
+   host would raise every host's starts, and it would cost a large query per vector
+   (OD-40).
+3. **Shift.** `q` = the `DETECTION_LEVEL_QUANTILE` (0.95) of the context's scores;
+   `offset = clamp(q + MARGIN − low, −MAX_LOWER, +MAX_RAISE)` (defaults 0.05, 0.05,
+   0.15). Each start `t` becomes `t + offset × (1 − t) / (1 − low)`: the low start moves
+   by exactly the offset, higher starts proportionally less, order is kept and every
+   start stays in (0, 1). With the defaults the critical start moves by at most 0.021.
+
+A host whose routine scores reach 0.45 gets starts 0.45 / 0.607 / 0.764 / 0.921: its
+routine 0.42 is `none` instead of `low`, its 0.55 `low` instead of `medium`, and a
+critical score stays critical. A quiet host gets starts lowered by at most 0.05.
+
+**Evidence.** `level_evidence` records the context (`host_hour`, `host`, `base`), the
+hour, how many samples were read and used, the quantile, the offset, the four shifted
+starts and a SHA-256 of the samples read. Validation recomputes the offset and starts
+from the policy, and the level from the starts and the final score; a forged level or
+threshold is refused. The level policy is part of `FusionPolicy`, hence of
+`fusion_version`: changing a `DETECTION_LEVEL_*` value starts a new scoring version
+whose hosts warm up again. The first committed result keeps its level on replay.
+
+**Failures.** A score-history outage is transient (retried before anything is saved,
+never replaced by base starts); an invalid stored score quarantines the input
+(`history_integrity_failure`).
+
+**Compatibility.** `weighted-mean-v1`/`v2` results have no level; they keep validating,
+serialize exactly as before and keep their `fusion_version`. Levelled results are
+`detector.anomaly_fused` **version 2**; the immune engine accepts versions 1 and 2.
+`anomaly_results.detection_level` holds the level (NULL for earlier results), checked
+against the payload.
+
 ## Explainability and confidence
 
 `FUSION_HIGH_SCORE` defaults to 0.7. Each positively weighted available score at or above
@@ -139,9 +205,9 @@ null until a later explicitly versioned contract can justify it.
 ## Policy version, model traceability and identity
 
 `fusion_version` is `<operator revision>:<full SHA-256 of canonical policy JSON>`.
-The JSON includes the algorithm revision (`weighted-mean-v2`; `weighted-mean-v1`
-remains valid for earlier evidence), weights, availability mode and explanation
-threshold. Any behavior change therefore changes the version; worker
+The JSON includes the algorithm revision (`weighted-mean-v3`; `weighted-mean-v1` and
+`v2` remain valid for earlier evidence), weights, availability mode, explanation
+threshold and, for `v3`, the level policy. Any behavior change therefore changes the version; worker
 port/group changes do not. Change `FUSION_POLICY_REVISION` for a deliberate new scoring
 pass under otherwise unchanged behavior. Future formula/reason changes must increment
 the algorithm revision.
@@ -176,6 +242,7 @@ Alembic revision `d8f7a6b5c4e3`, after `c29a471f0d62`, creates private
 | `feature_schema_version`, `fusion_version` | Input and fusion behavior versions. |
 | `if_score`, `ae_score`, `stat_score`, `final_score` | Nullable absent component scores; mandatory finite bounded final score. |
 | `confidence` | Reserved null; no confidence claim. |
+| `detection_level` | Level under dynamic thresholds (`none` … `critical`, `weighted-mean-v3`); NULL for earlier algorithms; a CHECK keeps it equal to the payload's value (migration `26057945f6eb`). |
 | `degraded`, `missing_detectors`, `reason_codes` | Explicit availability and bounded explanations. |
 | `effective_weights`, `model_versions` | Exact arithmetic and detector identities, JSONB. |
 | `payload` | Complete final result evidence, including policy, input fingerprint and component snapshots. |
@@ -237,7 +304,10 @@ database and Kafka, plus policy-appropriate runtime dependencies. Per-host histo
 insufficiency is a result/strict-processing outcome, not a global health probability.
 
 Metrics use a per-instance registry: `adis_anomalies_total` (delivery outcomes/replays),
-`adis_detection_latency_seconds`, `adis_model_inference_seconds{detector}`,
+`adis_detection_latency_seconds` (dequeue to acknowledged final event, buckets around the
+150 ms target of pentra.pdf §3), `adis_fusion_stage_seconds{stage}` (`find`, `detect`,
+`score_history`, `save`, `publish`, `mark_published`, retries included),
+`adis_model_inference_seconds{detector}`,
 `adis_fusion_degraded_total`, `adis_fusion_detector_failures_total{detector,reason}`
 (reason `history_retry` counts statistical history outages being retried),
 `adis_fusion_statistical_warmup_total`, `adis_fusion_quarantined_total{reason}`,

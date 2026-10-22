@@ -1,0 +1,91 @@
+# ADIS centralized flow collector (NetFlow v5/v9, IPFIX; sFlow optional).
+#   .\.venv\Scripts\adis-flow-collector.exe --config config\flow_collector.toml
+#
+# Collect only from network devices you own or are explicitly authorized to monitor.
+# The collector receives what exporters send to it. It never scans, contacts or reconfigures
+# a device, never inspects packet contents and never changes the Windows firewall.
+
+gateway_url = "http://127.0.0.1:8000/api/security-event"   # batch endpoint is derived from it
+request_timeout_seconds = 15
+require_published = true          # delivered = the gateway confirms Kafka stored the flow
+
+# Buffering and delivery to the gateway.
+max_pending_flows = 50000         # bounded queue; when full, reading pauses (backpressure)
+batch_size = 500
+batch_max_wait_seconds = 1.0
+retry_initial_seconds = 2
+retry_max_seconds = 30
+shutdown_timeout_seconds = 30
+undelivered_file = ".adis/flow_collector_undelivered.jsonl"
+
+dedup_cache_size = 200000         # recently seen event_uids (duplicate exports are skipped)
+reorder_window_records = 10000    # NetFlow v5 / IPFIX sequence numbers
+reorder_window_packets = 100      # NetFlow v9 sequence numbers
+exporter_stale_after_seconds = 300
+
+status_file = ".adis/flow_collector_status.json"
+status_interval_seconds = 10
+
+[listen]
+# 127.0.0.1 = this computer only (local tests with adis-flow-simulate). For real exporters use
+# the IP of the approved management/monitoring interface, set allow_non_loopback = true, and
+# have an administrator allow UDP to this port from the exporter addresses only.
+address = "127.0.0.1"
+netflow_port = 2055               # NetFlow v5/v9 and IPFIX
+# sflow_port = 6343               # optional sFlow v5; leave commented to keep it off
+allow_non_loopback = false
+
+[goflow2]
+# Decoder. Get it once with: deploy\goflow2\windows\goflow2-setup.ps1
+executable = ".adis/goflow2/goflow2-2.2.7-windows-amd64.exe"
+mapping_file = "deploy/goflow2/adis-mapping.yaml"
+metrics_address = "127.0.0.1:18080"   # GoFlow2 metrics/health; loopback only
+workers = 2
+queue_size = 100000               # packets GoFlow2 may queue; beyond that it drops and counts
+
+# --- Authorized exporters --------------------------------------------------------------------
+# Records from any address not listed here are counted and refused.
+#
+# The four entries below are the SYNTHETIC lab exporters of adis-flow-simulate (loopback
+# addresses of this computer). Replace them with your real devices, for example:
+#
+# [[exporters]]
+# id = "core-sw-building-a"        # used as hostname / exporter_id
+# address = "10.0.0.2"             # source IP of its exports
+# type = "switch"                  # router | switch | firewall | other
+# site = "Building A"
+# authorization = "Approved by <name>, network operations, <date>"
+# sampling_interval = 1000         # only if the device does not announce its sampling
+# synthetic = false                # true only for simulated exporters (test data)
+
+[[exporters]]
+id = "lab-edge-router"
+address = "127.0.0.11"
+type = "router"
+site = "SYNTHETIC lab - internet edge"
+authorization = "Simulated exporter (adis-flow-simulate)"
+synthetic = true
+
+[[exporters]]
+id = "lab-core-switch"
+address = "127.0.0.12"
+type = "switch"
+site = "SYNTHETIC lab - core"
+authorization = "Simulated exporter (adis-flow-simulate)"
+synthetic = true
+
+[[exporters]]
+id = "lab-branch-firewall"
+address = "127.0.0.13"
+type = "firewall"
+site = "SYNTHETIC lab - branch"
+authorization = "Simulated exporter (adis-flow-simulate)"
+synthetic = true
+
+[[exporters]]
+id = "lab-access-router"
+address = "127.0.0.14"
+type = "router"
+site = "SYNTHETIC lab - building B"
+authorization = "Simulated exporter (adis-flow-simulate)"
+synthetic = true

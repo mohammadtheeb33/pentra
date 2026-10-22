@@ -142,9 +142,9 @@ async def test_events_are_routed_to_their_telemetry_topics() -> None:
     client = await _published(events)
 
     assert sorted(record.topic for record in client.sent) == [
-        "adis.auth.events",
-        "adis.network.events",
-        "adis.system.events",
+        "auth_events",
+        "network_flows",
+        "system_logs",
     ]
 
 

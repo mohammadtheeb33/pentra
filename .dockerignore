@@ -32,3 +32,8 @@ ml/experiments
 ml/datasets
 mlruns
 mlartifacts
+# Reference copies of other teams' Phase 1 work; omran/ holds real traffic metadata.
+muna
+omran
+phase 1
+*.pdf

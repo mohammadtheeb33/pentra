@@ -56,6 +56,8 @@ class LabelledAnomaly:
     label: str
     source: str
     source_ref: str
+    host_id: str
+    observed_at: datetime
 
 
 class LabelRepository(Repository[EventLabelRecord]):
@@ -132,7 +134,8 @@ class CalibrationRepository(Repository[DetectionCalibrationRecord]):
         """Complete (non-degraded) final results of labelled events for a fusion version.
 
         Degraded results are fused from fewer detectors and are never executable, so they
-        are not calibration samples.
+        are not calibration samples. Each sample carries its labelled host and its event's
+        occurrence time, which name its independence unit (``cp-fpr-v2``).
         """
         statement = (
             select(
@@ -142,8 +145,11 @@ class CalibrationRepository(Repository[DetectionCalibrationRecord]):
                 EventLabelRecord.label,
                 EventLabelRecord.source,
                 EventLabelRecord.source_ref,
+                EventLabelRecord.host_id,
+                SecurityEventRecord.timestamp,
             )
             .join(EventLabelRecord, EventLabelRecord.event_id == AnomalyResultRecord.event_id)
+            .join(SecurityEventRecord, SecurityEventRecord.event_id == AnomalyResultRecord.event_id)
             .where(
                 AnomalyResultRecord.fusion_version == fusion_version,
                 AnomalyResultRecord.degraded.is_(False),
@@ -166,6 +172,8 @@ class CalibrationRepository(Repository[DetectionCalibrationRecord]):
                 label=row.label,
                 source=row.source,
                 source_ref=row.source_ref,
+                host_id=row.host_id,
+                observed_at=row.timestamp,
             )
             for row in rows
         ]

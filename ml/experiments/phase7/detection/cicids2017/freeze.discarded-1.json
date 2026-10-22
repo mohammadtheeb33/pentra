@@ -1,0 +1,87 @@
+{
+  "created_at": "2026-10-04T22:15:15.776825+00:00",
+  "dataset_id": "cicids2017",
+  "dataset_manifest_sha256": "cc72396e2ad06efaa4b6709c5e9b43bda325b593b7da70c8b0488f1fe7369cda",
+  "detectors": {
+    "autoencoder": {
+      "artifacts": {
+        "autoencoder.json": "4befc8387efa727bb1fbdda5e19dc1ec69c92228d89f6741c3af2cc38fa1d18b",
+        "autoencoder.pt": "eff957a4136b9528334af9bd5df5ef746b1a571199f5dcaa122a2694f64f3097",
+        "preprocessing.json": "c539236c4be0c743cfc2b641479ca7bdba794ba76a7c3bed7000bd654ce7a67e"
+      },
+      "identity": "dataset-native ADIS-architecture autoencoder (batch 256)",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": true,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.4840985305521991
+        }
+      }
+    },
+    "fusion": {
+      "artifacts": {},
+      "identity": "ADIS fusion v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0; statistical abstains (no host history)",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": false,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.5876324110683776
+        },
+        "OP-C block": {
+          "strict": false,
+          "threshold": 0.5850530143381506
+        },
+        "OP-C isolate": {
+          "strict": false,
+          "threshold": 0.6428032626004833
+        },
+        "OP-C rate_limit": {
+          "strict": false,
+          "threshold": 0.534485827782398
+        }
+      }
+    },
+    "isolation_forest": {
+      "artifacts": {
+        "forest.json": "946d776af3a744ba35d19c42e0903577b099e26e5e3c9aa4d921ef4745ef89e1",
+        "forest.skops": "367641adbe7a4a733ae86e2f7dbe96e91762c0b3d9aa6cbc9981030d0903c262",
+        "preprocessing.json": "c539236c4be0c743cfc2b641479ca7bdba794ba76a7c3bed7000bd654ce7a67e"
+      },
+      "identity": "dataset-native IsolationForest, ADIS ForestParameters()",
+      "thresholds": {
+        "OP-A as-configured": {
+          "strict": true,
+          "threshold": 0.5
+        },
+        "OP-B validation-max-F1": {
+          "strict": false,
+          "threshold": 0.6088496687708673
+        }
+      }
+    }
+  },
+  "fusion": {
+    "secondary_subset": "TEST rows without an exact feature twin in the fit partition",
+    "version": "v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0"
+  },
+  "git_commit": "33212e845b349bb5dbc4e13d8336c7542769260d",
+  "git_dirty": true,
+  "plan": "docs/PHASE_7_EVALUATION_PLAN.md (frozen 2026-10-05)",
+  "runtime": {
+    "numpy": "2.5.3",
+    "pydantic": "2.13.5",
+    "python": "3.12.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "skops": "0.15.0",
+    "torch": "2.14.0+cpu"
+  },
+  "split_sha256": "a3b28db5a26f3ab6c783022a0427d4816096d4d4a1ad1a57e75c1d9effb8b7ed",
+  "validation_report_sha256": "b652805dfe5c79830a5da923dd154ee2bf81ed9f56ea4d70b287dcdbc1059a3b"
+}

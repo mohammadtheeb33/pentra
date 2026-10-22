@@ -71,9 +71,11 @@ def test_other_event_types_and_versions_are_refused() -> None:
     assert reason(encoded(envelope.model_copy(update={"event_type": "feature.vector"}))) == (
         "wrong_event_type"
     )
-    assert reason(encoded(envelope.model_copy(update={"event_version": 2}))) == (
-        "unsupported_version"
-    )
+    assert envelope.event_version == 2  # levelled result (fusion weighted-mean-v3)
+    for wrong in (1, 3):
+        assert reason(encoded(envelope.model_copy(update={"event_version": wrong}))) == (
+            "unsupported_version"
+        )
 
 
 @pytest.mark.parametrize(

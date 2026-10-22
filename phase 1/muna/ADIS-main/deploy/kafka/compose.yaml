@@ -1,0 +1,74 @@
+# Local single-node Apache Kafka for ADIS development (KRaft mode, no ZooKeeper).
+#
+#   docker compose -f deploy/kafka/compose.yaml up -d     start (and create topics)
+#   docker compose -f deploy/kafka/compose.yaml ps        status
+#   docker compose -f deploy/kafka/compose.yaml stop      stop, keep data
+#   docker compose -f deploy/kafka/compose.yaml down -v   remove, including stored events
+#
+# Kafka is published on 127.0.0.1:9092 only, so it is reachable from this computer and not
+# from the network. This is a development setup: one broker, replication factor 1, no TLS
+# and no authentication. Do not expose it beyond localhost.
+
+name: adis-kafka
+
+services:
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: adis-kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      # Fixed cluster ID (base64 of "ADIS-LAB-KAFKA-1") so the stored data stays valid
+      # across restarts.
+      CLUSTER_ID: QURJUy1MQUItS0FGS0EtMQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Topics are created explicitly below; a typo must fail, not create a new topic.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
+
+  # One-shot job: creates the ADIS topics once the broker is healthy, then exits.
+  # It shares the broker's network namespace, so "localhost:9092" reaches the broker.
+  kafka-init:
+    image: apache/kafka:4.3.1
+    container_name: adis-kafka-init
+    network_mode: service:kafka
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for topic in system_logs auth_events network_flows; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+            --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+volumes:
+  kafka-data:
+    name: adis-kafka-data

@@ -1,9 +1,13 @@
-"""Normalized validated contributions and authoritative final anomaly event v1."""
+"""Normalized validated contributions and the authoritative final anomaly event.
+
+The event is ``detector.anomaly_fused`` version 2 for levelled results (``weighted-mean-v3``:
+a detection level and its evidence) and version 1, unchanged, for earlier algorithms.
+"""
 
 import hashlib
 import json
 import math
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
@@ -14,6 +18,7 @@ from packages.events import EventEnvelope
 from packages.events.canonical.v1 import Identifier, UtcDatetime
 from packages.features import EventFeatureVector
 from packages.fusion.errors import InvalidDetectorResultError
+from packages.fusion.levels import DetectionLevel, LevelEvidence
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy, Score
 from packages.statistical.result import StatisticalResult
 
@@ -32,6 +37,9 @@ ReasonCode = Literal[
     "DEGRADED_MODEL_SET",
     "STATISTICAL_WARMUP",
 ]
+FINAL_EVENT_TYPE: Final = "detector.anomaly_fused"
+LEVELLED_EVENT_VERSION: Final = 2
+"""Event version of levelled results; results without a level keep version 1."""
 EXPECTED_ABSTENTIONS: frozenset[MissingReason] = frozenset({"insufficient_history"})
 """Missing reasons that are normal operation (warm-up), not detector failures."""
 
@@ -172,6 +180,8 @@ class FusionResult(BaseModel):
     model_versions: dict[DetectorName, ModelIdentity | None]
     detector_results: dict[DetectorName, Contribution]
     created_at: UtcDatetime
+    detection_level: DetectionLevel | None = None
+    level_evidence: LevelEvidence | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -215,7 +225,31 @@ class FusionResult(BaseModel):
         ) / math.fsum(self.effective_weights.values())
         if self.final_anomaly_score != expected:
             raise ValueError("final score disagrees with saved evidence")
+        if self.policy.levels is not None:
+            if self.detection_level is None or self.level_evidence is None:
+                raise ValueError("a levelled fusion result needs its level and evidence")
+            self.level_evidence.check(self.policy.levels)
+            if self.detection_level != self.level_evidence.thresholds.level(
+                self.final_anomaly_score
+            ):
+                raise ValueError("detection level disagrees with its thresholds")
+        elif self.detection_level is not None or self.level_evidence is not None:
+            raise ValueError("only levelled fusion algorithms carry a detection level")
         return self
+
+    @property
+    def event_version(self) -> int:
+        """2 for levelled results, 1 for the earlier algorithms."""
+        return LEVELLED_EVENT_VERSION if self.policy.levelled else 1
+
+    def evidence(self) -> dict[str, Any]:
+        """Canonical JSON evidence; a result without a level serializes exactly as before."""
+        if self.policy.levelled:
+            return self.model_dump(mode="json")
+        return self.model_dump(
+            mode="json",
+            exclude={"detection_level": True, "level_evidence": True, "policy": {"levels"}},
+        )
 
     @property
     def id(self) -> UUID:
@@ -226,10 +260,10 @@ class FusionResult(BaseModel):
         """The final ``detector.anomaly_fused`` event, the only kind on ``adis.anomalies``."""
         return EventEnvelope(
             event_id=self.id,
-            event_type="detector.anomaly_fused",
-            event_version=1,
+            event_type=FINAL_EVENT_TYPE,
+            event_version=self.event_version,
             timestamp=self.created_at,
             producer=producer,
             trace_id=trace_id,
-            payload={**self.model_dump(mode="json"), "id": str(self.id)},
+            payload={**self.evidence(), "id": str(self.id)},
         )

@@ -5,6 +5,7 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
 from packages.config import AssetCriticalityLevel
+from packages.fusion.levels import DetectionLevel
 
 Decision = Literal[
     "no_action",
@@ -124,6 +125,10 @@ class PolicyInput(BaseModel):
         recent_alert_count: Alerts recently raised for the same asset or source.
         memory: What immune memory reported, or ``None`` when it was not consulted
             (inputs recorded before Phase 5, memory disabled, behavior not fingerprinted).
+        detection_level: The anomaly's level under dynamic thresholds (fusion
+            ``weighted-mean-v3``), or ``None`` for anomalies of earlier fusion algorithms
+            and simulated inputs; ``baseline-rules-v2`` then derives it from
+            ``anomaly_score`` and the base level starts.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
@@ -133,6 +138,7 @@ class PolicyInput(BaseModel):
     asset_criticality: AssetCriticalityLevel
     recent_alert_count: Annotated[StrictInt, Field(ge=0, le=MAX_RECENT_ALERTS)]
     memory: MemorySignal | None = None
+    detection_level: DetectionLevel | None = None
 
     @model_validator(mode="after")
     def _memory_is_part_of_known(self) -> Self:

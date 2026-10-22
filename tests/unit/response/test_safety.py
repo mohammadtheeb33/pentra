@@ -29,6 +29,9 @@ ALLOWED_IMPORTS: Final = frozenset(
         "json",
         "math",
         "packages.config",
+        # Pure level types and thresholds (no I/O); the import-time test below proves
+        # it loads no client.
+        "packages.fusion.levels",
         "packages.response",
         "pydantic",
         "typing",
@@ -171,11 +174,13 @@ def test_invalid_inputs_are_rejected_not_guessed(change: dict[str, Any]) -> None
         PolicyInput.model_validate({**valid, **change})
 
 
-DECISION_INPUTS = [name for name in PolicyInput.model_fields if name != "memory"]
+OPTIONAL_INPUTS = frozenset({"memory", "detection_level"})
+DECISION_INPUTS = [name for name in PolicyInput.model_fields if name not in OPTIONAL_INPUTS]
 
 
-def test_memory_is_the_only_optional_input() -> None:
-    assert set(PolicyInput.model_fields) - set(DECISION_INPUTS) == {"memory"}
+def test_memory_and_level_are_the_only_optional_inputs() -> None:
+    """``None`` means not consulted (memory) or an anomaly without a level (v1/v2 fusion)."""
+    assert set(PolicyInput.model_fields) - set(DECISION_INPUTS) == OPTIONAL_INPUTS
 
 
 @pytest.mark.parametrize("missing", DECISION_INPUTS)

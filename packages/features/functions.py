@@ -12,7 +12,7 @@ is not.
 
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
-from ipaddress import IPv4Address, IPv6Address
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
 from typing import Final, TypeGuard
 
 from packages.events.canonical import (
@@ -32,6 +32,32 @@ PROCESS_SPAWN_EVENT_TYPE: Final = "process.started"
 """Process events of this type (or a subtype) are process spawns."""
 
 _SECONDS_PER_MINUTE: Final = 60.0
+
+INTERNAL_NETWORKS: Final[tuple[IPv4Network | IPv6Network, ...]] = (
+    IPv4Network("10.0.0.0/8"),
+    IPv4Network("172.16.0.0/12"),
+    IPv4Network("192.168.0.0/16"),
+    IPv4Network("100.64.0.0/10"),
+    IPv4Network("127.0.0.0/8"),
+    IPv4Network("169.254.0.0/16"),
+    IPv6Network("::1/128"),
+    IPv6Network("fe80::/10"),
+    IPv6Network("fc00::/7"),
+)
+"""Internal (private, shared, loopback, link-local) networks of feature set 2.0.
+
+Part of the feature contract, not a setting: every other address is external, the
+documentation ranges included (they stand for the internet in tests and simulations).
+"""
+
+
+def is_external(address: IPv4Address | IPv6Address) -> bool:
+    """Whether ``address`` lies outside every internal network (feature set 2.0)."""
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return not any(
+        address.version == network.version and address in network for network in INTERNAL_NETWORKS
+    )
 
 
 def _has_type(event: CanonicalEvent, *base_types: str) -> bool:
@@ -191,3 +217,85 @@ def hour_of_day(at: ObservationPoint) -> int:
 def day_of_week(at: ObservationPoint) -> int:
     """Return the day of the week of the observation time in UTC (Monday 0 to Sunday 6)."""
     return at.as_of.weekday()
+
+
+def failed_logins_external(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count failed login attempts whose ``src_ip`` is external (no ``src_ip``: skipped)."""
+    return sum(
+        1
+        for event in _login_attempts(events, at, window)
+        if not event.success and event.src_ip is not None and is_external(event.src_ip)
+    )
+
+
+def failed_login_usernames(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count distinct usernames of failed login attempts (no ``username``: skipped)."""
+    return len(
+        {
+            event.username
+            for event in _login_attempts(events, at, window)
+            if not event.success and event.username is not None
+        }
+    )
+
+
+def login_failure_ratio(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> float:
+    """Return failed login attempts divided by all login attempts; 0.0 without attempts."""
+    outcomes = [event.success for event in _login_attempts(events, at, window)]
+    return failure_ratio(sum(1 for success in outcomes if not success), len(outcomes))
+
+
+def failure_ratio(failed: int, attempts: int) -> float:
+    """``failed / attempts``, 0.0 when there were no attempts (shared by both extractors)."""
+    return failed / attempts if attempts else 0.0
+
+
+def external_connection_count(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count connections with an external ``src_ip`` or ``dst_ip``."""
+    return sum(
+        1
+        for event in _connections(events, at, window)
+        if is_external(event.src_ip) or is_external(event.dst_ip)
+    )
+
+
+def external_inbound_ports(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count distinct ``(protocol, dst_port)`` of connections from an external ``src_ip``.
+
+    Connections without ports are skipped.
+    """
+    return len(
+        {
+            (event.protocol, event.dst_port)
+            for event in _connections(events, at, window)
+            if event.dst_port is not None and is_external(event.src_ip)
+        }
+    )
+
+
+def external_bytes_sent(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Sum ``bytes_sent`` of connections to an external ``dst_ip`` (no counter: skipped)."""
+    return sum(
+        event.bytes_sent
+        for event in _connections(events, at, window)
+        if event.bytes_sent is not None and is_external(event.dst_ip)
+    )
+
+
+def unique_destination_ips(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count distinct ``dst_ip`` values of the host's connections."""
+    return len({event.dst_ip for event in _connections(events, at, window)})

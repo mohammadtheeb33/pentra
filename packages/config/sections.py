@@ -7,7 +7,7 @@ import re
 import socket
 from collections.abc import Callable
 from enum import StrEnum
-from ipaddress import ip_address
+from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from itertools import pairwise
 from pathlib import Path
 from typing import Annotated, Final, Literal, Self
@@ -538,6 +538,103 @@ def _strict_environment(info: ValidationInfo) -> bool:
     return isinstance(environment, Environment) and not environment.allows_development_defaults
 
 
+_WINDOWS_LEVELS: Final = frozenset({"critical", "error", "warning", "information", "verbose"})
+_EXPORTER_ID: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9-]{1,63})*$")
+
+
+def comma_list(raw: str) -> tuple[str, ...]:
+    """Non-empty, stripped entries of a comma-separated value."""
+    return tuple(entry.strip() for entry in raw.split(",") if entry.strip())
+
+
+def _int_list(value: str, *, low: int, high: int) -> str:
+    for entry in comma_list(value):
+        if not entry.isdigit() or not low <= int(entry) <= high:
+            raise PydanticCustomError(
+                "invalid_number_list",
+                "must be comma-separated integers from {low} to {high}",
+                {"low": low, "high": high},
+            )
+    return value
+
+
+def parse_listen_address(raw: str) -> tuple[str, int]:
+    """``host:port`` (``[v6]:port`` for IPv6) into ``(host, port)``."""
+    host, separator, port = raw.strip().rpartition(":")
+    host = host.strip().removeprefix("[").removesuffix("]")
+    if not separator or not port.isdigit() or not 1 <= int(port) <= _MAX_PORT:
+        raise ValueError("must be HOST:PORT, e.g. 127.0.0.1:5514")
+    address = ip_address(host)
+    if address.is_unspecified:
+        raise ValueError("must name one interface address, never 0.0.0.0 or ::")
+    return str(address), int(port)
+
+
+def _listen_address(value: str) -> str:
+    if value.strip():
+        try:
+            parse_listen_address(value)
+        except ValueError as error:
+            raise PydanticCustomError(
+                "invalid_listen_address", "{reason}", {"reason": str(error)}
+            ) from None
+    return value
+
+
+def parse_networks(raw: str) -> tuple[IPv4Network | IPv6Network, ...]:
+    """CIDR networks of a comma-separated value."""
+    return tuple(ip_network(entry, strict=False) for entry in comma_list(raw))
+
+
+def _networks(value: str) -> str:
+    try:
+        parse_networks(value)
+    except ValueError:
+        raise PydanticCustomError(
+            "invalid_networks", "must be comma-separated CIDR networks, e.g. 192.0.2.0/24"
+        ) from None
+    return value
+
+
+def parse_exporters(raw: str) -> dict[str, str]:
+    """``id=address[,id=address...]`` into ``{address: id}`` (authorized flow exporters)."""
+    exporters: dict[str, str] = {}
+    for entry in comma_list(raw):
+        exporter_id, separator, address = entry.partition("=")
+        exporter_id = exporter_id.strip().lower()
+        if not separator or not _EXPORTER_ID.match(exporter_id):
+            raise ValueError(f"exporter entry {entry!r} must be NAME=ADDRESS")
+        normalized = str(ip_address(address.strip()))
+        if normalized in exporters or exporter_id in exporters.values():
+            raise ValueError("each exporter name and address may be listed only once")
+        exporters[normalized] = exporter_id
+    return exporters
+
+
+def _exporters(value: str) -> str:
+    try:
+        parse_exporters(value)
+    except ValueError as error:
+        raise PydanticCustomError("invalid_exporters", "{reason}", {"reason": str(error)}) from None
+    return value
+
+
+def _windows_levels(value: str) -> str:
+    unknown = sorted({entry.lower() for entry in comma_list(value)} - _WINDOWS_LEVELS)
+    if unknown:
+        raise PydanticCustomError(
+            "invalid_windows_levels",
+            "must be comma-separated levels among critical, error, warning, information, verbose",
+        )
+    return value
+
+
+EventIdList = Annotated[str, AfterValidator(lambda v: _int_list(v, low=0, high=65_535))]
+LogonTypeList = Annotated[str, AfterValidator(lambda v: _int_list(v, low=0, high=15))]
+ListenAddress = Annotated[str, AfterValidator(_listen_address)]
+NetworkList = Annotated[str, AfterValidator(_networks)]
+
+
 class AgentSettings(ADISSettings):
     """Endpoint agent: server, identity, local buffering, retries and collectors."""
 
@@ -560,6 +657,56 @@ class AgentSettings(ADISSettings):
     agent_simulate_flows_per_minute: Annotated[int, Field(ge=0, le=60_000)] = 0
     agent_spool_encryption: bool = True
     agent_spool_key: SecretStr | None = Field(default=None, validate_default=True)
+
+    # Windows Event Log: System/Application channels (system logs).
+    agent_windows_eventlog_channels: str = ""
+    agent_windows_eventlog_levels: Annotated[str, AfterValidator(_windows_levels)] = (
+        "critical,error,warning"
+    )
+    agent_windows_eventlog_extra_event_ids: EventIdList = (
+        "1,12,13,19,104,1033,1034,1074,6005,6006,7040,7045,11707,11724"
+    )
+    agent_windows_eventlog_exclude_event_ids: EventIdList = "10016"
+    agent_windows_eventlog_backfill_minutes: Annotated[int, Field(ge=0, le=10_080)] = 0
+    agent_windows_eventlog_poll_interval_seconds: Annotated[float, Field(gt=0, le=3_600)] = 5.0
+    agent_windows_eventlog_include_message: bool = False
+    # Windows Security log: logons, logoffs and session vectors (user behavior).
+    agent_windows_security_enabled: bool = False
+    agent_windows_security_exclude_logon_types: LogonTypeList = "5"
+    agent_session_logon_types: LogonTypeList = "2,7,10,11"
+    agent_session_failure_window_seconds: Annotated[int, Field(ge=60, le=86_400)] = 3_600
+    agent_session_max_open: Annotated[int, Field(ge=10, le=100_000)] = 1_000
+    # Network flows built from packets: offline PCAP files and live capture.
+    agent_pcap_files: str = ""
+    agent_flow_idle_timeout_seconds: Annotated[float, Field(gt=0, le=3_600)] = 30.0
+    agent_flow_active_timeout_seconds: Annotated[float, Field(gt=0, le=86_400)] = 120.0
+    agent_flow_max_active: Annotated[int, Field(ge=100, le=5_000_000)] = 100_000
+    agent_flow_allowed_networks: NetworkList = ""
+    agent_live_capture_interface: str = ""
+    agent_live_capture_authorized: bool = False
+    agent_live_capture_promiscuous: bool = False
+    agent_live_capture_snaplen: Annotated[int, Field(ge=96, le=65_535)] = 160
+    agent_live_capture_filter: str = ""
+    # NetFlow v5/v9 and IPFIX from authorized exporters, decoded by GoFlow2.
+    agent_netflow_exporters: Annotated[str, AfterValidator(_exporters)] = ""
+    agent_netflow_goflow2_path: str = ""
+    agent_netflow_mapping_file: str = "infrastructure/goflow2/adis-mapping.yaml"
+    agent_netflow_listen: ListenAddress = "127.0.0.1:2055"
+    agent_netflow_allow_non_loopback: bool = False
+    agent_netflow_records_file: str = ""
+    # Syslog receiver (RFC 3164 and RFC 5424 over UDP and TCP).
+    agent_syslog_udp_listen: ListenAddress = ""
+    agent_syslog_tcp_listen: ListenAddress = ""
+    agent_syslog_allowed_senders: NetworkList = "127.0.0.0/8,::1/128"
+    agent_syslog_allow_non_loopback: bool = False
+    agent_syslog_max_message_bytes: Annotated[int, Field(ge=480, le=65_536)] = 8_192
+    agent_syslog_max_pending_events: Annotated[int, Field(ge=100, le=1_000_000)] = 10_000
+    # System calls: auditd log and eBPF tracer output, aggregated into call sequences.
+    agent_audit_log_file: str = ""
+    agent_ebpf_events_file: str = ""
+    agent_syscall_window_seconds: Annotated[float, Field(gt=0, le=3_600)] = 10.0
+    agent_syscall_max_sequence: Annotated[int, Field(ge=8, le=4_096)] = 256
+    agent_syscall_read_from_start: bool = False
 
     @field_validator("agent_spool_key")
     @classmethod
@@ -607,11 +754,62 @@ class AgentSettings(ADISSettings):
             )
         return value
 
+    @model_validator(mode="after")
+    def _collector_safeguards(self) -> Self:
+        if self.agent_live_capture_interface.strip():
+            if not self.agent_live_capture_authorized:
+                raise ValueError(
+                    "AGENT_LIVE_CAPTURE_AUTHORIZED must be true to capture on "
+                    "AGENT_LIVE_CAPTURE_INTERFACE: confirm the network is yours or that you "
+                    "are authorized to monitor it"
+                )
+            if self.agent_live_capture_promiscuous and not self.agent_flow_allowed_networks:
+                raise ValueError(
+                    "AGENT_LIVE_CAPTURE_PROMISCUOUS needs AGENT_FLOW_ALLOWED_NETWORKS, the lab "
+                    "networks you are authorized to monitor"
+                )
+        flows_enabled = self.agent_netflow_goflow2_path or self.agent_netflow_records_file
+        if flows_enabled and not self.agent_netflow_exporters:
+            raise ValueError("NetFlow/IPFIX collection needs AGENT_NETFLOW_EXPORTERS")
+        netflow_allowed = self.agent_netflow_allow_non_loopback
+        syslog_allowed = self.agent_syslog_allow_non_loopback
+        for name, raw, allowed in (
+            ("AGENT_NETFLOW_LISTEN", self.agent_netflow_listen, netflow_allowed),
+            ("AGENT_SYSLOG_UDP_LISTEN", self.agent_syslog_udp_listen, syslog_allowed),
+            ("AGENT_SYSLOG_TCP_LISTEN", self.agent_syslog_tcp_listen, syslog_allowed),
+        ):
+            if not raw.strip() or allowed:
+                continue
+            if not ip_address(parse_listen_address(raw)[0]).is_loopback:
+                raise ValueError(
+                    f"{name} is not a loopback address; allow it explicitly only for an "
+                    "approved collection interface"
+                )
+        if self.agent_flow_active_timeout_seconds < self.agent_flow_idle_timeout_seconds:
+            raise ValueError(
+                "AGENT_FLOW_ACTIVE_TIMEOUT_SECONDS must not be shorter than "
+                "AGENT_FLOW_IDLE_TIMEOUT_SECONDS"
+            )
+        return self
+
     def log_file_paths(self) -> tuple[Path, ...]:
         """Paths from ``AGENT_LOG_FILES`` (comma-separated), without empty entries."""
         return tuple(
             Path(entry.strip()) for entry in self.agent_log_files.split(",") if entry.strip()
         )
+
+    def windows_eventlog_channels(self) -> tuple[str, ...]:
+        """Channels from ``AGENT_WINDOWS_EVENTLOG_CHANNELS``."""
+        return comma_list(self.agent_windows_eventlog_channels)
+
+    def pcap_file_paths(self) -> tuple[Path, ...]:
+        """Capture files from ``AGENT_PCAP_FILES``."""
+        return tuple(Path(entry) for entry in comma_list(self.agent_pcap_files))
+
+    @staticmethod
+    def int_set(raw: str) -> frozenset[int]:
+        """The integers of a validated comma-separated setting."""
+        return frozenset(int(entry) for entry in comma_list(raw))
 
 
 class NormalizerSettings(ADISSettings):
@@ -661,6 +859,8 @@ class FeatureGeneratorSettings(ADISSettings):
         "127.0.0.1"
     )
     feature_generator_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9_103
+    feature_generator_feature_set: Literal["1.0", "2.0"] = "1.0"
+    """Feature set of the vectors produced; the active models must be trained on it."""
 
     @field_validator("feature_generator_retry_max_backoff_seconds")
     @classmethod
@@ -754,8 +954,85 @@ class AutoencoderSettings(ADISSettings):
     autoencoder_inference_batch_size: Annotated[int, Field(ge=1, le=4096)] = 256
 
 
-class FusionSettings(ADISSettings):
-    """Versioned fusion policy; strict availability is the safe default."""
+DetectionLevelName = Literal["low", "medium", "high", "critical"]
+"""A detection level at or above which something happens (``none`` is never a minimum)."""
+
+LevelStart = Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)]
+LevelFraction = Annotated[float, Field(ge=0, le=0.5, allow_inf_nan=False)]
+
+
+class DetectionLevelSettings(ADISSettings):
+    """Dynamic detection levels (pentra.pdf §3 step 4), shared by fusion and the immune engine.
+
+    The base starts are the specification's bands; adaptation shifts them per host by a
+    bounded offset learned from the host's own earlier final scores (docs/FUSION.md).
+    """
+
+    detection_level_low: LevelStart = 0.3
+    detection_level_medium: LevelStart = 0.5
+    detection_level_high: LevelStart = 0.7
+    detection_level_critical: LevelStart = 0.9
+    detection_level_adaptive: bool = True
+    detection_level_host_hour_days: Annotated[int, Field(ge=1, le=90)] = 7
+    detection_level_host_hours: Annotated[int, Field(ge=1, le=720)] = 24
+    detection_level_min_host_hour_samples: Annotated[int, Field(ge=1, le=100_000)] = 30
+    detection_level_min_host_samples: Annotated[int, Field(ge=1, le=100_000)] = 50
+    detection_level_quantile: Annotated[float, Field(ge=0.5, lt=1, allow_inf_nan=False)] = 0.95
+    detection_level_margin: LevelFraction = 0.05
+    detection_level_max_raise: LevelFraction = 0.15
+    detection_level_max_lower: LevelFraction = 0.05
+    detection_level_max_samples: Annotated[int, Field(ge=10, le=10_000)] = 2_000
+
+    @field_validator(
+        "detection_level_low",
+        "detection_level_medium",
+        "detection_level_high",
+        "detection_level_critical",
+        "detection_level_quantile",
+        "detection_level_margin",
+        "detection_level_max_raise",
+        "detection_level_max_lower",
+        mode="before",
+    )
+    @classmethod
+    def _levels_not_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("detection level values must be numeric, not boolean")
+        return value
+
+    @model_validator(mode="after")
+    def _levels_ordered(self) -> Self:
+        starts = (
+            self.detection_level_low,
+            self.detection_level_medium,
+            self.detection_level_high,
+            self.detection_level_critical,
+        )
+        if any(lower >= upper for lower, upper in pairwise(starts)):
+            raise ValueError(
+                "DETECTION_LEVEL_* starts must strictly increase: low < medium < high < critical"
+            )
+        if self.detection_level_max_lower >= self.detection_level_low:
+            raise ValueError("DETECTION_LEVEL_MAX_LOWER must be below DETECTION_LEVEL_LOW")
+        if self.detection_level_max_raise >= 1 - self.detection_level_low:
+            raise ValueError("DETECTION_LEVEL_MAX_RAISE must be below 1 - DETECTION_LEVEL_LOW")
+        if self.detection_level_max_samples < 2 * (self.detection_level_host_hour_days + 1):
+            raise ValueError(
+                "DETECTION_LEVEL_MAX_SAMPLES must be at least "
+                "2 * (DETECTION_LEVEL_HOST_HOUR_DAYS + 1)"
+            )
+        return self
+
+
+class FusionSettings(DetectionLevelSettings):
+    """Versioned fusion policy; strict availability is the safe default.
+
+    ``weighted-mean-v3`` (default) adds the detection level under dynamic thresholds;
+    ``weighted-mean-v2`` is the same score without a level (its version is unchanged, so
+    stored v2 results, calibrations and recorded evaluations keep matching).
+    """
+
+    fusion_algorithm: Literal["weighted-mean-v2", "weighted-mean-v3"] = "weighted-mean-v3"
 
     fusion_if_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.4
     fusion_ae_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.4
@@ -797,14 +1074,20 @@ ResponseThreshold = Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
 ResponseConfidence = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
 
-class ResponsePolicySettings(ADISSettings):
+class ResponsePolicySettings(DetectionLevelSettings):
     """Thresholds of the deterministic baseline response policy (recommendations only).
 
-    Score thresholds start the monitor, alert, rate-limit, block and isolate bands and
-    must strictly increase. Confidence gates for rate limiting (and any containment),
-    blocking and isolation must not decrease. Criticality settings are ordinal levels.
+    ``baseline-rules-v2`` (default) starts from the anomaly's detection level, one action
+    per level as in pentra.pdf §3 step 4; ``baseline-rules-v1`` starts from the score
+    thresholds below, which start the monitor, alert, rate-limit, block and isolate
+    bands and must strictly increase. Confidence gates for rate limiting (and any
+    containment), blocking and isolation must not decrease. Criticality settings are
+    ordinal levels.
     """
 
+    response_policy_algorithm: Literal["baseline-rules-v1", "baseline-rules-v2"] = (
+        "baseline-rules-v2"
+    )
     response_policy_revision: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "v1"
     response_policy_monitor_score: ResponseThreshold = 0.3
     response_policy_alert_score: ResponseThreshold = 0.5
@@ -918,6 +1201,7 @@ class ImmuneSettings(ADISSettings):
     immune_poll_timeout_ms: Annotated[int, Field(ge=0, le=60_000)] = 1_000
     immune_batch_max_records: Annotated[int, Field(ge=1, le=10_000)] = 100
     immune_threat_min_score: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 0.5
+    immune_threat_min_level: DetectionLevelName = "medium"
     immune_threat_join_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
     immune_threat_type: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")] = "anomaly"
     immune_recent_alert_window_seconds: Annotated[int, Field(ge=1, le=30 * 86_400)] = 3_600
@@ -1188,6 +1472,7 @@ SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     DetectorSettings,
     StatisticalSettings,
     AutoencoderSettings,
+    DetectionLevelSettings,
     FusionSettings,
     ResponsePolicySettings,
     ClusteringSettings,

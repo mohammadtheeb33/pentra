@@ -30,6 +30,7 @@ from packages.database.models import AnomalyResultRecord
 from packages.detection.model import ForestParameters
 from packages.events.canonical import AnyCanonicalEvent, parse_canonical_event
 from packages.features import EventFeatureVector
+from packages.fusion.history import DatabaseScoreHistorySource
 from packages.fusion.policy import DetectorName, FusionPolicy
 from packages.fusion.storage import DatabaseFusionStore
 from packages.kafka import (
@@ -232,7 +233,11 @@ async def fusion_runtime(
         ),
     }
     return FusionRuntime(
-        FusionPolicy.from_settings(settings), detectors, store=store, metrics=metrics
+        FusionPolicy.from_settings(settings),
+        detectors,
+        store=store,
+        metrics=metrics,
+        history=DatabaseScoreHistorySource(database),
     )
 
 

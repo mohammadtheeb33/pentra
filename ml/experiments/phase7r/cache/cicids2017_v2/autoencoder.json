@@ -1,0 +1,1 @@
+{"width": 77, "threshold": 0.26394135938840213, "summary": {"best_epoch": 259, "epochs_completed": 279, "best_selection_loss": 0.03145993548050877, "training_rows": 476532, "selection_rows": 26475, "calibration_rows": 26474, "calibration_quantile": 0.99, "threshold": 0.26394135938840213}}

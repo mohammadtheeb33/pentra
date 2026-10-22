@@ -1,0 +1,188 @@
+{
+  "artifacts": {
+    "autoencoder.adis": "a63204d3501303b269087c5a077c9284f438c3e1ad0a59ddb985b4fb55505fc8",
+    "forest.adis": "ff66e64556e56ca632309da6e62ce22911537d71155016eea38c19c93f24d334"
+  },
+  "calibrations": {
+    "cp-fpr-v1": {
+      "benign_count": 28211,
+      "calibration_version": "cp-fpr-v1",
+      "dataset_sha256": "ca33b955da91fe41b8fff7a171bb065ec3ab82b4423ec3f489e7d13a28b7acf7",
+      "environment": "lab",
+      "fusion_version": "v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0",
+      "label_sources": [
+        [
+          "dataset",
+          "phase7-validation"
+        ]
+      ],
+      "malicious_count": 3840,
+      "model_versions": {},
+      "targets": {
+        "confidence": 0.95,
+        "max_false_positive_rate": {
+          "block": 0.01,
+          "isolate": 0.005,
+          "rate_limit": 0.02
+        },
+        "min_benign": 100,
+        "min_malicious": 30
+      },
+      "tiers": {
+        "block": {
+          "benign": 28211,
+          "benign_units": null,
+          "false_positive_rate": 0.009003580163765908,
+          "false_positive_rate_upper": 0.009984867079433909,
+          "false_positive_units": null,
+          "false_positives": 254,
+          "malicious": 3840,
+          "reason": "calibrated",
+          "recall": 0.9739583333333334,
+          "target_false_positive_rate": 0.01,
+          "threshold": 0.3975507439887913,
+          "tier": "block",
+          "true_positives": 3740
+        },
+        "isolate": {
+          "benign": 28211,
+          "benign_units": null,
+          "false_positive_rate": 0.004289107085888483,
+          "false_positive_rate_upper": 0.004986327720865786,
+          "false_positive_units": null,
+          "false_positives": 121,
+          "malicious": 3840,
+          "reason": "calibrated",
+          "recall": 0.9653645833333333,
+          "target_false_positive_rate": 0.005,
+          "threshold": 0.44875156963770424,
+          "tier": "isolate",
+          "true_positives": 3707
+        },
+        "rate_limit": {
+          "benign": 28211,
+          "benign_units": null,
+          "false_positive_rate": 0.018609762149516148,
+          "false_positive_rate_upper": 0.01998828804548341,
+          "false_positive_units": null,
+          "false_positives": 525,
+          "malicious": 3840,
+          "reason": "calibrated",
+          "recall": 0.9799479166666667,
+          "target_false_positive_rate": 0.02,
+          "threshold": 0.3645872199057667,
+          "tier": "rate_limit",
+          "true_positives": 3763
+        }
+      }
+    },
+    "cp-fpr-v2": {
+      "benign_count": 28211,
+      "calibration_version": "cp-fpr-v2",
+      "dataset_sha256": "ac0d8b5e144ff7551bdcd2469849db3cfef012e3de6a48d19e6503ef0cefa90d",
+      "environment": "lab",
+      "fusion_version": "v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0",
+      "label_sources": [
+        [
+          "dataset",
+          "phase7-validation"
+        ]
+      ],
+      "malicious_count": 3840,
+      "model_versions": {},
+      "targets": {
+        "confidence": 0.95,
+        "max_false_positive_rate": {
+          "block": 0.01,
+          "isolate": 0.005,
+          "rate_limit": 0.02
+        },
+        "min_benign": 100,
+        "min_malicious": 30
+      },
+      "tiers": {
+        "block": {
+          "benign": 28211,
+          "benign_units": 480,
+          "false_positive_rate": 3.5447165999078376e-05,
+          "false_positive_rate_upper": 0.00984459214689147,
+          "false_positive_units": 1,
+          "false_positives": 1,
+          "malicious": 3840,
+          "reason": "calibrated",
+          "recall": 0.9307291666666667,
+          "target_false_positive_rate": 0.01,
+          "threshold": 0.6178984366760806,
+          "tier": "block",
+          "true_positives": 3574
+        },
+        "isolate": {
+          "benign": 28211,
+          "benign_units": 480,
+          "false_positive_rate": 0.0,
+          "false_positive_rate_upper": 0.0062216736366248445,
+          "false_positive_units": 0,
+          "false_positives": 0,
+          "malicious": 3840,
+          "reason": "target_unreachable",
+          "recall": 0.0,
+          "target_false_positive_rate": 0.005,
+          "threshold": null,
+          "tier": "isolate",
+          "true_positives": 0
+        },
+        "rate_limit": {
+          "benign": 28211,
+          "benign_units": 480,
+          "false_positive_rate": 0.0001417886639963135,
+          "false_positive_rate_upper": 0.018967639861850766,
+          "false_positive_units": 4,
+          "false_positives": 4,
+          "malicious": 3840,
+          "reason": "calibrated",
+          "recall": 0.93984375,
+          "target_false_positive_rate": 0.02,
+          "threshold": 0.5851501600271731,
+          "tier": "rate_limit",
+          "true_positives": 3609
+        }
+      }
+    }
+  },
+  "created_at": "2026-10-12T17:37:10.433368+00:00",
+  "dataset_id": "adis_lab_holdout_v1",
+  "fusion_version": "v1:09e04244f44a04655fa81989545036f26bde82a1988a67cd05d88b63e27194e0",
+  "git_commit": "33212e845b349bb5dbc4e13d8336c7542769260d",
+  "git_dirty": true,
+  "holdout_config": {
+    "attack_free_minutes": 0,
+    "attack_kinds": [
+      "brute_force",
+      "password_spray",
+      "port_scan",
+      "exfiltration"
+    ],
+    "attacks": 61,
+    "benign_interval_seconds": 60.0,
+    "duration_minutes": 11520,
+    "hosts": 5,
+    "run_id": "p7-lab-holdout-v1",
+    "seed": 8,
+    "start": "2026-06-22T00:00:00Z"
+  },
+  "purpose": "ADIS-P7-001 revalidation on a fresh lab holdout",
+  "runtime": {
+    "numpy": "2.5.3",
+    "pydantic": "2.13.5",
+    "python": "3.12.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "skops": "0.15.0",
+    "torch": "2.14.0+cpu"
+  },
+  "source_freeze_sha256": "c48c3cb6ac7f320dd23c6ad7870be9c2c7f23e2eb0bee6877c0dfe37141bc2a2",
+  "source_split_sha256": "c7532d0c6ba24e1626f4ca4cda88a15c576fb9e2d089fe6c8abda125b8cf500c",
+  "source_validation_scores_sha256": "6cc8569cd6ee8f97f033ef0f7206b24644a58e79c94a330cf917554f0083e507",
+  "unit": "host and UTC hour of the observation (ml.evaluation.calibration)",
+  "warmup_seconds": 86400.0
+}

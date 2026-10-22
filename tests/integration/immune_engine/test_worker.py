@@ -124,7 +124,7 @@ async def test_only_final_fused_anomalies_enter_phase_3(
         for result in results(anomaly.vector, (0.9, 0.9, 0.9)).values()
     ]
     wrong_type = final.model_copy(update={"event_type": "detector.anomaly_scored"})
-    wrong_version = final.model_copy(update={"event_version": 2})
+    wrong_version = final.model_copy(update={"event_version": 3})
     out_of_range = final.model_copy(
         update={"payload": {**final.payload, "final_anomaly_score": 1.5}}
     )

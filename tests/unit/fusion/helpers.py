@@ -1,5 +1,6 @@
 """Stable detector contract fixtures and an explicit in-memory durable store."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -10,6 +11,7 @@ from packages.detection.result import InferenceResult
 from packages.features import EventFeatureVector
 from packages.fusion.contracts import Contribution, DetectorResult, FusionResult, contribution
 from packages.fusion.errors import FusionPersistenceError
+from packages.fusion.levels import LevelPolicy, ScoreSample
 from packages.fusion.policy import DetectorName, FusionPolicy
 from packages.fusion.storage import StoredAnomaly
 from packages.statistical.result import StatisticalPolicy, StatisticalResult
@@ -98,6 +100,22 @@ def version(result: DetectorResult) -> str:
     return (
         result.algorithm_version if isinstance(result, StatisticalResult) else result.model_version
     )
+
+
+class MemoryScoreHistory:
+    """In-memory host score history; ``error`` simulates an outage or a corrupt row."""
+
+    def __init__(self, samples: Sequence[ScoreSample] = (), error: Exception | None = None) -> None:
+        self.samples, self.error = list(samples), error
+        self.calls: list[tuple[UUID, str]] = []
+
+    async def load(
+        self, vector: EventFeatureVector, *, fusion_version: str, policy: LevelPolicy
+    ) -> list[ScoreSample]:
+        self.calls.append((vector.id, fusion_version))
+        if self.error:
+            raise self.error
+        return list(self.samples)
 
 
 class StubDetector:

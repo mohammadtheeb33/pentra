@@ -1,0 +1,17 @@
+{
+  "event_uid": "6f1c2a52-9a8e-4c1b-8a4e-2f0d8b7e5c31",
+  "timestamp": "2026-10-09T21:30:00Z",
+  "source": "syslog",
+  "hostname": "linux-lab-01",
+  "event_type": "ssh_login_success",
+  "category": "auth_events",
+  "source_ip": "2001:DB8::25",
+  "username": "labadmin",
+  "severity": "informational",
+  "metadata": {
+    "program": "sshd",
+    "facility": "authpriv",
+    "auth_method": "publickey",
+    "destination_port": 22
+  }
+}

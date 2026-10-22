@@ -45,7 +45,7 @@ async def test_publish_error_after_exhausting_retries() -> None:
             await producer.publish(Topic.AUTH_EVENTS, make_envelope())
 
     assert caught.value.attempts == 3
-    assert caught.value.topic == "adis.auth.events"
+    assert caught.value.topic == "auth_events"
     assert isinstance(caught.value.__cause__, KafkaConnectionError)
     assert client.sent == []
 

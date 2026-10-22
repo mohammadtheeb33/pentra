@@ -1,0 +1,937 @@
+{
+  "_label": "EXAMPLE DATA: produced by the ADIS code from the SYNTHETIC lab of adis-flow-simulate (simulated exporters, made-up hosts, documentation addresses). Not a real network.",
+  "summary_type": "adis.network_flow_summary.v1",
+  "window": {
+    "start": "2026-10-10T14:35:00Z",
+    "end": "2026-10-10T14:40:00Z",
+    "seconds": 300,
+    "time_basis": "flow_end"
+  },
+  "generated_at": "2026-10-10T21:52:15.868064Z",
+  "notes": [
+    "Traffic summary of observed network flow metadata. It is not a security assessment and covers only traffic seen by the listed exporters."
+  ],
+  "data": {
+    "records_in_window": 18,
+    "records_counted": 17,
+    "duplicate_events_skipped": 0,
+    "overlapping_observations_suppressed": 1,
+    "late_events_after_window_closed": 0
+  },
+  "counting": {
+    "flows": "records counted once after duplicate and overlap removal; never scaled by sampling",
+    "observed": "packets/bytes as exported",
+    "estimated": "observed x sampling interval; unknown sampling counted as observed",
+    "unsampled_records": 2,
+    "sampled_records": 6,
+    "unknown_sampling_records": 9,
+    "bidirectional_records": 2,
+    "limitations": [
+      "Only traffic crossing an interface of a reporting exporter is included; traffic inside one VLAN or switch that no exporter sees is missing.",
+      "Sampled exporters report a fraction of packets; estimates scale packets/bytes by the sampling interval but cannot recover missed flows.",
+      "Overlap removal matches identical directional 5-tuples; NAT or asymmetric routing can make one conversation look different at two exporters, so it may still be counted twice or in one direction only.",
+      "A long flow is counted in the window where its record ended; exporters split long flows by their active timeout.",
+      "Encrypted traffic is summarized by addresses, ports and volumes only; contents are never available."
+    ]
+  },
+  "coverage": {
+    "exporters_reporting": [
+      "lab-access-router",
+      "lab-branch-firewall",
+      "lab-core-switch",
+      "lab-edge-router"
+    ],
+    "expected_exporters_missing": [],
+    "per_exporter_counted": {
+      "lab-access-router": {
+        "flows": 3,
+        "packets_observed": 31,
+        "bytes_observed": 10100,
+        "packets_estimated": 31,
+        "bytes_estimated": 10100
+      },
+      "lab-branch-firewall": {
+        "flows": 2,
+        "packets_observed": 97,
+        "bytes_observed": 75400,
+        "packets_estimated": 97,
+        "bytes_estimated": 75400
+      },
+      "lab-core-switch": {
+        "flows": 6,
+        "packets_observed": 9,
+        "bytes_observed": 4378,
+        "packets_estimated": 900,
+        "bytes_estimated": 437800
+      },
+      "lab-edge-router": {
+        "flows": 6,
+        "packets_observed": 136,
+        "bytes_observed": 137392,
+        "packets_estimated": 136,
+        "bytes_estimated": 137392
+      }
+    }
+  },
+  "overview": {
+    "flows": 17,
+    "packets_observed": 273,
+    "bytes_observed": 227270,
+    "packets_estimated": 1164,
+    "bytes_estimated": 660692,
+    "unique_source_ips": 15,
+    "unique_destination_ips": 12,
+    "active_exporters": 4,
+    "by_protocol": {
+      "icmp": {
+        "flows": 1,
+        "packets_observed": 3,
+        "bytes_observed": 252,
+        "packets_estimated": 3,
+        "bytes_estimated": 252
+      },
+      "tcp": {
+        "flows": 14,
+        "packets_observed": 267,
+        "bytes_observed": 226800,
+        "packets_estimated": 1059,
+        "bytes_estimated": 652500
+      },
+      "udp": {
+        "flows": 2,
+        "packets_observed": 3,
+        "bytes_observed": 218,
+        "packets_estimated": 102,
+        "bytes_estimated": 7940
+      }
+    }
+  },
+  "device_communication": {
+    "top_pairs": [
+      {
+        "source": "10.10.0.33",
+        "destination": "10.30.0.5",
+        "flows": 1,
+        "packets_observed": 3,
+        "bytes_observed": 2100,
+        "packets_estimated": 300,
+        "bytes_estimated": 210000
+      },
+      {
+        "source": "198.51.100.80",
+        "destination": "10.10.0.21",
+        "flows": 1,
+        "packets_observed": 60,
+        "bytes_observed": 82000,
+        "packets_estimated": 60,
+        "bytes_estimated": 82000
+      },
+      {
+        "source": "10.10.0.61",
+        "destination": "10.30.0.5",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 800,
+        "packets_estimated": 100,
+        "bytes_estimated": 80000
+      },
+      {
+        "source": "10.10.0.60",
+        "destination": "10.30.0.5",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 700,
+        "packets_estimated": 100,
+        "bytes_estimated": 70000
+      },
+      {
+        "source": "198.51.100.25",
+        "destination": "10.40.0.13",
+        "flows": 0,
+        "packets_observed": 45,
+        "bytes_observed": 60000,
+        "packets_estimated": 45,
+        "bytes_estimated": 60000
+      },
+      {
+        "source": "10.20.0.15",
+        "destination": "10.30.0.7",
+        "flows": 1,
+        "packets_observed": 2,
+        "bytes_observed": 400,
+        "packets_estimated": 200,
+        "bytes_estimated": 40000
+      },
+      {
+        "source": "10.10.0.21",
+        "destination": "198.51.100.80",
+        "flows": 1,
+        "packets_observed": 42,
+        "bytes_observed": 38000,
+        "packets_estimated": 42,
+        "bytes_estimated": 38000
+      },
+      {
+        "source": "10.20.0.16",
+        "destination": "10.30.0.7",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 300,
+        "packets_estimated": 100,
+        "bytes_estimated": 30000
+      },
+      {
+        "source": "2001:db8:a::25",
+        "destination": "2001:db8:ff::443",
+        "flows": 1,
+        "packets_observed": 20,
+        "bytes_observed": 12000,
+        "packets_estimated": 20,
+        "bytes_estimated": 12000
+      },
+      {
+        "source": "10.30.0.5",
+        "destination": "10.40.0.12",
+        "flows": 0,
+        "packets_observed": 10,
+        "bytes_observed": 9600,
+        "packets_estimated": 10,
+        "bytes_estimated": 9600
+      }
+    ],
+    "flows_per_source_ip": [
+      {
+        "ip": "10.20.0.15",
+        "flows": 2
+      },
+      {
+        "ip": "10.20.0.31",
+        "flows": 2
+      },
+      {
+        "ip": "10.10.0.21",
+        "flows": 1
+      },
+      {
+        "ip": "198.51.100.80",
+        "flows": 1
+      },
+      {
+        "ip": "2001:db8:a::25",
+        "flows": 1
+      },
+      {
+        "ip": "10.30.0.5",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.33",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.40",
+        "flows": 1
+      },
+      {
+        "ip": "10.40.0.12",
+        "flows": 1
+      },
+      {
+        "ip": "10.40.0.13",
+        "flows": 1
+      }
+    ],
+    "flows_per_destination_ip": [
+      {
+        "ip": "10.30.0.5",
+        "flows": 4
+      },
+      {
+        "ip": "10.30.0.7",
+        "flows": 3
+      },
+      {
+        "ip": "198.51.100.80",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.21",
+        "flows": 1
+      },
+      {
+        "ip": "203.0.113.53",
+        "flows": 1
+      },
+      {
+        "ip": "2001:db8:ff::443",
+        "flows": 1
+      },
+      {
+        "ip": "203.0.113.9",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.255",
+        "flows": 1
+      },
+      {
+        "ip": "198.51.100.25",
+        "flows": 1
+      },
+      {
+        "ip": "10.20.0.32",
+        "flows": 1
+      }
+    ],
+    "most_active_hosts": [
+      {
+        "ip": "10.30.0.5",
+        "bytes_sent_estimated": 9852,
+        "bytes_received_estimated": 361800,
+        "bytes_sent_observed": 9852,
+        "bytes_received_observed": 5400,
+        "flows_as_source": 1,
+        "flows_as_destination": 4
+      },
+      {
+        "ip": "10.10.0.33",
+        "bytes_sent_estimated": 210000,
+        "bytes_received_estimated": 0,
+        "bytes_sent_observed": 2100,
+        "bytes_received_observed": 0,
+        "flows_as_source": 1,
+        "flows_as_destination": 0
+      },
+      {
+        "ip": "10.10.0.21",
+        "bytes_sent_estimated": 38000,
+        "bytes_received_estimated": 82000,
+        "bytes_sent_observed": 38000,
+        "bytes_received_observed": 82000,
+        "flows_as_source": 1,
+        "flows_as_destination": 1
+      },
+      {
+        "ip": "198.51.100.80",
+        "bytes_sent_estimated": 82000,
+        "bytes_received_estimated": 38000,
+        "bytes_sent_observed": 82000,
+        "bytes_received_observed": 38000,
+        "flows_as_source": 1,
+        "flows_as_destination": 1
+      },
+      {
+        "ip": "10.10.0.61",
+        "bytes_sent_estimated": 80000,
+        "bytes_received_estimated": 0,
+        "bytes_sent_observed": 800,
+        "bytes_received_observed": 0,
+        "flows_as_source": 1,
+        "flows_as_destination": 0
+      },
+      {
+        "ip": "10.30.0.7",
+        "bytes_sent_estimated": 5400,
+        "bytes_received_estimated": 73200,
+        "bytes_sent_observed": 5400,
+        "bytes_received_observed": 3900,
+        "flows_as_source": 1,
+        "flows_as_destination": 3
+      },
+      {
+        "ip": "10.10.0.60",
+        "bytes_sent_estimated": 70000,
+        "bytes_received_estimated": 0,
+        "bytes_sent_observed": 700,
+        "bytes_received_observed": 0,
+        "flows_as_source": 1,
+        "flows_as_destination": 0
+      },
+      {
+        "ip": "198.51.100.25",
+        "bytes_sent_estimated": 60000,
+        "bytes_received_estimated": 4000,
+        "bytes_sent_observed": 60000,
+        "bytes_received_observed": 4000,
+        "flows_as_source": 0,
+        "flows_as_destination": 1
+      },
+      {
+        "ip": "10.40.0.13",
+        "bytes_sent_estimated": 4000,
+        "bytes_received_estimated": 60000,
+        "bytes_sent_observed": 4000,
+        "bytes_received_observed": 60000,
+        "flows_as_source": 1,
+        "flows_as_destination": 0
+      },
+      {
+        "ip": "10.20.0.15",
+        "bytes_sent_estimated": 40140,
+        "bytes_received_estimated": 0,
+        "bytes_sent_observed": 540,
+        "bytes_received_observed": 0,
+        "flows_as_source": 2,
+        "flows_as_destination": 0
+      }
+    ]
+  },
+  "segments": {
+    "by_vlan": [
+      {
+        "vlan": "110",
+        "flows": 5,
+        "packets_observed": 48,
+        "bytes_observed": 41678,
+        "packets_estimated": 642,
+        "bytes_estimated": 405800
+      },
+      {
+        "vlan": "not_exported",
+        "flows": 9,
+        "packets_observed": 220,
+        "bytes_observed": 184752,
+        "packets_estimated": 220,
+        "bytes_estimated": 184752
+      },
+      {
+        "vlan": "120",
+        "flows": 3,
+        "packets_observed": 5,
+        "bytes_observed": 840,
+        "packets_estimated": 302,
+        "bytes_estimated": 70140
+      }
+    ],
+    "by_subnet_sent": [
+      {
+        "subnet": "students (synthetic)",
+        "flows": 6,
+        "packets_observed": 57,
+        "bytes_observed": 46678,
+        "packets_estimated": 651,
+        "bytes_estimated": 410800
+      },
+      {
+        "subnet": "(not in a listed subnet)",
+        "flows": 2,
+        "packets_observed": 125,
+        "bytes_observed": 154000,
+        "packets_estimated": 125,
+        "bytes_estimated": 154000
+      },
+      {
+        "subnet": "staff (synthetic)",
+        "flows": 5,
+        "packets_observed": 24,
+        "bytes_observed": 5540,
+        "packets_estimated": 321,
+        "bytes_estimated": 74840
+      },
+      {
+        "subnet": "servers (synthetic)",
+        "flows": 2,
+        "packets_observed": 25,
+        "bytes_observed": 15252,
+        "packets_estimated": 25,
+        "bytes_estimated": 15252
+      },
+      {
+        "subnet": "branch (synthetic)",
+        "flows": 2,
+        "packets_observed": 42,
+        "bytes_observed": 5800,
+        "packets_estimated": 42,
+        "bytes_estimated": 5800
+      }
+    ],
+    "by_subnet_received": [
+      {
+        "subnet": "servers (synthetic)",
+        "flows": 7,
+        "packets_observed": 34,
+        "bytes_observed": 9300,
+        "packets_estimated": 826,
+        "bytes_estimated": 435000
+      },
+      {
+        "subnet": "students (synthetic)",
+        "flows": 2,
+        "packets_observed": 61,
+        "bytes_observed": 82078,
+        "packets_estimated": 160,
+        "bytes_estimated": 89800
+      },
+      {
+        "subnet": "branch (synthetic)",
+        "flows": 0,
+        "packets_observed": 55,
+        "bytes_observed": 69600,
+        "packets_estimated": 55,
+        "bytes_estimated": 69600
+      },
+      {
+        "subnet": "(not in a listed subnet)",
+        "flows": 6,
+        "packets_observed": 106,
+        "bytes_observed": 59392,
+        "packets_estimated": 106,
+        "bytes_estimated": 59392
+      },
+      {
+        "subnet": "staff (synthetic)",
+        "flows": 2,
+        "packets_observed": 17,
+        "bytes_observed": 6900,
+        "packets_estimated": 17,
+        "bytes_estimated": 6900
+      }
+    ],
+    "between_subnets": [
+      {
+        "from": "students (synthetic)",
+        "to": "servers (synthetic)",
+        "same_subnet": false,
+        "flows": 3,
+        "packets_observed": 5,
+        "bytes_observed": 3600,
+        "packets_estimated": 500,
+        "bytes_estimated": 360000
+      },
+      {
+        "from": "(not in a listed subnet)",
+        "to": "students (synthetic)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 60,
+        "bytes_observed": 82000,
+        "packets_estimated": 60,
+        "bytes_estimated": 82000
+      },
+      {
+        "from": "staff (synthetic)",
+        "to": "servers (synthetic)",
+        "same_subnet": false,
+        "flows": 3,
+        "packets_observed": 17,
+        "bytes_observed": 3900,
+        "packets_estimated": 314,
+        "bytes_estimated": 73200
+      },
+      {
+        "from": "(not in a listed subnet)",
+        "to": "branch (synthetic)",
+        "same_subnet": false,
+        "flows": 0,
+        "packets_observed": 45,
+        "bytes_observed": 60000,
+        "packets_estimated": 45,
+        "bytes_estimated": 60000
+      },
+      {
+        "from": "students (synthetic)",
+        "to": "(not in a listed subnet)",
+        "same_subnet": false,
+        "flows": 2,
+        "packets_observed": 51,
+        "bytes_observed": 43000,
+        "packets_estimated": 51,
+        "bytes_estimated": 43000
+      },
+      {
+        "from": "(not in a listed subnet)",
+        "to": "(not in a listed subnet)",
+        "same_subnet": true,
+        "flows": 1,
+        "packets_observed": 20,
+        "bytes_observed": 12000,
+        "packets_estimated": 20,
+        "bytes_estimated": 12000
+      },
+      {
+        "from": "servers (synthetic)",
+        "to": "branch (synthetic)",
+        "same_subnet": false,
+        "flows": 0,
+        "packets_observed": 10,
+        "bytes_observed": 9600,
+        "packets_estimated": 10,
+        "bytes_estimated": 9600
+      },
+      {
+        "from": "students (synthetic)",
+        "to": "students (synthetic)",
+        "same_subnet": true,
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 78,
+        "packets_estimated": 100,
+        "bytes_estimated": 7800
+      },
+      {
+        "from": "servers (synthetic)",
+        "to": "staff (synthetic)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 12,
+        "bytes_observed": 5400,
+        "packets_estimated": 12,
+        "bytes_estimated": 5400
+      },
+      {
+        "from": "branch (synthetic)",
+        "to": "(not in a listed subnet)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 30,
+        "bytes_observed": 4000,
+        "packets_estimated": 30,
+        "bytes_estimated": 4000
+      },
+      {
+        "from": "branch (synthetic)",
+        "to": "servers (synthetic)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 12,
+        "bytes_observed": 1800,
+        "packets_estimated": 12,
+        "bytes_estimated": 1800
+      },
+      {
+        "from": "staff (synthetic)",
+        "to": "staff (synthetic)",
+        "same_subnet": true,
+        "flows": 1,
+        "packets_observed": 5,
+        "bytes_observed": 1500,
+        "packets_estimated": 5,
+        "bytes_estimated": 1500
+      },
+      {
+        "from": "servers (synthetic)",
+        "to": "(not in a listed subnet)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 3,
+        "bytes_observed": 252,
+        "packets_estimated": 3,
+        "bytes_estimated": 252
+      },
+      {
+        "from": "staff (synthetic)",
+        "to": "(not in a listed subnet)",
+        "same_subnet": false,
+        "flows": 1,
+        "packets_observed": 2,
+        "bytes_observed": 140,
+        "packets_estimated": 2,
+        "bytes_estimated": 140
+      }
+    ],
+    "internal_external": {
+      "external_to_internal": {
+        "flows": 1,
+        "packets_observed": 105,
+        "bytes_observed": 142000,
+        "packets_estimated": 105,
+        "bytes_estimated": 142000
+      },
+      "internal_to_external": {
+        "flows": 6,
+        "packets_observed": 106,
+        "bytes_observed": 59392,
+        "packets_estimated": 106,
+        "bytes_estimated": 59392
+      },
+      "internal_to_internal": {
+        "flows": 10,
+        "packets_observed": 62,
+        "bytes_observed": 25878,
+        "packets_estimated": 953,
+        "bytes_estimated": 459300
+      }
+    }
+  },
+  "top_talkers": {
+    "sources_by_bytes": [
+      {
+        "ip": "10.10.0.33",
+        "flows": 1,
+        "packets_observed": 3,
+        "bytes_observed": 2100,
+        "packets_estimated": 300,
+        "bytes_estimated": 210000
+      },
+      {
+        "ip": "198.51.100.80",
+        "flows": 1,
+        "packets_observed": 60,
+        "bytes_observed": 82000,
+        "packets_estimated": 60,
+        "bytes_estimated": 82000
+      },
+      {
+        "ip": "10.10.0.61",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 800,
+        "packets_estimated": 100,
+        "bytes_estimated": 80000
+      },
+      {
+        "ip": "10.10.0.60",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 700,
+        "packets_estimated": 100,
+        "bytes_estimated": 70000
+      },
+      {
+        "ip": "198.51.100.25",
+        "flows": 0,
+        "packets_observed": 45,
+        "bytes_observed": 60000,
+        "packets_estimated": 45,
+        "bytes_estimated": 60000
+      },
+      {
+        "ip": "10.20.0.15",
+        "flows": 2,
+        "packets_observed": 4,
+        "bytes_observed": 540,
+        "packets_estimated": 202,
+        "bytes_estimated": 40140
+      },
+      {
+        "ip": "10.10.0.21",
+        "flows": 1,
+        "packets_observed": 42,
+        "bytes_observed": 38000,
+        "packets_estimated": 42,
+        "bytes_estimated": 38000
+      },
+      {
+        "ip": "10.20.0.16",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 300,
+        "packets_estimated": 100,
+        "bytes_estimated": 30000
+      },
+      {
+        "ip": "2001:db8:a::25",
+        "flows": 1,
+        "packets_observed": 20,
+        "bytes_observed": 12000,
+        "packets_estimated": 20,
+        "bytes_estimated": 12000
+      },
+      {
+        "ip": "10.30.0.5",
+        "flows": 1,
+        "packets_observed": 13,
+        "bytes_observed": 9852,
+        "packets_estimated": 13,
+        "bytes_estimated": 9852
+      }
+    ],
+    "destinations_by_bytes": [
+      {
+        "ip": "10.30.0.5",
+        "flows": 4,
+        "packets_observed": 17,
+        "bytes_observed": 5400,
+        "packets_estimated": 512,
+        "bytes_estimated": 361800
+      },
+      {
+        "ip": "10.10.0.21",
+        "flows": 1,
+        "packets_observed": 60,
+        "bytes_observed": 82000,
+        "packets_estimated": 60,
+        "bytes_estimated": 82000
+      },
+      {
+        "ip": "10.30.0.7",
+        "flows": 3,
+        "packets_observed": 17,
+        "bytes_observed": 3900,
+        "packets_estimated": 314,
+        "bytes_estimated": 73200
+      },
+      {
+        "ip": "10.40.0.13",
+        "flows": 0,
+        "packets_observed": 45,
+        "bytes_observed": 60000,
+        "packets_estimated": 45,
+        "bytes_estimated": 60000
+      },
+      {
+        "ip": "198.51.100.80",
+        "flows": 1,
+        "packets_observed": 42,
+        "bytes_observed": 38000,
+        "packets_estimated": 42,
+        "bytes_estimated": 38000
+      },
+      {
+        "ip": "2001:db8:ff::443",
+        "flows": 1,
+        "packets_observed": 20,
+        "bytes_observed": 12000,
+        "packets_estimated": 20,
+        "bytes_estimated": 12000
+      },
+      {
+        "ip": "10.40.0.12",
+        "flows": 0,
+        "packets_observed": 10,
+        "bytes_observed": 9600,
+        "packets_estimated": 10,
+        "bytes_estimated": 9600
+      },
+      {
+        "ip": "10.10.0.255",
+        "flows": 1,
+        "packets_observed": 1,
+        "bytes_observed": 78,
+        "packets_estimated": 100,
+        "bytes_estimated": 7800
+      },
+      {
+        "ip": "10.20.0.31",
+        "flows": 1,
+        "packets_observed": 12,
+        "bytes_observed": 5400,
+        "packets_estimated": 12,
+        "bytes_estimated": 5400
+      },
+      {
+        "ip": "198.51.100.81",
+        "flows": 1,
+        "packets_observed": 9,
+        "bytes_observed": 5000,
+        "packets_estimated": 9,
+        "bytes_estimated": 5000
+      }
+    ],
+    "sources_by_flows": [
+      {
+        "ip": "10.20.0.15",
+        "flows": 2
+      },
+      {
+        "ip": "10.20.0.31",
+        "flows": 2
+      },
+      {
+        "ip": "10.10.0.21",
+        "flows": 1
+      },
+      {
+        "ip": "198.51.100.80",
+        "flows": 1
+      },
+      {
+        "ip": "2001:db8:a::25",
+        "flows": 1
+      },
+      {
+        "ip": "10.30.0.5",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.33",
+        "flows": 1
+      },
+      {
+        "ip": "10.10.0.40",
+        "flows": 1
+      },
+      {
+        "ip": "10.40.0.12",
+        "flows": 1
+      },
+      {
+        "ip": "10.40.0.13",
+        "flows": 1
+      }
+    ],
+    "destination_ports": [
+      {
+        "transport": "tcp",
+        "port": 443,
+        "flows": 5
+      },
+      {
+        "transport": "tcp",
+        "port": 445,
+        "flows": 3
+      },
+      {
+        "transport": "tcp",
+        "port": 22,
+        "flows": 3
+      },
+      {
+        "transport": "tcp",
+        "port": 51514,
+        "flows": 1
+      },
+      {
+        "transport": "udp",
+        "port": 53,
+        "flows": 1
+      },
+      {
+        "transport": "udp",
+        "port": 137,
+        "flows": 1
+      },
+      {
+        "transport": "tcp",
+        "port": 631,
+        "flows": 1
+      },
+      {
+        "transport": "tcp",
+        "port": 52001,
+        "flows": 1
+      }
+    ]
+  },
+  "protocols": {
+    "tcp": {
+      "flows": 14,
+      "packets_observed": 267,
+      "bytes_observed": 226800,
+      "packets_estimated": 1059,
+      "bytes_estimated": 652500
+    },
+    "udp": {
+      "flows": 2,
+      "packets_observed": 3,
+      "bytes_observed": 218,
+      "packets_estimated": 102,
+      "bytes_estimated": 7940
+    },
+    "icmp": {
+      "flows": 1,
+      "packets_observed": 3,
+      "bytes_observed": 252,
+      "packets_estimated": 3,
+      "bytes_estimated": 252
+    },
+    "other": {
+      "flows": 0,
+      "packets_observed": 0,
+      "bytes_observed": 0,
+      "packets_estimated": 0,
+      "bytes_estimated": 0,
+      "by_protocol_number": {}
+    }
+  }
+}

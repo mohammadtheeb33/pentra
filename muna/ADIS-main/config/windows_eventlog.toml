@@ -1,0 +1,57 @@
+# ADIS Windows Event Log collector.
+#   .\.venv\Scripts\python.exe -m adis.collectors.windows_eventlog --config config\windows_eventlog.toml
+# Reads only this computer's System and Application logs (no administrator rights needed).
+
+# Where events go: the ADIS ingestion gateway (FastAPI).
+gateway_url = "http://127.0.0.1:8000/api/security-event"
+request_timeout_seconds = 15
+# true: an event counts as delivered only when the gateway confirms Kafka stored it.
+require_published = true
+
+# How often to look for new events, and the most events handled per channel per look.
+poll_interval_seconds = 5
+max_events_per_poll = 500
+
+# First run only (channels without a checkpoint):
+# 0 = start at the newest event and collect nothing older; N = also collect the last N minutes.
+initial_backfill_minutes = 0
+
+# Waiting times after a failure.
+retry_initial_seconds = 5      # gateway/Kafka unavailable: first pause, doubled up to the maximum
+retry_max_seconds = 60
+channel_retry_seconds = 60     # a log could not be read (missing, access denied)
+
+# Last handled EventRecordID per channel, so restarts neither repeat nor skip events.
+state_file = ".adis/windows_eventlog_state.json"
+
+[privacy]
+include_event_data = true      # the event's own fields; secret-like ones are dropped, values truncated
+include_message = false        # full message text: may contain file paths, user names, URLs
+include_user_sid = false       # SID of the account that logged the event
+max_field_length = 256
+max_fields = 32
+max_message_length = 1024
+drop_event_data_fields = []    # extra field names never to send
+
+# Collected: events whose level is listed, plus extra_event_ids at any level,
+# minus exclude_event_ids and exclude_providers.
+# Levels: "critical", "error", "warning", "information", "verbose".
+
+[[channels]]
+name = "System"
+levels = ["critical", "error", "warning"]
+# 1 time changed / resumed from sleep, 12/13 OS started/shut down, 19 update installed,
+# 104 a log was cleared, 1074 shutdown or restart requested, 6005/6006 event log started/stopped,
+# 7040 service start type changed, 7045 new service installed
+extra_event_ids = [1, 12, 13, 19, 104, 1074, 6005, 6006, 7040, 7045]
+# 10016: DistributedCOM permission warnings; very frequent and harmless on most computers
+exclude_event_ids = [10016]
+exclude_providers = []
+
+[[channels]]
+name = "Application"
+levels = ["critical", "error", "warning"]
+# 1033/1034 and 11707/11724: Windows Installer installed / removed a product
+extra_event_ids = [1033, 1034, 11707, 11724]
+exclude_event_ids = []
+exclude_providers = []

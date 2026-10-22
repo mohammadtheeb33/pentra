@@ -1,0 +1,142 @@
+{
+  "binary_counts": {
+    "benign": 77054,
+    "malicious": 71463
+  },
+  "categorical_names": [
+    "protocol_type",
+    "service",
+    "flag"
+  ],
+  "caveats": [
+    "No timestamps, hosts, addresses or sessions: ADIS feature set 1.0 cannot be computed; only dataset-native detector benchmarks are possible.",
+    "difficulty is derived from labels and learners; it is metadata, never a feature.",
+    "17 attack names of KDDTest+ never occur in KDDTrain+.",
+    "KDDTrain+ is about 47 % attacks; anomaly detectors are fitted on its normal rows.",
+    "Derived from KDD Cup 1999 (1998 DARPA traffic); old and synthetic by today's standards."
+  ],
+  "data_rows": 148517,
+  "dataset_id": "nsl_kdd",
+  "details": {
+    "novel_test_attack_names": "apache2,httptunnel,mailbomb,mscan,named,processtable,ps,saint,sendmail,snmpgetattack,snmpguess,sqlattack,udpstorm,worm,xlock,xsnoop,xterm"
+  },
+  "edition": "KDDTrain+ / KDDTest+ (41 features, label, difficulty)",
+  "family_counts": {
+    "benign": 77054,
+    "dos": 53385,
+    "probe": 14077,
+    "r2l": 3882,
+    "u2r": 119
+  },
+  "feature_names": [
+    "duration",
+    "src_bytes",
+    "dst_bytes",
+    "land",
+    "wrong_fragment",
+    "urgent",
+    "hot",
+    "num_failed_logins",
+    "logged_in",
+    "num_compromised",
+    "root_shell",
+    "su_attempted",
+    "num_root",
+    "num_file_creations",
+    "num_shells",
+    "num_access_files",
+    "num_outbound_cmds",
+    "is_host_login",
+    "is_guest_login",
+    "count",
+    "srv_count",
+    "serror_rate",
+    "srv_serror_rate",
+    "rerror_rate",
+    "srv_rerror_rate",
+    "same_srv_rate",
+    "diff_srv_rate",
+    "srv_diff_host_rate",
+    "dst_host_count",
+    "dst_host_srv_count",
+    "dst_host_same_srv_rate",
+    "dst_host_diff_srv_rate",
+    "dst_host_same_src_port_rate",
+    "dst_host_srv_diff_host_rate",
+    "dst_host_serror_rate",
+    "dst_host_srv_serror_rate",
+    "dst_host_rerror_rate",
+    "dst_host_srv_rerror_rate"
+  ],
+  "files": [
+    {
+      "data_rows": 125973,
+      "name": "nsl_kdd_train.csv",
+      "sha256": "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95",
+      "size_bytes": 19109424
+    },
+    {
+      "data_rows": 22544,
+      "name": "nsl_kdd_test.csv",
+      "sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",
+      "size_bytes": 3441513
+    }
+  ],
+  "label_map_version": "label-map-v1:3cc6c6b415ed3273f7e6dc2998f60875f8d16f0cf07c047053d59db5887e13d1",
+  "label_vocabulary": {
+    "apache2": 737,
+    "back": 1315,
+    "buffer_overflow": 50,
+    "ftp_write": 11,
+    "guess_passwd": 1284,
+    "httptunnel": 133,
+    "imap": 12,
+    "ipsweep": 3740,
+    "land": 25,
+    "loadmodule": 11,
+    "mailbomb": 293,
+    "mscan": 996,
+    "multihop": 25,
+    "named": 17,
+    "neptune": 45871,
+    "nmap": 1566,
+    "normal": 77054,
+    "perl": 5,
+    "phf": 6,
+    "pod": 242,
+    "portsweep": 3088,
+    "processtable": 685,
+    "ps": 15,
+    "rootkit": 23,
+    "saint": 319,
+    "satan": 4368,
+    "sendmail": 14,
+    "smurf": 3311,
+    "snmpgetattack": 178,
+    "snmpguess": 331,
+    "spy": 2,
+    "sqlattack": 2,
+    "teardrop": 904,
+    "udpstorm": 2,
+    "warezclient": 890,
+    "warezmaster": 964,
+    "worm": 2,
+    "xlock": 9,
+    "xsnoop": 4,
+    "xterm": 13
+  },
+  "metadata_columns": [
+    "difficulty"
+  ],
+  "normalized_sha256": "28e40207a9780312fa24e0bf95e97a5893f7b41f346282bd6ba0555997eeb446",
+  "origin_note": "local copy supplied by the project owner; row counts match the published sizes, but no official checksum was available to verify its origin",
+  "parser_version": "nsl-kdd-parser-v1",
+  "source_identifier": "Canadian Institute for Cybersecurity, NSL-KDD (Tavallaee et al., 2009)",
+  "time_span": {
+    "available": false,
+    "end": null,
+    "note": "no timestamp column: temporal checks are not applicable",
+    "start": null
+  },
+  "title": "NSL-KDD"
+}

@@ -87,6 +87,8 @@ ACTIONS: Final = "monitor,alert,rate_limit,block"
 # escalates it by exactly one step, to block (the statistical score stays below 1, so the
 # fused score never reaches the isolate band).
 POLICY: Final = {
+    # These score bands select the scenario: the v1 rule policy reads them.
+    "RESPONSE_POLICY_ALGORITHM": "baseline-rules-v1",
     "RESPONSE_POLICY_MONITOR_SCORE": "0.000001",
     "RESPONSE_POLICY_ALERT_SCORE": "0.000002",
     "RESPONSE_POLICY_RATE_LIMIT_SCORE": "0.000003",

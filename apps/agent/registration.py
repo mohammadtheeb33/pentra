@@ -36,14 +36,16 @@ class RegistrationError(RuntimeError):
     """The server rejected the registration event permanently."""
 
 
-def registration_event(identity: AgentIdentity) -> SystemEvent:
-    """The canonical announcement of ``identity``."""
+def registration_event(
+    identity: AgentIdentity, *, timestamp: datetime | None = None
+) -> SystemEvent:
+    """The canonical announcement of ``identity``, dated ``timestamp`` (default: now)."""
     attributes = {key: str(value) for key, value in asdict(identity).items()}
     fingerprint = hashlib.sha256(json.dumps(attributes, sort_keys=True).encode()).hexdigest()
     return SystemEvent(
         event_id=uuid5(identity.agent_id, f"registration:{fingerprint}"),
         event_type=EVENT_TYPE,
-        timestamp=datetime.now(UTC),
+        timestamp=timestamp or datetime.now(UTC),
         source_type="agent",
         source_name=f"adis-agent@{identity.name}",
         host_id=identity.host_id,
@@ -51,6 +53,21 @@ def registration_event(identity: AgentIdentity) -> SystemEvent:
         severity_hint=SeverityHint.INFO,
         metadata={**attributes, "fingerprint": fingerprint},
     )
+
+
+async def _first_registered(spool: Spool, identity: AgentIdentity) -> datetime | None:
+    """The time this identity was first registered, if the spool remembers it."""
+    stored = await spool.checkpoint(CHECKPOINT)
+    if stored is None:
+        return None
+    try:
+        data = json.loads(stored)
+        if data.get("event_id") != str(registration_event(identity).event_id):
+            return None
+        moment = datetime.fromisoformat(str(data["timestamp"]))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return moment if moment.tzinfo is not None else None
 
 
 async def register(
@@ -69,7 +86,10 @@ async def register(
     Raises:
         RegistrationError: If the server rejects the announcement permanently.
     """
-    event = registration_event(identity)
+    # A restart re-sends the first registration of this identity unchanged (same id, same
+    # time), which the normalizer deduplicates; a new timestamp under the same id would be
+    # a conflicting duplicate and be dead-lettered (found by the Phase 1 real-data lab).
+    event = registration_event(identity, timestamp=await _first_registered(spool, identity))
     payload = serialize_canonical_event(event)
     while not stop.is_set():
         result = await client.send_event(payload)
@@ -80,6 +100,7 @@ async def register(
                 json.dumps(
                     {
                         "event_id": str(event.event_id),
+                        "timestamp": event.timestamp.isoformat(),
                         "registered_at": datetime.now(UTC).isoformat(),
                     }
                 ),

@@ -39,6 +39,14 @@ class AnomalyResultRecord(Base):
         CheckConstraint(
             "published_at IS NULL OR published_at >= created_at", name="delivery_order"
         ),
+        CheckConstraint(
+            "detection_level IN ('none', 'low', 'medium', 'high', 'critical')",
+            name="detection_level_known",
+        ),
+        CheckConstraint(
+            "detection_level IS NOT DISTINCT FROM (payload ->> 'detection_level')",
+            name="detection_level_matches_payload",
+        ),
         Index("ix_anomaly_results_host_id_created_at", "host_id", "created_at"),
         Index("ix_anomaly_results_created_at_brin", "created_at", postgresql_using="brin"),
         Index(
@@ -74,3 +82,5 @@ class AnomalyResultRecord(Base):
     producer: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime]
     published_at: Mapped[datetime | None]
+    # Level under dynamic thresholds (fusion weighted-mean-v3); NULL for earlier algorithms.
+    detection_level: Mapped[str | None] = mapped_column(String(8))

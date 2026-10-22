@@ -12,7 +12,6 @@ from packages.autoencoder.metadata import AEMetadata
 from packages.autoencoder.network import DenseAutoencoder, reconstruction_errors, resolve_device
 from packages.autoencoder.preprocessing import AEPreprocessor
 from packages.detection.errors import ArtifactCorruptError, InvalidScoreError
-from packages.detection.preprocessing import MATRIX_FEATURE_NAMES
 from packages.features import FeatureVector
 
 
@@ -44,11 +43,11 @@ class AutoencoderModel:
         self._preprocessor = AEPreprocessor(self.metadata.preprocessing)
         if not 1 <= batch_size <= 4096:
             raise ValueError("inference batch_size must be between 1 and 4096")
-        expected = DenseAutoencoder(self.metadata.parameters)
+        expected = DenseAutoencoder(self.metadata.parameters, width=self.metadata.input_dim)
         if (
             type(network) is not DenseAutoencoder
             or repr(network) != repr(expected)
-            or self.metadata.input_dim != len(MATRIX_FEATURE_NAMES)
+            or self.metadata.input_dim != len(self.metadata.preprocessing.matrix_feature_names)
             or any(not torch.isfinite(value).all() for value in network.state_dict().values())
         ):
             raise ArtifactCorruptError("Autoencoder architecture or weights disagree with metadata")

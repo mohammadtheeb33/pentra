@@ -90,7 +90,7 @@ def deserialize_model(
             weights = archive.read("weights.pt")
         if hashlib.sha256(weights).hexdigest() != manifest.weights_sha256:
             raise ArtifactCorruptError("Autoencoder state_dict checksum mismatch")
-        network = DenseAutoencoder(metadata.parameters)
+        network = DenseAutoencoder(metadata.parameters, width=metadata.input_dim)
         network.load_state_dict(load_weights(weights, network.state_dict()), strict=True)
     except (ArtifactError, SchemaMismatchError):
         raise

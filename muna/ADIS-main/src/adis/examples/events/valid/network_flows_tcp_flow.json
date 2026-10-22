@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-10-09T21:15:42.250Z",
+  "source": "pcap",
+  "hostname": "adis-sensor-01",
+  "event_type": "flow_closed",
+  "category": "network_flows",
+  "source_ip": "198.51.100.23",
+  "destination_ip": "203.0.113.10",
+  "severity": "informational",
+  "metadata": {
+    "transport": "tcp",
+    "source_port": 51544,
+    "destination_port": 443,
+    "duration_ms": 1840,
+    "packets_out": 14,
+    "packets_in": 12,
+    "bytes_out": 2210,
+    "bytes_in": 9874,
+    "tcp_flags": ["SYN", "ACK", "PSH", "FIN"],
+    "end_reason": "fin",
+    "interface": "lab-mirror"
+  }
+}

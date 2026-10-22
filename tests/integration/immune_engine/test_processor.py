@@ -28,6 +28,7 @@ from packages.database.models import (
 from packages.database.repositories import ThreatRepository
 from packages.fusion.contracts import contribution
 from packages.fusion.engine import fuse
+from packages.fusion.levels import LevelThresholds
 from packages.immune.intake import FinalAnomaly
 from packages.response import Decision, ResponsePolicy
 from packages.threats import ThreatStatus, ThreatUpdate
@@ -102,7 +103,7 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
     assert decision.decision == "block"
     assert decision.disruptive is True
     assert decision.trace_id == "e" * 32
-    assert decision.state_version == "rule-input-v2"
+    assert decision.state_version == "rule-input-v3"
     assert decision.state["inputs"]["anomaly_score"] == pytest.approx(0.85)
     assert {
         key: value for key, value in decision.state["inputs"].items() if key != "anomaly_score"
@@ -112,9 +113,11 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
         "asset_criticality": "medium",
         "recent_alert_count": 0,
         "memory": None,  # this processor runs without immune memory
+        "detection_level": None,  # the v1 rule policy reads score bands
     }
     assert decision.state["sources"] == {
         "anomaly_score": "fusion.final_anomaly_score",
+        "detection_level": None,
         "confidence": "fusion_evidence_coverage",
         "known_threat": "threat.known_threat",
         "asset_criticality": "configured_default",
@@ -122,6 +125,45 @@ async def test_a_high_anomaly_opens_a_threat_with_a_traceable_recommendation(
     }
     assert decision.state["known_threat"] == {"analyst": False, "immune_memory": None}
     assert decision.state["memory"]["status"] == "disabled"
+
+
+async def test_the_detection_level_sets_severity_and_action_under_v2(
+    migrated_database: Database,
+) -> None:
+    """pentra.pdf §3 step 4: 0.85 is ``high`` (critical starts at 0.9): severity high, block."""
+    anomaly = await stored(migrated_database, host="h1", at=NOW, score=0.85)
+    accepted = await final(migrated_database, anomaly.anomaly_id)
+    assert accepted.result.detection_level == "high"
+    levelled = ResponsePolicy(
+        algorithm="baseline-rules-v2",
+        levels=LevelThresholds(low=0.3, medium=0.5, high=0.7, critical=0.9),
+    )
+
+    outcome = await processor(migrated_database, rule_policy=levelled).process(accepted)
+
+    assert outcome.relation == "opened"
+    assert outcome.rule_decision == "block"
+    opened = await threat(migrated_database, threat_of(outcome))
+    assert opened.severity == "high"  # the v1 bands call 0.85 critical
+    [decision] = await decisions(migrated_database, anomaly.anomaly_id)
+    assert decision.reason_codes == ["SCORE_IN_BLOCK_BAND"]
+    assert decision.state["inputs"]["detection_level"] == "high"
+    assert decision.state["sources"]["detection_level"] == "fusion.detection_level"
+    assert decision.state["fusion"]["detection_level"] == "high"
+    assert decision.state["fusion"]["threshold_context"] == "base"
+
+
+async def test_a_low_level_opens_no_threat_under_v2(migrated_database: Database) -> None:
+    anomaly = await stored(migrated_database, host="h1", at=NOW, score=0.4)
+    levelled = ResponsePolicy(
+        algorithm="baseline-rules-v2",
+        levels=LevelThresholds(low=0.3, medium=0.5, high=0.7, critical=0.9),
+    )
+    outcome = await processor(migrated_database, rule_policy=levelled).process(
+        await final(migrated_database, anomaly.anomaly_id)
+    )
+    assert outcome.threat_id is None
+    assert outcome.rule_decision == "monitor"
 
 
 async def test_lineage_runs_from_threat_to_security_event_and_back(

@@ -4,10 +4,12 @@ Tails files by polling, without inotify or privileged access:
 
 - Each complete line becomes a ``system.log_entry`` event. A partial last line waits
   for its newline.
-- The position (device, inode, rotation generation, offset) is checkpointed in the same
-  spool transaction as the events it covers. Restarts resume exactly where they stopped.
-- Rotation (a new inode) and truncation (the file shrank) restart from the beginning of
-  the file under a new generation.
+- The position (device, inode, rotation generation, offset, fingerprint of the first
+  bytes) is checkpointed in the same spool transaction as the events it covers. Restarts
+  resume exactly where they stopped.
+- Rotation and truncation (renamed, shrunk, or truncated and refilled by copytruncate)
+  first read the unread lines of the previous file, then the new content from its
+  beginning under a new generation (:mod:`apps.agent.collectors.tail`).
 - Event ids are UUIDv5 of the agent id, file identity, generation and offset, so a
   replay after a crash yields the same ids and is deduplicated rather than duplicated.
 - Lines are scrubbed of credentials (authorization headers, ``password=``-style pairs,
@@ -18,18 +20,17 @@ Tails files by polling, without inotify or privileged access:
 """
 
 import asyncio
-import json
 import logging
-import os
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 from uuid import uuid5
 
 from apps.agent.collectors.base import CollectorContext, EventSink
+from apps.agent.collectors.tail import TailPosition, locate, read_lines
 from packages.events.canonical import SeverityHint, SystemEvent
 from packages.observability import redact_text
 
@@ -49,39 +50,8 @@ _SEVERITY_PATTERNS: Final = (
 Sleep = Callable[[float], Awaitable[None]]
 
 
-@dataclass(frozen=True, slots=True)
-class FilePosition:
-    """Where reading resumes in one file."""
-
-    device: int
-    inode: int
-    generation: int
-    offset: int
-
-    def encode(self) -> str:
-        """Checkpoint representation."""
-        return json.dumps(
-            {
-                "device": self.device,
-                "inode": self.inode,
-                "generation": self.generation,
-                "offset": self.offset,
-            }
-        )
-
-    @classmethod
-    def decode(cls, value: str) -> "FilePosition | None":
-        """Parse a checkpoint; ``None`` if it is unreadable."""
-        try:
-            data = json.loads(value)
-            return cls(
-                int(data["device"]),
-                int(data["inode"]),
-                int(data["generation"]),
-                int(data["offset"]),
-            )
-        except (ValueError, KeyError, TypeError):
-            return None
+FilePosition = TailPosition
+"""Where reading resumes in one file (the shared tail position)."""
 
 
 class LogFileCollector:
@@ -120,8 +90,15 @@ class LogFileCollector:
         return emitted
 
     async def _poll_file(self, path: Path, sink: EventSink) -> int:
+        stored = await self._stored(path, sink)
         try:
-            status = await asyncio.to_thread(os.stat, path)
+            source = await asyncio.to_thread(
+                locate,
+                path,
+                stored,
+                read_from_start=self._read_from_start,
+                action="agent_logfile_rotated",
+            )
         except FileNotFoundError:
             if path not in self._missing:
                 self._missing.add(path)
@@ -131,42 +108,31 @@ class LogFileCollector:
                 )
             return 0
         self._missing.discard(path)
-        position = await self._position(path, status, sink)
-        if status.st_size <= position.offset:
+        position = source.position
+        self._positions[path] = position
+        if source.size <= position.offset:
             return 0
-        chunk = await asyncio.to_thread(_read, path, position.offset, MAX_READ_BYTES)
-        lines, consumed = _complete_lines(chunk)
+        lines, consumed = await asyncio.to_thread(
+            read_lines, source, limit=MAX_READ_BYTES, max_line=MAX_LINE_BYTES, keep_pieces=True
+        )
         if not consumed:
             return 0
-        events = []
-        offset = position.offset
-        for line in lines:
-            if line.strip():
-                events.append(self._event(path, line, replace(position, offset=offset)))
-            offset += len(line)
+        events = [
+            self._event(path, line, replace(position, offset=offset))
+            for offset, line in lines
+            if line.strip()
+        ]
         advanced = replace(position, offset=position.offset + consumed)
         await sink.submit(events, checkpoints={_key(path): advanced.encode()})
         self._positions[path] = advanced
         return len(events)
 
-    async def _position(self, path: Path, status: os.stat_result, sink: EventSink) -> FilePosition:
+    async def _stored(self, path: Path, sink: EventSink) -> FilePosition | None:
         known = self._positions.get(path)
-        if known is None:
-            stored = await sink.checkpoint(_key(path))
-            known = FilePosition.decode(stored) if stored is not None else None
-        if known is None:
-            start = 0 if self._read_from_start else status.st_size
-            known = FilePosition(status.st_dev, status.st_ino, 0, start)
-        elif (known.device, known.inode) != (status.st_dev, status.st_ino) or (
-            status.st_size < known.offset
-        ):
-            logger.info(
-                "log file rotated or truncated; reading it from the start",
-                extra={"action": "agent_logfile_rotated", "path": str(path)},
-            )
-            known = FilePosition(status.st_dev, status.st_ino, known.generation + 1, 0)
-        self._positions[path] = known
-        return known
+        if known is not None:
+            return known
+        stored = await sink.checkpoint(_key(path))
+        return FilePosition.decode(stored) if stored is not None else None
 
     def _event(self, path: Path, raw: bytes, position: FilePosition) -> SystemEvent:
         text = raw.rstrip(b"\r\n").decode("utf-8", errors="replace")
@@ -186,33 +152,6 @@ class LogFileCollector:
             severity_hint=_severity(message),
             metadata={"path": str(path), "offset": position.offset, "message": message},
         )
-
-
-def _read(path: Path, offset: int, limit: int) -> bytes:
-    with path.open("rb") as handle:
-        handle.seek(offset)
-        return handle.read(limit)
-
-
-def _complete_lines(chunk: bytes) -> tuple[list[bytes], int]:
-    """Complete lines of ``chunk`` (newline included) and the bytes they span.
-
-    A line longer than :data:`MAX_LINE_BYTES` without a newline is emitted in pieces so a
-    single huge line cannot stall the file.
-    """
-    lines: list[bytes] = []
-    consumed = 0
-    while consumed < len(chunk):
-        newline = chunk.find(b"\n", consumed, consumed + MAX_LINE_BYTES)
-        if newline == -1:
-            if len(chunk) - consumed >= MAX_LINE_BYTES:
-                lines.append(chunk[consumed : consumed + MAX_LINE_BYTES])
-                consumed += MAX_LINE_BYTES
-                continue
-            break
-        lines.append(chunk[consumed : newline + 1])
-        consumed = newline + 1
-    return lines, consumed
 
 
 def _severity(message: str) -> SeverityHint:

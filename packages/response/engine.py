@@ -6,8 +6,13 @@ two visible codes right after the band (``IMMUNE_MEMORY_RECOGNIZED``,
 ``IMMUNE_MEMORY_FALSE_POSITIVE_HISTORY``); its recognition reaches the decision only
 through ``known_threat`` and the known-threat rules below:
 
-1. **Score band.** The anomaly score selects a band; band starts are inclusive:
-   ``no_action < monitor < alert < rate_limit < block < isolate``.
+1. **Starting band.** ``baseline-rules-v1``: the anomaly score selects a band; band
+   starts are inclusive: ``no_action < monitor < alert < rate_limit < block < isolate``.
+   ``baseline-rules-v2``: the anomaly's detection level selects it, one action per level
+   (pentra.pdf §3 step 4): ``none`` -> no action, ``low`` -> monitor, ``medium`` -> rate
+   limit, ``high`` -> block, ``critical`` -> isolate. An input without a level gets the
+   level of its score under the policy's base level starts. ``alert`` is then reached
+   only by escalation or a confidence cap.
 2. **Escalation (at most one step).** A known threat, or at least
    ``repeat_alert_count`` recent alerts, raises the band by one step, including from
    ``no_action`` to ``monitor``. An asset at or above ``escalate_min_criticality`` does
@@ -32,6 +37,7 @@ executing a disruptive decision is outside this package.
 from typing import Final, Protocol
 
 from packages.config import ResponsePolicySettings
+from packages.fusion.levels import DetectionLevel
 from packages.response.contracts import (
     DISRUPTIVE_DECISIONS,
     Decision,
@@ -52,6 +58,13 @@ _LADDER: Final[tuple[Decision, ...]] = (
     "block",
     "isolate",
 )
+_LEVEL_BANDS: Final[dict[DetectionLevel, int]] = {
+    "none": NO_ACTION,
+    "low": MONITOR,
+    "medium": RATE_LIMIT,
+    "high": BLOCK,
+    "critical": ISOLATE,
+}
 _BAND_REASONS: Final[tuple[ReasonCode, ...]] = (
     "SCORE_BELOW_MONITOR_THRESHOLD",
     "SCORE_IN_MONITOR_BAND",
@@ -74,6 +87,26 @@ def score_band(anomaly_score: float, policy: ResponsePolicy) -> int:
     return sum(anomaly_score >= threshold for threshold in thresholds)
 
 
+def input_level(inputs: PolicyInput, policy: ResponsePolicy) -> DetectionLevel:
+    """The input's detection level, or its score's level under the base starts (v2 only).
+
+    Raises:
+        ValueError: ``policy`` has no level starts (``baseline-rules-v1``).
+    """
+    if inputs.detection_level is not None:
+        return inputs.detection_level
+    if policy.levels is None:
+        raise ValueError("a v1 policy has no detection levels")
+    return policy.levels.level(inputs.anomaly_score)
+
+
+def starting_band(inputs: PolicyInput, policy: ResponsePolicy) -> int:
+    """The band the rules start from: the score band (v1) or the level's band (v2)."""
+    if policy.levels is None:
+        return score_band(inputs.anomaly_score, policy)
+    return _LEVEL_BANDS[input_level(inputs, policy)]
+
+
 def recommend(inputs: PolicyInput, policy: ResponsePolicy) -> Recommendation:
     """Recommend a response to ``inputs`` under ``policy``; never executes anything.
 
@@ -90,7 +123,7 @@ def recommend(inputs: PolicyInput, policy: ResponsePolicy) -> Recommendation:
 
 def _recommend(inputs: PolicyInput, policy: ResponsePolicy, version: str) -> Recommendation:
     criticality = criticality_rank(inputs.asset_criticality)
-    band = score_band(inputs.anomaly_score, policy)
+    band = starting_band(inputs, policy)
     reasons: list[ReasonCode] = [_BAND_REASONS[band]]
 
     # Immune memory is visible, never decisive by itself: its recognition acts only

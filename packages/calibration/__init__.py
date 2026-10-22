@@ -11,9 +11,11 @@ Nothing here reads telemetry features or trains a model.
 from packages.calibration.compute import calibrate, dataset_sha256, false_positive_rate_upper
 from packages.calibration.contracts import (
     CALIBRATION_VERSION,
+    UNIT_CALIBRATION_VERSION,
     CalibrationEnvironment,
     CalibrationResult,
     CalibrationTargets,
+    CalibrationVersion,
     EventLabel,
     LabelledScore,
     LabelSource,
@@ -27,9 +29,11 @@ from packages.response.contracts import RESPONSE_TIERS, ResponseTier
 __all__ = [
     "CALIBRATION_VERSION",
     "RESPONSE_TIERS",
+    "UNIT_CALIBRATION_VERSION",
     "CalibrationEnvironment",
     "CalibrationResult",
     "CalibrationTargets",
+    "CalibrationVersion",
     "EventLabel",
     "LabelSource",
     "LabelValue",

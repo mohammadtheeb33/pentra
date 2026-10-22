@@ -21,9 +21,9 @@ def _settings(**values: int) -> KafkaSettings:
 
 def test_initial_topics() -> None:
     assert {topic.value for topic in Topic} == {
-        "adis.system.events",
-        "adis.auth.events",
-        "adis.network.events",
+        "system_logs",
+        "auth_events",
+        "network_flows",
         "adis.security.events",
         "adis.features",
         "adis.detector.scores",

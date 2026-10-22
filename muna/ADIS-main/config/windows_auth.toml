@@ -1,0 +1,47 @@
+# ADIS Windows authentication collector (Security log of this computer).
+#   .\.venv\Scripts\python.exe -m adis.collectors.windows_auth --config config\windows_auth.toml
+# Reading the Security log needs an elevated PowerShell ("Run as administrator") or membership
+# of the local "Event Log Readers" group. The collector never changes either setting.
+
+gateway_url = "http://127.0.0.1:8000/api/security-event"
+request_timeout_seconds = 15
+require_published = true       # delivered = the gateway confirms Kafka stored the event
+
+poll_interval_seconds = 5
+max_events_per_poll = 500
+
+# First run only: 0 = start at the newest event; N = also collect the last N minutes.
+initial_backfill_minutes = 0
+
+retry_initial_seconds = 5
+retry_max_seconds = 60
+channel_retry_seconds = 60
+
+channel = "Security"
+state_file = ".adis/windows_auth_state.json"
+
+[filters]
+# Supported: 4624 logon, 4625 failed logon, 4634 logoff, 4647 user-requested logoff,
+# 4648 logon with explicit credentials, 4740 account locked out.
+event_ids = [4624, 4625, 4634, 4648, 4740]
+# Logon types to skip. 5 = service logons (Windows services starting); very frequent and
+# not a person signing in.
+exclude_logon_types = [5]
+# Accounts to skip, with * and ? wildcards, e.g. ["DWM-*", "UMFD-*"]. Matches "name" or "DOMAIN\name".
+exclude_accounts = []
+
+[activity]
+# Session start/end records (category user_behavior), derived from 4624 and 4634.
+# Activity metadata only, not threat detection.
+enabled = true
+# 2 interactive, 7 unlock, 10 remote desktop, 11 cached interactive
+logon_types = [2, 7, 10, 11]
+# Service and system accounts are not people: no activity records for them.
+exclude_accounts = ["SYSTEM", "LOCAL SERVICE", "NETWORK SERVICE", "ANONYMOUS LOGON", "DWM-*", "UMFD-*", "*$"]
+max_open_sessions = 1000
+
+[privacy]
+include_user_sid = false             # account SIDs
+include_process_name = true          # program that requested the logon, e.g. C:\Windows\System32\svchost.exe
+# Failed logon for a name that is not an account: withhold the name (it may be a mistyped password).
+redact_unknown_account_names = true

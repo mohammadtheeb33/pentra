@@ -1,8 +1,9 @@
 """Compose the three public runtime contracts without training or per-event model reloads."""
 
+import asyncio
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from apps.detector.fusion_metrics import FusionMetrics
 from apps.detector.interfaces import DetectorRuntime
@@ -21,6 +22,8 @@ from packages.fusion.contracts import (
 )
 from packages.fusion.engine import fuse
 from packages.fusion.errors import DetectorUnavailableError, InvalidDetectorResultError
+from packages.fusion.history import ScoreHistorySource
+from packages.fusion.levels import ScoreSample
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy
 from packages.fusion.storage import FusionStore
 from packages.statistical.errors import BaselineUnavailableError
@@ -39,12 +42,16 @@ class FusionRuntime:
         *,
         store: FusionStore,
         metrics: FusionMetrics,
+        history: ScoreHistorySource | None = None,
         log_events: bool = True,
     ) -> None:
         self.policy = FusionPolicy.model_validate(policy.model_dump())
         if set(detectors) != set(DETECTORS):
             raise ValueError("fusion requires an explicit runtime slot for each detector")
+        if self.policy.levels is not None and history is None:
+            raise ValueError("a levelled fusion policy needs the host score history source")
         self._detectors = dict(detectors)
+        self._history = history
         self._store = store
         self._metrics = metrics
         self._log_events = log_events
@@ -61,40 +68,41 @@ class FusionRuntime:
     async def detect_async(self, record: EventFeatureVector) -> FusionResult:
         """Infer through public APIs; capture unavailable components explicitly.
 
-        Statistical warm-up is an expected abstention. An unreachable baseline database
-        (``BaselineUnavailableError``) is a transient outage: it propagates so the caller
-        retries before any result exists, never becoming a degraded result.
+        Statistical warm-up is an expected abstention. An unreachable baseline or score
+        history (``BaselineUnavailableError``, ``ScoreHistoryUnavailableError``) is a
+        transient outage: it propagates so the caller retries before any result exists,
+        never becoming a degraded result or base thresholds.
+
+        The three detectors and the score-history read run concurrently (inference in
+        threads, history reads on their own connections); every one completes before an
+        error is raised, in detector order, so failures are classified as when they ran
+        one after another.
         """
         vector = validate_record(record)
         started = time.perf_counter()
+        forest, autoencoder, statistical, history = await asyncio.gather(
+            self._component("isolation_forest", vector),
+            self._component("autoencoder", vector),
+            self._component("statistical", vector),
+            self._score_history(vector),
+            return_exceptions=True,
+        )
+        outcomes = {
+            "isolation_forest": forest,
+            "autoencoder": autoencoder,
+            "statistical": statistical,
+        }
+        for outcome in (*outcomes.values(), history):
+            if isinstance(outcome, BaseException):
+                raise outcome
         signals: dict[DetectorName, Contribution] = {}
         for name in DETECTORS:
-            detector = self._detectors[name]
-            reason: MissingReason | None = "not_loaded" if detector is None else None
-            if detector is not None:
-                before = time.perf_counter()
-                try:
-                    result = await detector.detect_async(vector)
-                    if not isinstance(
-                        result, InferenceResult | AEInferenceResult | StatisticalResult
-                    ):
-                        raise InvalidDetectorResultError("unexpected detector output contract")
-                    signals[name] = contribution(
-                        name, result, vector, expected_version=detector.model_version
-                    )
-                    reason = signals[name].missing_reason
-                except BaselineUnavailableError:
-                    self._metrics.failures.labels(name, "history_retry").inc()
-                    raise
-                except (DeviceError, InvalidScoreError):
-                    reason = "inference_failed"
-                except (InvalidFeatureError, InvalidDetectorResultError):
-                    self._metrics.failures.labels(name, "invalid_result").inc()
-                    raise InvalidDetectorResultError(
-                        "detector rejected validated input or returned invalid output"
-                    ) from None
-                finally:
-                    self._metrics.model_latency.labels(name).observe(time.perf_counter() - before)
+            outcome = outcomes[name]
+            if isinstance(outcome, BaseException):  # pragma: no cover - raised above
+                raise outcome
+            signal, reason = outcome
+            if signal is not None:
+                signals[name] = signal
             if reason in EXPECTED_ABSTENTIONS:
                 self._metrics.warmups.inc()
                 logger.info(
@@ -123,7 +131,9 @@ class FusionRuntime:
                     signals[name] = Contribution(
                         score=None, missing_reason=reason, model=None, result_id=None, result=None
                     )
-        final = fuse(vector, signals, self.policy)
+        if isinstance(history, BaseException):  # pragma: no cover - raised above
+            raise history
+        final = fuse(vector, signals, self.policy, score_history=history)
         self._metrics.latency.observe(time.perf_counter() - started)
         self._metrics.scores.observe(final.final_anomaly_score)
         if final.degraded:
@@ -141,11 +151,54 @@ class FusionRuntime:
                         for name, value in final.model_versions.items()
                     },
                     "final_anomaly_score": final.final_anomaly_score,
+                    "detection_level": final.detection_level,
+                    "threshold_context": (
+                        None if final.level_evidence is None else final.level_evidence.context
+                    ),
                     "degraded": final.degraded,
                     "missing_detectors": list(final.missing_detectors),
                 },
             )
         return final
+
+    async def _component(
+        self, name: DetectorName, vector: EventFeatureVector
+    ) -> tuple[Contribution | None, MissingReason | None]:
+        """One detector's validated contribution, or why it is missing (explicit failures)."""
+        detector = self._detectors[name]
+        if detector is None:
+            return None, "not_loaded"
+        before = time.perf_counter()
+        try:
+            result = await detector.detect_async(vector)
+            if not isinstance(result, InferenceResult | AEInferenceResult | StatisticalResult):
+                raise InvalidDetectorResultError("unexpected detector output contract")
+            signal = contribution(name, result, vector, expected_version=detector.model_version)
+        except BaselineUnavailableError:
+            self._metrics.failures.labels(name, "history_retry").inc()
+            raise
+        except (DeviceError, InvalidScoreError):
+            return None, "inference_failed"
+        except (InvalidFeatureError, InvalidDetectorResultError):
+            self._metrics.failures.labels(name, "invalid_result").inc()
+            raise InvalidDetectorResultError(
+                "detector rejected validated input or returned invalid output"
+            ) from None
+        finally:
+            self._metrics.model_latency.labels(name).observe(time.perf_counter() - before)
+        return signal, signal.missing_reason
+
+    async def _score_history(self, vector: EventFeatureVector) -> Sequence[ScoreSample]:
+        """The host's causal earlier final scores, read only under a levelled policy."""
+        if self.policy.levels is None or self._history is None:
+            return ()
+        before = time.perf_counter()
+        try:
+            return await self._history.load(
+                vector, fusion_version=self.policy.version, policy=self.policy.levels
+            )
+        finally:
+            self._metrics.stages.labels("score_history").observe(time.perf_counter() - before)
 
     async def healthy(self) -> bool:
         """Database is mandatory; strict mode additionally needs every runtime dependency."""

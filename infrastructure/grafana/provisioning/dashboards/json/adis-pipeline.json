@@ -598,7 +598,7 @@
     {
       "id": 20,
       "type": "timeseries",
-      "title": "Detection latency p95 (feature to acknowledged delivery)",
+      "title": "Detection latency p95 (feature to acknowledged delivery, and per fusion stage; target 150 ms)",
       "datasource": {
         "type": "prometheus",
         "uid": "adis-prometheus"
@@ -618,11 +618,38 @@
           "expr": "histogram_quantile(0.95, sum by (le) (rate(adis_detection_latency_seconds_bucket[5m])))",
           "legendFormat": "p95",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(adis_fusion_stage_seconds_bucket[5m])))",
+          "legendFormat": "{{stage}} p95",
+          "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.15
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
         },
         "overrides": []
       },
@@ -978,7 +1005,7 @@
             "uid": "adis-prometheus"
           },
           "expr": "sum by (action, status) (rate(adis_response_transitions_total[5m]))",
-          "legendFormat": "{{action}} \u2192 {{status}}",
+          "legendFormat": "{{action}} → {{status}}",
           "refId": "A"
         },
         {

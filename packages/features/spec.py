@@ -23,6 +23,8 @@ class FeatureType(StrEnum):
     """Sum of a counter attribute over the window (integer >= 0)."""
     RATE = "rate"
     """Events per unit of time over the window (float >= 0)."""
+    RATIO = "ratio"
+    """Share of qualifying events in the window (float 0..maximum)."""
     CYCLIC = "cyclic"
     """Position in a calendar cycle (integer 0..maximum); encode cyclically, not linearly."""
 
@@ -34,7 +36,7 @@ class FeatureType(StrEnum):
     @property
     def value_type(self) -> type[int] | type[float]:
         """Python type of the feature's values."""
-        return float if self is FeatureType.RATE else int
+        return float if self in (FeatureType.RATE, FeatureType.RATIO) else int
 
 
 class DefaultBehavior(StrEnum):

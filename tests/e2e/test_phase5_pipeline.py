@@ -84,6 +84,8 @@ CACHE_RETRY_SECONDS: Final = 1.0
 HOSTS: Final = tuple(f"lab-host-{index:02d}" for index in range(1, 8))
 # A score of 0.5 lands in the rate-limit band; a known threat escalates it to block.
 RATE_LIMIT_POLICY: Final = {
+    # These score bands select the scenario: the v1 rule policy reads them.
+    "RESPONSE_POLICY_ALGORITHM": "baseline-rules-v1",
     "RESPONSE_POLICY_MONITOR_SCORE": "0.01",
     "RESPONSE_POLICY_ALERT_SCORE": "0.02",
     "RESPONSE_POLICY_RATE_LIMIT_SCORE": "0.03",

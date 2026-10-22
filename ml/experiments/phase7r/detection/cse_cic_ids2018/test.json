@@ -1,0 +1,164 @@
+{
+  "bar": "fused ROC-AUC >= 0.80 (plan \u00a71.6)",
+  "dataset": "CSE-CIC-IDS2018, nine processed files",
+  "families_at_op_b": {
+    "Benign": {
+      "flagged": 2824392,
+      "rows": 6077145,
+      "share_flagged": 0.46475639465571417
+    },
+    "Bot": {
+      "flagged": 143272,
+      "rows": 286191,
+      "share_flagged": 0.5006167210010098
+    },
+    "Brute Force -Web": {
+      "flagged": 463,
+      "rows": 611,
+      "share_flagged": 0.7577741407528642
+    },
+    "Brute Force -XSS": {
+      "flagged": 176,
+      "rows": 230,
+      "share_flagged": 0.7652173913043478
+    },
+    "DDOS attack-HOIC": {
+      "flagged": 196516,
+      "rows": 686012,
+      "share_flagged": 0.2864614613155455
+    },
+    "DDOS attack-LOIC-UDP": {
+      "flagged": 1730,
+      "rows": 1730,
+      "share_flagged": 1.0
+    },
+    "DoS attacks-GoldenEye": {
+      "flagged": 9959,
+      "rows": 41508,
+      "share_flagged": 0.23992965211525488
+    },
+    "DoS attacks-Hulk": {
+      "flagged": 11465,
+      "rows": 461912,
+      "share_flagged": 0.02482074507698436
+    },
+    "DoS attacks-SlowHTTPTest": {
+      "flagged": 139890,
+      "rows": 139890,
+      "share_flagged": 1.0
+    },
+    "DoS attacks-Slowloris": {
+      "flagged": 10990,
+      "rows": 10990,
+      "share_flagged": 1.0
+    },
+    "FTP-BruteForce": {
+      "flagged": 193354,
+      "rows": 193354,
+      "share_flagged": 1.0
+    },
+    "Infilteration": {
+      "flagged": 90460,
+      "rows": 160639,
+      "share_flagged": 0.563126015475694
+    },
+    "SQL Injection": {
+      "flagged": 69,
+      "rows": 87,
+      "share_flagged": 0.7931034482758621
+    },
+    "SSH-Bruteforce": {
+      "flagged": 708,
+      "rows": 187589,
+      "share_flagged": 0.0037742085090277148
+    }
+  },
+  "freeze_sha256": "51ffa9c149c75eb00cc697868f2aa58a30a7ae74fd809b7a16df82b966e47c5e",
+  "fusion": {
+    "fpr_at_op_b": 0.46475639465571417,
+    "op_b_threshold": 0.3482960619352383,
+    "pr_auc": 0.25662916069987646,
+    "precision_at_op_b": 0.22052279543991848,
+    "recall_at_op_b": 0.36810069179078314,
+    "roc_auc": 0.5236281014345321
+  },
+  "independent": true,
+  "ledger_status": "first",
+  "malicious": 2170743,
+  "parsing": {
+    "Friday-02-03-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 4050
+      },
+      "excluded_nonfinite": 4050,
+      "repeated_headers": 0,
+      "rows": 1044525
+    },
+    "Friday-16-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {},
+      "excluded_nonfinite": 0,
+      "repeated_headers": 1,
+      "rows": 1048574
+    },
+    "Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 5708
+      },
+      "excluded_nonfinite": 5708,
+      "repeated_headers": 0,
+      "rows": 1042867
+    },
+    "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 2259,
+        "Infilteration": 660
+      },
+      "excluded_nonfinite": 2919,
+      "repeated_headers": 25,
+      "rows": 328181
+    },
+    "Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 8027
+      },
+      "excluded_nonfinite": 8027,
+      "repeated_headers": 0,
+      "rows": 1040548
+    },
+    "Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 5610
+      },
+      "excluded_nonfinite": 5610,
+      "repeated_headers": 0,
+      "rows": 1042965
+    },
+    "Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 3818,
+        "FTP-BruteForce": 6
+      },
+      "excluded_nonfinite": 3824,
+      "repeated_headers": 0,
+      "rows": 1044751
+    },
+    "Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {},
+      "excluded_nonfinite": 0,
+      "repeated_headers": 0,
+      "rows": 1048575
+    },
+    "Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "excluded_by_label": {
+        "Benign": 5534,
+        "Infilteration": 635
+      },
+      "excluded_nonfinite": 6169,
+      "repeated_headers": 33,
+      "rows": 606902
+    }
+  },
+  "rows": 8247888,
+  "scores_sha256": "1c51db109d5e45b8f9a9a69c239c070eb354ae21fd05c2b0aecf6cf5c51488e9",
+  "stage": "external-test"
+}

@@ -36,8 +36,8 @@ broker outage at start-up.
 3. Keeps the event's `trace_id` if present. Otherwise the event joins the request's
    trace, which is taken from a W3C `traceparent` header or newly created.
 4. Publishes the event in an `EventEnvelope` to its accepted-telemetry topic
-   (`telemetry_topic(category)`: `adis.system.events`, `adis.auth.events` or
-   `adis.network.events`), keyed by `host_id`, with provenance headers:
+   (`telemetry_topic(category)`: `system_logs`, `auth_events` or
+   `network_flows`), keyed by `host_id`, with provenance headers:
    `adis-ingest-client` (the authenticated client) and `adis-request-id`. The
    [normalizer](NORMALIZER.md) stores it and republishes it to `adis.security.events`.
 
