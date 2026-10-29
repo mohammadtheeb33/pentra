@@ -186,6 +186,53 @@ serialize exactly as before and keep their `fusion_version`. Levelled results ar
 `anomaly_results.detection_level` holds the level (NULL for earlier results), checked
 against the payload.
 
+## Danger escalation (`weighted-mean-v4`, default from 2026-10-27)
+
+The weighted mean `S` measures how unusual a host is. On real traffic it missed blatant
+attacks (a 1,000-port scan, a 400 MB upload, a 254-host sweep) whenever the models had
+seen unusual data in training, and it says nothing when the models are out of their
+domain ([review](PHASE2_REAL_NETWORK_REVIEW_20261027_AR.md)). `packages/fusion/danger.py`
+adds explicit, model-free attack patterns over the host vector (pentra.pdf, Danger
+Theory), configured by `FUSION_DANGER_RULES`:
+
+| Signal | Feature (5 min unless noted) | medium / high / critical | Condition |
+|---|---|---|---|
+| `PORT_SCAN` | `unique_destination_ports_5m` | 50 / 150 / 500 | ≤ 1,000 bytes per connection |
+| `PORT_SCAN` | `unique_destination_ports_5m` | 120 / 300 / 1,000 | none (scan diluted by heavy traffic) |
+| `HOST_SWEEP` | `unique_destination_ips_5m` (2.0) | 50 / 150 / 400 | ≤ 1,000 bytes per connection |
+| `HOST_SWEEP` | `unique_destination_ips_5m` (2.0) | 150 / 300 / 600 | none |
+| `INBOUND_SCAN` | `external_inbound_ports_5m` (2.0) | 30 / 100 / 300 | ≤ 1,000 bytes per connection |
+| `BRUTE_FORCE` | `failed_logins_1m` (1 min) | 5 / 15 / 60 | |
+| `PASSWORD_SPRAY` | `failed_login_usernames_5m` (2.0) | 6 / 12 / 40 | |
+| `EXFILTRATION` | `external_bytes_sent_5m` (2.0) | 100 MB / 300 MB / 1 GB | |
+| `CONNECTION_FLOOD` | `connection_count_1m` (1 min) | 1,000 / 5,000 / 20,000 | |
+
+A rule's value at `medium`/`high`/`critical` scores that level's base start (0.5 / 0.7 /
+0.9), linearly in between and approaching 1 above `critical`. The danger score is the
+highest rule score (0 when none fires). Then:
+
+- `final_anomaly_score = max(S, danger)`; `anomaly_score` keeps `S` (the specification's
+  formula, unchanged) and `danger` keeps every fired rule with its value;
+- the level is the higher of the adapted level of the final score and the danger score's
+  **base** level, so a host's own noisy history cannot hide an attack pattern;
+- `DANGER_SIGNAL` joins the reason codes (at most seven).
+
+Defaults sit above the benign maxima of the synthetic lab and of the owner's real
+capture (where browsing reached 79 distinct ports and 101 addresses in 5 minutes, but at
+about 9.5 KB per connection, hence the scan condition). A scan mixed into heavy ordinary
+traffic dilutes the average connection size, so the unconditional tiers start at about
+1.5 times those benign maxima (added after the first real-network run, which missed a
+slow scan and a sweep for that reason). Rules on features the vector's feature set lacks
+are skipped: with the default feature set 1.0 only `PORT_SCAN`, `BRUTE_FORCE` and
+`CONNECTION_FLOOD` apply. Unknown features are refused at startup.
+
+**Compatibility.** `v4` results are levelled `detector.anomaly_fused` version 2 events;
+their payload adds `anomaly_score` and `danger`, which the immune engine's intake
+validates with the same model. A policy without danger rules hashes exactly as before,
+so every stored `v1`–`v3` version and its evidence are unchanged. Offline evaluations
+(`ml.evaluation.detection.lab.default_policy`) pin `v3` so recorded results recompute
+unchanged.
+
 ## Explainability and confidence
 
 `FUSION_HIGH_SCORE` defaults to 0.7. Each positively weighted available score at or above

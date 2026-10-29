@@ -24,6 +24,7 @@ from packages.fusion.engine import fuse
 from packages.fusion.errors import DetectorUnavailableError, InvalidDetectorResultError
 from packages.fusion.history import ScoreHistorySource
 from packages.fusion.levels import ScoreSample
+from packages.fusion.novelty import NoveltyBaseline
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy
 from packages.fusion.storage import FusionStore
 from packages.statistical.errors import BaselineUnavailableError
@@ -44,8 +45,16 @@ class FusionRuntime:
         metrics: FusionMetrics,
         history: ScoreHistorySource | None = None,
         log_events: bool = True,
+        novelty_baseline: NoveltyBaseline | None = None,
     ) -> None:
         self.policy = FusionPolicy.model_validate(policy.model_dump())
+        if (self.policy.novelty is None) != (novelty_baseline is None) or (
+            novelty_baseline is not None
+            and self.policy.novelty is not None
+            and novelty_baseline.sha256 != self.policy.novelty.baseline_sha256
+        ):
+            raise ValueError("a novelty policy needs exactly the baseline it pins")
+        self._novelty_baseline = novelty_baseline
         if set(detectors) != set(DETECTORS):
             raise ValueError("fusion requires an explicit runtime slot for each detector")
         if self.policy.levels is not None and history is None:
@@ -133,9 +142,20 @@ class FusionRuntime:
                     )
         if isinstance(history, BaseException):  # pragma: no cover - raised above
             raise history
-        final = fuse(vector, signals, self.policy, score_history=history)
+        final = fuse(
+            vector,
+            signals,
+            self.policy,
+            score_history=history,
+            novelty_baseline=self._novelty_baseline,
+        )
         self._metrics.latency.observe(time.perf_counter() - started)
         self._metrics.scores.observe(final.final_anomaly_score)
+        if final.novelty is not None:
+            self._metrics.novelty_scores.observe(final.novelty.score)
+            self._metrics.novelty_signals.labels(
+                "fired" if final.novelty.score > 0 else "quiet"
+            ).inc()
         if final.degraded:
             self._metrics.degraded.inc()
         if self._log_events:

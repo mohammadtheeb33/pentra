@@ -104,10 +104,30 @@ def test_envelope_time_must_match_vector_time() -> None:
 
 def test_model_failure_is_explicit_and_never_a_default_prediction(trained: TrainingResult) -> None:
     with (
+        patch.object(trained.model._single_row, "score", side_effect=RuntimeError("sensitive")),
+        pytest.raises(InvalidScoreError) as caught,
+    ):
+        trained.model.score(sample(1).to_vector())
+    assert "sensitive" not in str(caught.value)
+
+
+def test_batch_model_failure_is_also_explicit(trained: TrainingResult) -> None:
+    with (
         patch.object(
             trained.model._estimator, "score_samples", side_effect=RuntimeError("sensitive")
         ),
         pytest.raises(InvalidScoreError) as caught,
     ):
-        trained.model.score(sample(1).to_vector())
+        trained.model.score_many([sample(1).to_vector(), sample(2).to_vector()])
     assert "sensitive" not in str(caught.value)
+
+
+def test_a_model_without_the_fast_path_is_still_served(trained: TrainingResult) -> None:
+    """The single-row optimization never makes a valid model unloadable."""
+    from packages.detection.model import IsolationForestModel
+
+    with patch("packages.detection.model.SingleRowForest", side_effect=RuntimeError("no")):
+        model = IsolationForestModel(trained.model._estimator, trained.model.metadata)
+    assert model._single_row is None
+    vector = sample(1).to_vector()
+    assert model.score(vector) == trained.model.score(vector)

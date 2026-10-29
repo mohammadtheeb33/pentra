@@ -21,7 +21,12 @@ STATISTICAL_POLICY = StatisticalPolicy.from_settings(StatisticalSettings(_env_fi
 
 
 def policy(**changes: object) -> FusionPolicy:
-    """Central defaults with explicit test overrides, never developer environment values."""
+    """Central defaults with explicit test overrides, never developer environment values.
+
+    The weighted-mean tests pin ``weighted-mean-v3``: the sample vectors' arbitrary
+    counts would otherwise fire danger rules (``weighted-mean-v4`` has its own tests).
+    """
+    changes = {"fusion_algorithm": "weighted-mean-v3", **changes}
     settings = FusionSettings.model_validate({"app_env": Environment.TEST, **changes})
     return FusionPolicy.from_settings(settings)
 

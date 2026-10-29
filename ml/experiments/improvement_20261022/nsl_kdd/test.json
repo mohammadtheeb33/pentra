@@ -1,0 +1,104 @@
+{
+  "all_rows": {
+    "accuracy": 0.8114797728885734,
+    "confusion": {
+      "fn": 3974,
+      "fp": 276,
+      "tn": 9435,
+      "tp": 8859
+    },
+    "f1": 0.8065367807720321,
+    "families": {
+      "benign": {
+        "rows": 9711,
+        "share_flagged": 0.02842137781896818
+      },
+      "dos": {
+        "rows": 7458,
+        "share_flagged": 0.8722177527487261
+      },
+      "probe": {
+        "rows": 2421,
+        "share_flagged": 0.8430400660883932
+      },
+      "r2l": {
+        "rows": 2887,
+        "share_flagged": 0.10252857637686179
+      },
+      "u2r": {
+        "rows": 67,
+        "share_flagged": 0.2537313432835821
+      }
+    },
+    "fpr": 0.02842137781896818,
+    "pr_auc": 0.9651818486175925,
+    "precision": 0.9697865353037767,
+    "recall": 0.6903296189511415,
+    "roc_auc": 0.9627941742172843,
+    "rows": 22544,
+    "targets_met": false,
+    "threshold": 0.32455279021030875
+  },
+  "candidate": "boosted",
+  "dataset": "nsl_kdd",
+  "exact_feature_overlap_with_development": {
+    "CAL": 132,
+    "FIT": 402,
+    "SELECT": 130
+  },
+  "freeze_sha256": "2968b9dfd91fd38f612b0b815070fed07d8e45e44a6cd633239a2c18010e3e37",
+  "independent": false,
+  "inference_seconds": 0.8302644000505097,
+  "legacy_finite_cohort": {
+    "accuracy": 0.8114797728885734,
+    "confusion": {
+      "fn": 3974,
+      "fp": 276,
+      "tn": 9435,
+      "tp": 8859
+    },
+    "f1": 0.8065367807720321,
+    "families": {
+      "benign": {
+        "rows": 9711,
+        "share_flagged": 0.02842137781896818
+      },
+      "dos": {
+        "rows": 7458,
+        "share_flagged": 0.8722177527487261
+      },
+      "probe": {
+        "rows": 2421,
+        "share_flagged": 0.8430400660883932
+      },
+      "r2l": {
+        "rows": 2887,
+        "share_flagged": 0.10252857637686179
+      },
+      "u2r": {
+        "rows": 67,
+        "share_flagged": 0.2537313432835821
+      }
+    },
+    "fpr": 0.02842137781896818,
+    "pr_auc": 0.9651818486175925,
+    "precision": 0.9697865353037767,
+    "recall": 0.6903296189511415,
+    "roc_auc": 0.9627941742172843,
+    "rows": 22544,
+    "targets_met": false,
+    "threshold": 0.32455279021030875
+  },
+  "nonfinite_rows_retained": 0,
+  "rows_per_inference_second": 27152.796143768803,
+  "scope": "dataset-native; external 2018 uses frozen 2017 model without adaptation",
+  "seconds_including_parsing_and_audit": 1.8305395999923348,
+  "source_files": {
+    "nsl_kdd_test.csv": {
+      "nonfinite_retained": 0,
+      "rows": 22544,
+      "sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84"
+    }
+  },
+  "test_set_previously_used": true
+}

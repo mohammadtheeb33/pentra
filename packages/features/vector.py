@@ -1,7 +1,8 @@
 """The feature vector: one host's behavioral features at one point in time.
 
 :class:`FeatureVector` is feature set 1.0; :class:`FeatureVectorV2` (set 2.0) adds the
-context features after the same fields. :func:`vector_type` picks the class of a version.
+context features after the same fields, and :class:`FeatureVectorV3` (set 3.0) the
+one-minute flow features after those. :func:`vector_type` picks the class of a version.
 """
 
 from collections.abc import Mapping
@@ -13,8 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from packages.events.canonical.v1 import Identifier, UtcDatetime
 from packages.features.catalog import (
     FEATURE_SET_V2,
+    FEATURE_SET_V3,
     FEATURE_SET_VERSION,
-    FEATURES_BY_NAME_V2,
+    FEATURES_BY_NAME_V3,
     feature_names,
 )
 from packages.features.observation import ObservationPoint, ensure_observable
@@ -22,7 +24,7 @@ from packages.features.observation import ObservationPoint, ensure_observable
 
 def _feature(name: str) -> Any:  # noqa: ANN401 - returns a pydantic FieldInfo, typed as Any
     """Declare a vector field from its catalog spec, so bounds and docs cannot drift."""
-    spec = FEATURES_BY_NAME_V2[name]
+    spec = FEATURES_BY_NAME_V3[name]
     constraints: dict[str, Any] = {"strict": True, "ge": 0}
     if spec.maximum is not None:
         constraints["le"] = spec.maximum
@@ -96,8 +98,23 @@ class FeatureVectorV2(FeatureVector):
     unique_destination_ips_5m: int = _feature("unique_destination_ips_5m")
 
 
+class FeatureVectorV3(FeatureVectorV2):
+    """Feature set 3.0: the fields of 2.0, then the one-minute flow features (all required)."""
+
+    feature_set_version: Literal["3.0"] = Field(  # type: ignore[assignment]
+        default=FEATURE_SET_V3, description="Feature set the values belong to."
+    )
+    dominant_signature_connections_1m: int = _feature("dominant_signature_connections_1m")
+    unique_destination_ports_1m: int = _feature("unique_destination_ports_1m")
+    unique_destination_ips_1m: int = _feature("unique_destination_ips_1m")
+
+
 _VECTOR_TYPES: Final[Mapping[str, type[FeatureVector]]] = MappingProxyType(
-    {FEATURE_SET_VERSION: FeatureVector, FEATURE_SET_V2: FeatureVectorV2}
+    {
+        FEATURE_SET_VERSION: FeatureVector,
+        FEATURE_SET_V2: FeatureVectorV2,
+        FEATURE_SET_V3: FeatureVectorV3,
+    }
 )
 
 

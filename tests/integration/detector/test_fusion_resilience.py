@@ -70,7 +70,7 @@ async def test_a_new_host_is_fused_under_the_default_configuration(
     worker_environment(monkeypatch, unique_group)
     settings = load_settings(FusionServiceSettings)
     policy = FusionPolicy.from_settings(settings)
-    assert (settings.fusion_mode, policy.algorithm) == ("strict", "weighted-mean-v3")
+    assert (settings.fusion_mode, policy.algorithm) == ("strict", "weighted-mean-v4")
     fusion_group = f"{unique_group}-fusion"
     await commit_group_offsets(
         kafka_settings, fusion_group, await end_offsets(kafka_settings, [Topic.FEATURES])

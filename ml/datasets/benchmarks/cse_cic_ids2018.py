@@ -79,8 +79,11 @@ class Parsed:
     excluded_by_label: dict[str, int] = field(default_factory=dict)
 
 
-def parse_file(path: Path, *, source_index: int) -> Parsed:
+def parse_file(path: Path, *, source_index: int, keep_nonfinite: bool = False) -> Parsed:
     """Parse one file (see the module docstring).
+
+    ``keep_nonfinite`` retains every flow for challengers with fitted imputation.
+    The default preserves historical benchmark freezes and exclusion accounting.
 
     Raises:
         DatasetError: The header differs, a row is malformed or not numeric.
@@ -116,6 +119,8 @@ def parse_file(path: Path, *, source_index: int) -> Parsed:
         raise DatasetError(f"{path.name} rows disagree between features and labels")
     finite = np.isfinite(numeric).all(axis=1)
     label_array = np.asarray(labels, dtype=np.str_)
+    if keep_nonfinite:
+        finite = np.ones(len(numeric), dtype=np.bool_)
     dropped = Counter(label_array[~finite].tolist())
     numeric, label_array = numeric[finite], label_array[finite]
     rows = np.arange(1, len(labels) + 1, dtype=np.int64)[finite]

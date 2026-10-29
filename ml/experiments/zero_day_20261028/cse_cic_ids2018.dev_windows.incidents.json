@@ -1,0 +1,153 @@
+{
+  "active_hours": 85.0,
+  "budgets": {
+    "0.01": {
+      "benign_flows_per_false_incident": 1.3497644073939834,
+      "episode_recall": 0.08149380102812216,
+      "episode_recall_macro": 0.4756447903461239,
+      "episodes": 13228,
+      "f1": 0.09547004383828543,
+      "false_incidents_mean": 8277.0,
+      "false_incidents_per_hour": 97.37647058823529,
+      "flagged_benign_flows_mean": 11172.0,
+      "flow_level": {
+        "f1": 0.9353812836777846,
+        "fpr": 0.00917020029648016,
+        "recall_row_weighted": 0.9056156773400031
+      },
+      "per_category": {
+        "bot": {
+          "detected": 341,
+          "episodes": 1225,
+          "false_incidents": 8454
+        },
+        "brute_force": {
+          "detected": 191,
+          "episodes": 191,
+          "false_incidents": 8243
+        },
+        "ddos": {
+          "detected": 31,
+          "episodes": 59,
+          "false_incidents": 8354
+        },
+        "dos": {
+          "detected": 111,
+          "episodes": 111,
+          "false_incidents": 8385
+        },
+        "infiltration": {
+          "detected": 402,
+          "episodes": 11510,
+          "false_incidents": 7838
+        },
+        "web_attack": {
+          "detected": 2,
+          "episodes": 132,
+          "false_incidents": 8388
+        }
+      },
+      "precision": 0.11523249599144843
+    },
+    "0.02": {
+      "benign_flows_per_false_incident": 1.6788531177141723,
+      "episode_recall": 0.11180828545509525,
+      "episode_recall_macro": 0.560804346257947,
+      "episodes": 13228,
+      "f1": 0.10509361787799476,
+      "false_incidents_mean": 13439.333333333334,
+      "false_incidents_per_hour": 158.10980392156864,
+      "flagged_benign_flows_mean": 22562.666666666668,
+      "flow_level": {
+        "f1": 0.921992662316686,
+        "fpr": 0.018519886551740933,
+        "recall_row_weighted": 0.9083727495604368
+      },
+      "per_category": {
+        "bot": {
+          "detected": 344,
+          "episodes": 1225,
+          "false_incidents": 13282
+        },
+        "brute_force": {
+          "detected": 191,
+          "episodes": 191,
+          "false_incidents": 13340
+        },
+        "ddos": {
+          "detected": 52,
+          "episodes": 59,
+          "false_incidents": 13485
+        },
+        "dos": {
+          "detected": 111,
+          "episodes": 111,
+          "false_incidents": 13399
+        },
+        "infiltration": {
+          "detected": 763,
+          "episodes": 11510,
+          "false_incidents": 13559
+        },
+        "web_attack": {
+          "detected": 18,
+          "episodes": 132,
+          "false_incidents": 13571
+        }
+      },
+      "precision": 0.09913976092056753
+    },
+    "0.04": {
+      "benign_flows_per_false_incident": 1.9821248576877615,
+      "episode_recall": 0.1578469912307227,
+      "episode_recall_macro": 0.6232282403344412,
+      "episodes": 13228,
+      "f1": 0.10903536599694512,
+      "false_incidents_mean": 22983.5,
+      "false_incidents_per_hour": 270.3941176470588,
+      "flagged_benign_flows_mean": 45556.166666666664,
+      "flow_level": {
+        "f1": 0.8957958399151883,
+        "fpr": 0.03739340969147568,
+        "recall_row_weighted": 0.9129513605133327
+      },
+      "per_category": {
+        "bot": {
+          "detected": 364,
+          "episodes": 1225,
+          "false_incidents": 21945
+        },
+        "brute_force": {
+          "detected": 191,
+          "episodes": 191,
+          "false_incidents": 23181
+        },
+        "ddos": {
+          "detected": 52,
+          "episodes": 59,
+          "false_incidents": 22908
+        },
+        "dos": {
+          "detected": 111,
+          "episodes": 111,
+          "false_incidents": 23073
+        },
+        "infiltration": {
+          "detected": 1311,
+          "episodes": 11510,
+          "false_incidents": 23860
+        },
+        "web_attack": {
+          "detected": 59,
+          "episodes": 132,
+          "false_incidents": 22934
+        }
+      },
+      "precision": 0.08328181401192589
+    }
+  },
+  "dataset": "cse_cic_ids2018",
+  "group_key": "service",
+  "tag": "dev_windows",
+  "window_seconds": 60
+}

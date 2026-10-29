@@ -6,7 +6,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -1379,6 +1379,187 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "Detection quality (alert load, novelty drift and baseline age; weighted-mean-v5)",
+      "gridPos": {
+        "x": 0,
+        "y": 132,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Alert load: final anomalies, novelty firing and incidents opened (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 133,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(adis_anomalies_total[5m])) * 60",
+          "legendFormat": "anomalies {{outcome}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_novelty_total{outcome=\"fired\"}[5m])) * 60",
+          "legendFormat": "novelty fired",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_immune_threats_total{relation=\"opened\"}[5m])) * 60",
+          "legendFormat": "incidents opened (threats)",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Novelty drift: fired share over the baseline's medium budget (about 1 on clean traffic)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 133,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "sum(rate(adis_fusion_novelty_total{outcome=\"fired\"}[1h])) / clamp_min(sum(rate(adis_fusion_novelty_total[1h])), 1e-9) / clamp_min(max(adis_fusion_novelty_baseline_medium_budget), 1e-9)",
+          "legendFormat": "drift ratio (1h)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Novelty score p50 / p95 / p99",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 141,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(adis_fusion_novelty_score_bucket[15m])))",
+          "legendFormat": "p50",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(adis_fusion_novelty_score_bucket[15m])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(adis_fusion_novelty_score_bucket[15m])))",
+          "legendFormat": "p99",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "Novelty baseline age (days; recalibrate when drift persists)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "adis-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 141,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "adis-prometheus"
+          },
+          "expr": "(time() - max(adis_fusion_novelty_baseline_created_timestamp_seconds)) / 86400 and max(adis_fusion_novelty_baseline_created_timestamp_seconds) > 0",
+          "legendFormat": "baseline age",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d"
         },
         "overrides": []
       },

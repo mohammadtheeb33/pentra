@@ -111,6 +111,7 @@ class EventRecord:
         destination_ip: ``dst_ip`` of a connection.
         source_external: Whether ``source_ip`` is external (feature set 2.0).
         destination_external: Whether ``destination_ip`` is external (feature set 2.0).
+        signature: The connection's signature (feature set 3.0).
     """
 
     event_id: UUID
@@ -128,6 +129,7 @@ class EventRecord:
     destination_ip: IpAddress | None = None
     source_external: bool = False
     destination_external: bool = False
+    signature: functions.ConnectionSignature | None = None
 
     @classmethod
     def of(cls, event: CanonicalEvent) -> Self:
@@ -152,6 +154,7 @@ class EventRecord:
                 destination_ip=event.dst_ip,
                 source_external=functions.is_external(event.src_ip),
                 destination_external=functions.is_external(event.dst_ip),
+                signature=functions.connection_signature(event),
             )
         if functions.is_process_event(event):
             return replace(
@@ -187,6 +190,7 @@ class _WindowStats:
         "failed_logins_external",
         "failed_usernames",
         "process_names",
+        "signatures",
         "source_ips",
         "spawns",
         "successful_logins",
@@ -209,6 +213,7 @@ class _WindowStats:
         self.external_inbound_ports: Counter[tuple[NetworkProtocol, int]] = Counter()
         self.external_bytes_sent = 0
         self.destination_ips: Counter[IpAddress] = Counter()
+        self.signatures: Counter[functions.ConnectionSignature] = Counter()
 
     def add(self, record: EventRecord) -> None:
         self._apply(record, 1)
@@ -232,6 +237,7 @@ class _WindowStats:
             if record.destination_external:
                 self.external_bytes_sent += sign * (record.bytes_sent or 0)
             _tally(self.destination_ips, record.destination_ip, sign)
+            _tally(self.signatures, record.signature, sign)
         self.connections += sign * record.connection
         self.spawns += sign * record.spawn
         self.bytes_sent += sign * (record.bytes_sent or 0)
@@ -263,6 +269,9 @@ _READERS: Final[
     functions.external_inbound_ports: lambda stats, _: len(stats.external_inbound_ports),
     functions.external_bytes_sent: lambda stats, _: stats.external_bytes_sent,
     functions.unique_destination_ips: lambda stats, _: len(stats.destination_ips),
+    functions.dominant_signature_connections: lambda stats, _: max(
+        stats.signatures.values(), default=0
+    ),
 }
 """How each windowed feature function reads its value from the window's aggregates."""
 

@@ -1,0 +1,657 @@
+{
+  "attack_events": {
+    "exfiltration": 20,
+    "inbound_scan": 300,
+    "port_scan_internal": 1000,
+    "port_scan_slow": 120,
+    "smb_sweep": 254,
+    "ssh_brute_force": 60
+  },
+  "capture_packets": 208949,
+  "events": 5505,
+  "experiments": {
+    "cross_network/features-1.0/weighted-mean-v3": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 15.993727484043793,
+      "high+": {
+        "f1": 0.590515275877793,
+        "fpr": 0.5966086568496207,
+        "precision": 0.4920212765957447,
+        "recall": 0.7383124287343216
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7642275858824245,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7495473141245483,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8197182809955703,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7761779108993836,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8204379289307671,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.869723480678342,
+          "mttd_seconds": 0.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 1337,
+        "medium": 904
+      },
+      "medium+": {
+        "f1": 0.6101930770568794,
+        "fpr": 1.0,
+        "precision": 0.4390488110137672,
+        "recall": 1.0
+      }
+    },
+    "cross_network/features-1.0/weighted-mean-v4": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 14.784934822726676,
+      "high+": {
+        "f1": 0.637425611637646,
+        "fpr": 0.5966086568496207,
+        "precision": 0.5195831836148042,
+        "recall": 0.8244013683010262
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7642275858824245,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7857142857142857,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9008910891089109,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7761779108993836,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8204379289307671,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.869723480678342,
+          "mttd_seconds": 0.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 1337,
+        "medium": 904
+      },
+      "medium+": {
+        "f1": 0.6101930770568794,
+        "fpr": 1.0,
+        "precision": 0.4390488110137672,
+        "recall": 1.0
+      }
+    },
+    "cross_network/features-2.0/weighted-mean-v3": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 14.466454931879525,
+      "high+": {
+        "f1": 0.5540769416888459,
+        "fpr": 0.5506470325747435,
+        "precision": 0.4812946616225305,
+        "recall": 0.6527936145952109
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7354176336520106,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7415258880187813,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7791501665794054,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7513438209829905,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8047884686812792,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8721992652498388,
+          "mttd_seconds": 0.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 1234,
+        "medium": 1007
+      },
+      "medium+": {
+        "f1": 0.6101930770568794,
+        "fpr": 1.0,
+        "precision": 0.4390488110137672,
+        "recall": 1.0
+      }
+    },
+    "cross_network/features-2.0/weighted-mean-v4": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 14.350256875576493,
+      "high+": {
+        "f1": 0.6230414746543779,
+        "fpr": 0.5506470325747435,
+        "precision": 0.522815158546017,
+        "recall": 0.7708095781071835
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7354176336520106,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9008910891089109,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.7513438209829905,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8047884686812792,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8721992652498388,
+          "mttd_seconds": 0.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 1234,
+        "medium": 1007
+      },
+      "medium+": {
+        "f1": 0.6101930770568794,
+        "fpr": 1.0,
+        "precision": 0.4390488110137672,
+        "recall": 1.0
+      }
+    },
+    "lab_models/features-2.0/weighted-mean-v3": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 13.833893115186454,
+      "high+": {
+        "f1": 0.5361202786945362,
+        "fpr": 0.998661311914324,
+        "precision": 0.39513513513513515,
+        "recall": 0.8335233751425314
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8364219734089468,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7731914506812926,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8514038134484077,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8382765454007062,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8169678528910758,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8597044444133548,
+          "mttd_seconds": 6.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 2238,
+        "medium": 3
+      },
+      "medium+": {
+        "f1": 0.6094674556213018,
+        "fpr": 1.0,
+        "precision": 0.438627254509018,
+        "recall": 0.9982896237172177
+      }
+    },
+    "lab_models/features-2.0/weighted-mean-v4": {
+      "attack_vectors": 1754,
+      "benign_vectors": 2241,
+      "excluded_benign_inside_attack_windows": 512,
+      "fuse_ms_mean": 13.90161302485643,
+      "high+": {
+        "f1": 0.5843971631205673,
+        "fpr": 0.998661311914324,
+        "precision": 0.4240864642305713,
+        "recall": 0.9395667046750285
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8364219734089468,
+          "mttd_seconds": 0.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9,
+          "mttd_seconds": 0.0,
+          "vectors": 300
+        },
+        "port_scan_internal": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9008910891089109,
+          "mttd_seconds": 0.0,
+          "vectors": 1000
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8382765454007062,
+          "mttd_seconds": 0.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8169678528910758,
+          "mttd_seconds": 0.0,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8597044444133548,
+          "mttd_seconds": 6.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "6/6",
+      "levels_benign": {
+        "high": 2238,
+        "medium": 3
+      },
+      "medium+": {
+        "f1": 0.6094674556213018,
+        "fpr": 1.0,
+        "precision": 0.438627254509018,
+        "recall": 0.9982896237172177
+      }
+    },
+    "same_session/features-1.0/weighted-mean-v3": {
+      "attack_vectors": 754,
+      "benign_vectors": 648,
+      "excluded_benign_inside_attack_windows": 305,
+      "fuse_ms_mean": 14.232650935765335,
+      "high+": {
+        "f1": 0.12903225806451613,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.06896551724137931
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.507282792562924,
+          "mttd_seconds": null,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.5825323891132586,
+          "mttd_seconds": null,
+          "vectors": 300
+        },
+        "port_scan_slow": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.46015395481849086,
+          "mttd_seconds": null,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.4792659224903385,
+          "mttd_seconds": null,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8142563790110277,
+          "mttd_seconds": 6.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "1/5",
+      "levels_benign": {
+        "low": 10,
+        "none": 638
+      },
+      "medium+": {
+        "f1": 0.1405672009864365,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.07559681697612732
+      }
+    },
+    "same_session/features-1.0/weighted-mean-v4": {
+      "attack_vectors": 754,
+      "benign_vectors": 648,
+      "excluded_benign_inside_attack_windows": 305,
+      "fuse_ms_mean": 14.722642398130176,
+      "high+": {
+        "f1": 0.42424242424242425,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.2692307692307692
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.507282792562924,
+          "mttd_seconds": null,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7857142857142857,
+          "mttd_seconds": 14.7,
+          "vectors": 300
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.51,
+          "mttd_seconds": 220.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.4792659224903385,
+          "mttd_seconds": null,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8142563790110277,
+          "mttd_seconds": 6.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "3/5",
+      "levels_benign": {
+        "low": 10,
+        "none": 638
+      },
+      "medium+": {
+        "f1": 0.5932835820895522,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.4217506631299735
+      }
+    },
+    "same_session/features-2.0/weighted-mean-v3": {
+      "attack_vectors": 754,
+      "benign_vectors": 648,
+      "excluded_benign_inside_attack_windows": 305,
+      "fuse_ms_mean": 12.293224413896134,
+      "high+": {
+        "f1": 0.13135068153655513,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.07029177718832891
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.5340488253739687,
+          "mttd_seconds": null,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.648888962407378,
+          "mttd_seconds": 70.5,
+          "vectors": 300
+        },
+        "port_scan_slow": {
+          "detected": false,
+          "highest_level": "none",
+          "max_final": 0.432438777407844,
+          "mttd_seconds": null,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": false,
+          "highest_level": "low",
+          "max_final": 0.5288062221261864,
+          "mttd_seconds": null,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8279197444973518,
+          "mttd_seconds": 2.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "2/5",
+      "levels_benign": {
+        "low": 7,
+        "none": 641
+      },
+      "medium+": {
+        "f1": 0.2824601366742597,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.16445623342175067
+      }
+    },
+    "same_session/features-2.0/weighted-mean-v4": {
+      "attack_vectors": 754,
+      "benign_vectors": 648,
+      "excluded_benign_inside_attack_windows": 305,
+      "fuse_ms_mean": 12.387459727922382,
+      "high+": {
+        "f1": 0.5128205128205128,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.3448275862068966
+      },
+      "incidents": {
+        "exfiltration": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.7296552948571429,
+          "mttd_seconds": 36.0,
+          "vectors": 20
+        },
+        "inbound_scan": {
+          "detected": true,
+          "highest_level": "critical",
+          "max_final": 0.9,
+          "mttd_seconds": 8.7,
+          "vectors": 300
+        },
+        "port_scan_slow": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.51,
+          "mttd_seconds": 220.0,
+          "vectors": 120
+        },
+        "smb_sweep": {
+          "detected": true,
+          "highest_level": "medium",
+          "max_final": 0.6666666666666666,
+          "mttd_seconds": 15.104,
+          "vectors": 254
+        },
+        "ssh_brute_force": {
+          "detected": true,
+          "highest_level": "high",
+          "max_final": 0.8279197444973518,
+          "mttd_seconds": 2.0,
+          "vectors": 60
+        }
+      },
+      "incidents_detected": "5/5",
+      "levels_benign": {
+        "low": 7,
+        "none": 641
+      },
+      "medium+": {
+        "f1": 0.7799352750809061,
+        "fpr": 0.0,
+        "precision": 1.0,
+        "recall": 0.6392572944297082
+      }
+    }
+  },
+  "injected_packets": 10728
+}

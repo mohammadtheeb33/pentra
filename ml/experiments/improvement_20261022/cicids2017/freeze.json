@@ -1,0 +1,43 @@
+{
+  "calibration_feasible": true,
+  "created_at": "2026-10-22T13:34:07.300334+00:00",
+  "development_sources": {
+    "cicids2017/Monday-WorkingHours.pcap_ISCX.csv": "852c4beb34eda186f32561fa79df7a0747e92e1a6535b01270820dd9ffe17f34",
+    "cicids2017/Tuesday-WorkingHours.pcap_ISCX.csv": "52b8692ae8c7d2ed04671fe2b98335693c0a92c7ab157d8c8b534d6523080851",
+    "cicids2017/Wednesday-workingHours.pcap_ISCX.csv": "893c27dc968bf7a8adef1689f90be55ca4a4dc3088fb63d6ff247ac56856df2a"
+  },
+  "fitting_sample_ids": "0ea9ea9fc3a78b425061ddf8aaee45f1a7d809a294277ddf3737b9b1d4956b4a",
+  "fitting_sample_rows": 188298,
+  "git_commit": "65d56f8c46cd1139dbc6d666d47ff175a0d85a02",
+  "git_dirty": true,
+  "model_sha256": "dc5b5e4a1e7202b2649045d81a44577796227be24427f880e5ef70c380dc7648",
+  "nonfinite_policy": "keep all flows; fit-only median and missing indicators",
+  "partitions": {
+    "CAL": {
+      "ids_sha256": "076b70e74f3f9b8771d88deb0361c31fbcdd3cbf5d033c5026abd5e93e8fb57a",
+      "rows": 329763
+    },
+    "FIT": {
+      "ids_sha256": "0f3165c20828411492da4f61a7199cf6159cd45d26a4df276c3f1dd49dce12be",
+      "rows": 1007442
+    },
+    "SELECT": {
+      "ids_sha256": "f254f7d0a3f60233ef9964f4cd9ba6afb85cee0a3c48041e61266f3e164f8e05",
+      "rows": 331325
+    }
+  },
+  "preprocessing_sha256": "762a9e899576fa1e29f95085a52cd4ef0e6db8dca663f8be2f8774c8442d836d",
+  "runtime": {
+    "numpy": "2.5.3",
+    "pydantic": "2.13.5",
+    "python": "3.12.0",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "skops": "0.15.0",
+    "torch": "2.14.0+cpu"
+  },
+  "scope": "labelled dataset-native challenger; no ADIS runtime activation",
+  "test_protocol": "NSL official test; CIC Thu/Fri; external 2018, no tuning; all reused",
+  "threshold": 0.7046620618086284,
+  "winner": "extra_trees"
+}

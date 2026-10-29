@@ -55,11 +55,14 @@ def train(
     model_version: str,
     parameters: ForestParameters | None = None,
     anomaly_threshold: float | None = None,
+    calibration_quantile: float | None = 0.99,
 ) -> TrainingResult:
     """Fit only the training partition; evaluate a fixed model on later partitions.
 
     No labels are accepted here. Parameters and threshold are chosen before looking at
     test results. Repeated experimentation on test results invalidates a held-out test.
+    ``calibration_quantile`` fits the ``validation-quantile-v1`` score mapping on the
+    validation partition (``None``: the uncalibrated ``negative-score-samples-v1``).
     """
     validate_model_version(model_version)
     parameters = parameters or ForestParameters()
@@ -75,7 +78,18 @@ def train(
         raise ValueError("max_features exceeds the preprocessed feature count")
     estimator = IsolationForest(**parameters.model_dump())
     estimator.fit(matrix)
-    normalization = ScoreNormalization()
+    normalization = (
+        ScoreNormalization.calibrated(
+            estimator.score_samples(
+                FeaturePreprocessor(preprocessing).transform(
+                    [r.to_vector() for r in splits.validation]
+                )
+            ).tolist(),
+            quantile=calibration_quantile,
+        )
+        if calibration_quantile is not None
+        else ScoreNormalization()
+    )
     fingerprint = hashlib.sha256()
     for row in splits.training:
         fingerprint.update(
@@ -90,9 +104,12 @@ def train(
         preprocessing=preprocessing,
         normalization=normalization,
         parameters=parameters,
-        anomaly_threshold=normalization.normalize(float(estimator.offset_))
-        if anomaly_threshold is None
-        else anomaly_threshold,
+        # Calibrated: 0.5 is the validation quantile by construction (like the Autoencoder).
+        anomaly_threshold=anomaly_threshold
+        if anomaly_threshold is not None
+        else 0.5
+        if normalization.reference is not None
+        else normalization.normalize(float(estimator.offset_)),
         provenance=TrainingProvenance(
             **plan.model_dump(),
             training_weekdays=coverage.weekdays,

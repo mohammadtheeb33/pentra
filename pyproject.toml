@@ -46,6 +46,8 @@ dependencies = [
     "torch>=2.14,<2.15",
     "uvicorn>=0.30,<1",
     "websockets>=14,<17",
+    # Supervised known-threat classifier (packages/supervised); JSON/UBJSON model artifacts.
+    "xgboost>=3.0,<4",
 ]
 
 [dependency-groups]

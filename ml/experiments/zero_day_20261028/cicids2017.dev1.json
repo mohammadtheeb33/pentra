@@ -1,0 +1,591 @@
+{
+  "at": "2026-10-27T21:06:09.468028+00:00",
+  "dataset": "cicids2017",
+  "leave_one_category_out": {
+    "combined": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.6809474045887504,
+        "fpr": 0.010117534026511167,
+        "fpr_max_fold": 0.010466452766720364,
+        "per_category": {
+          "bot": 0.0051,
+          "brute_force": 0.4729,
+          "ddos": 0.664,
+          "dos": 0.7869,
+          "heartbleed": 1.0,
+          "infiltration": 0.2857,
+          "portscan": 0.0442,
+          "web_attack": 0.9928
+        },
+        "recall_macro": 0.5314577360311143,
+        "recall_row_weighted": 0.5374291115311909
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.7553967862804718,
+        "fpr": 0.02035682904424001,
+        "fpr_max_fold": 0.02064667012811808,
+        "per_category": {
+          "bot": 0.0278,
+          "brute_force": 0.6884,
+          "ddos": 0.6839,
+          "dos": 0.9599,
+          "heartbleed": 1.0,
+          "infiltration": 0.2857,
+          "portscan": 0.1546,
+          "web_attack": 1.0
+        },
+        "recall_macro": 0.6000380704174243,
+        "recall_row_weighted": 0.6570618417499325
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.7666233037308229,
+        "fpr": 0.04026905018660774,
+        "fpr_max_fold": 0.04063877091848282,
+        "per_category": {
+          "bot": 0.0429,
+          "brute_force": 0.9031,
+          "ddos": 0.6934,
+          "dos": 0.9916,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.3103,
+          "web_attack": 1.0
+        },
+        "recall_macro": 0.6712327240680065,
+        "recall_row_weighted": 0.7231073904041768
+      }
+    },
+    "folds": {
+      "bot": {
+        "0.01": {
+          "combined_recall": 0.005050505050505051,
+          "fpr": 0.010466452766720364,
+          "supervised_only_recall": 0.005050505050505051
+        },
+        "0.02": {
+          "combined_recall": 0.027777777777777776,
+          "fpr": 0.02064667012811808,
+          "supervised_only_recall": 0.012626262626262626
+        },
+        "0.04": {
+          "combined_recall": 0.04292929292929293,
+          "fpr": 0.04063877091848282,
+          "supervised_only_recall": 0.027777777777777776
+        }
+      },
+      "brute_force": {
+        "0.01": {
+          "combined_recall": 0.47292143401983217,
+          "fpr": 0.01024012709739548,
+          "supervised_only_recall": 0.4805491990846682
+        },
+        "0.02": {
+          "combined_recall": 0.6884057971014492,
+          "fpr": 0.020404812305015996,
+          "supervised_only_recall": 0.7326468344774981
+        },
+        "0.04": {
+          "combined_recall": 0.9031273836765827,
+          "fpr": 0.04003523580028313,
+          "supervised_only_recall": 0.9363081617086194
+        }
+      },
+      "ddos": {
+        "0.01": {
+          "combined_recall": 0.6640280756482745,
+          "fpr": 0.009734222660081034,
+          "supervised_only_recall": 0.6655878338857477
+        },
+        "0.02": {
+          "combined_recall": 0.6839149931760578,
+          "fpr": 0.020213988701467567,
+          "supervised_only_recall": 0.6851627997660362
+        },
+        "0.04": {
+          "combined_recall": 0.6933515305127705,
+          "fpr": 0.03939176085808493,
+          "supervised_only_recall": 0.7015402612595047
+        }
+      },
+      "dos": {
+        "0.01": {
+          "combined_recall": 0.7869047855539443,
+          "fpr": 0.01013583977917715,
+          "supervised_only_recall": 0.7864876139772343
+        },
+        "0.02": {
+          "combined_recall": 0.9599117980094957,
+          "fpr": 0.020009851823252964,
+          "supervised_only_recall": 0.9681956336041637
+        },
+        "0.04": {
+          "combined_recall": 0.9916168378394485,
+          "fpr": 0.04030372017271755,
+          "supervised_only_recall": 0.9904050537356721
+        }
+      },
+      "heartbleed": {
+        "0.01": {
+          "combined_recall": 1.0,
+          "fpr": 0.009958329450294888,
+          "supervised_only_recall": 0.3333333333333333
+        },
+        "0.02": {
+          "combined_recall": 1.0,
+          "fpr": 0.020404812305015996,
+          "supervised_only_recall": 0.6666666666666666
+        },
+        "0.04": {
+          "combined_recall": 1.0,
+          "fpr": 0.04043019628204616,
+          "supervised_only_recall": 0.6666666666666666
+        }
+      },
+      "infiltration": {
+        "0.01": {
+          "combined_recall": 0.2857142857142857,
+          "fpr": 0.010073711164068359,
+          "supervised_only_recall": 0.0
+        },
+        "0.02": {
+          "combined_recall": 0.2857142857142857,
+          "fpr": 0.020127452416137465,
+          "supervised_only_recall": 0.0
+        },
+        "0.04": {
+          "combined_recall": 0.42857142857142855,
+          "fpr": 0.040601049973595336,
+          "supervised_only_recall": 0.0
+        }
+      },
+      "portscan": {
+        "0.01": {
+          "combined_recall": 0.04421983575489577,
+          "fpr": 0.010113650988066868,
+          "supervised_only_recall": 0.05590650663297536
+        },
+        "0.02": {
+          "combined_recall": 0.1545799115603285,
+          "fpr": 0.020551258326343864,
+          "supervised_only_recall": 0.19478837650031586
+        },
+        "0.04": {
+          "combined_recall": 0.31026531901452936,
+          "fpr": 0.040301501293606525,
+          "supervised_only_recall": 0.3578648136449779
+        }
+      },
+      "web_attack": {
+        "0.01": {
+          "combined_recall": 0.992822966507177,
+          "fpr": 0.010217938306285196,
+          "supervised_only_recall": 0.9976076555023924
+        },
+        "0.02": {
+          "combined_recall": 1.0,
+          "fpr": 0.02049578634856816,
+          "supervised_only_recall": 1.0
+        },
+        "0.04": {
+          "combined_recall": 1.0,
+          "fpr": 0.040450166194045414,
+          "supervised_only_recall": 1.0
+        }
+      }
+    },
+    "supervised_only": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.684001883252565,
+        "fpr": 0.010117534026511167,
+        "per_category": {
+          "bot": 0.0051,
+          "brute_force": 0.4805,
+          "ddos": 0.6656,
+          "dos": 0.7865,
+          "heartbleed": 0.3333,
+          "infiltration": 0.0,
+          "portscan": 0.0559,
+          "web_attack": 0.9976
+        },
+        "recall_macro": 0.415565330933357,
+        "recall_row_weighted": 0.5410928076334504
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.7670653575884016,
+        "fpr": 0.02035682904424001,
+        "per_category": {
+          "bot": 0.0126,
+          "brute_force": 0.7326,
+          "ddos": 0.6852,
+          "dos": 0.9682,
+          "heartbleed": 0.6667,
+          "infiltration": 0.0,
+          "portscan": 0.1948,
+          "web_attack": 1.0
+        },
+        "recall_macro": 0.5325108217051179,
+        "recall_row_weighted": 0.6735259699342875
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.7767389114244997,
+        "fpr": 0.04026905018660774,
+        "per_category": {
+          "bot": 0.0278,
+          "brute_force": 0.9363,
+          "ddos": 0.7015,
+          "dos": 0.9904,
+          "heartbleed": 0.6667,
+          "infiltration": 0.0,
+          "portscan": 0.3579,
+          "web_attack": 1.0
+        },
+        "recall_macro": 0.5850703418491523,
+        "recall_row_weighted": 0.7387073543973355
+      }
+    }
+  },
+  "rows": {
+    "fit": 1596608,
+    "test": 561768,
+    "val": 542383
+  },
+  "seconds": 820.5,
+  "tag": "dev1",
+  "test_categories": {
+    "benign": 450678,
+    "bot": 396,
+    "brute_force": 2622,
+    "ddos": 25645,
+    "dos": 50339,
+    "heartbleed": 3,
+    "infiltration": 7,
+    "portscan": 31660,
+    "web_attack": 418
+  },
+  "unsupervised": {
+    "autoencoder": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.2984057853732463,
+        "fpr": 0.010113650988066868,
+        "per_category": {
+          "bot": 0.0152,
+          "brute_force": 0.0,
+          "ddos": 0.1293,
+          "dos": 0.3351,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.0027,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.2388499725019589,
+        "recall_row_weighted": 0.1825636871005491
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.45745308930359113,
+        "fpr": 0.02018292439391317,
+        "per_category": {
+          "bot": 0.0202,
+          "brute_force": 0.0004,
+          "ddos": 0.1917,
+          "dos": 0.6047,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.0085,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.281761615259925,
+        "recall_row_weighted": 0.32083895940228646
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.5244114087369551,
+        "fpr": 0.04026156146960801,
+        "per_category": {
+          "bot": 0.0303,
+          "brute_force": 0.0065,
+          "ddos": 0.4227,
+          "dos": 0.6787,
+          "heartbleed": 1.0,
+          "infiltration": 0.8571,
+          "portscan": 0.0277,
+          "web_attack": 0.0167
+        },
+        "recall_macro": 0.3799785292600013,
+        "recall_row_weighted": 0.41343955351516787
+      }
+    },
+    "boundary": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.18908749559979662,
+        "fpr": 0.010337757778280724,
+        "per_category": {
+          "bot": 0.0,
+          "brute_force": 0.2357,
+          "ddos": 0.4151,
+          "dos": 0.0129,
+          "heartbleed": 0.0,
+          "infiltration": 0.0,
+          "portscan": 0.0055,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.08364620940200806,
+        "recall_row_weighted": 0.10879467098748763
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.22254470069966312,
+        "fpr": 0.01985009252725893,
+        "per_category": {
+          "bot": 0.1439,
+          "brute_force": 0.2582,
+          "ddos": 0.4553,
+          "dos": 0.023,
+          "heartbleed": 0.0,
+          "infiltration": 0.0,
+          "portscan": 0.0461,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.11582236860077506,
+        "recall_row_weighted": 0.13528670447385002
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.38554906106205694,
+        "fpr": 0.041555167991337495,
+        "per_category": {
+          "bot": 0.3207,
+          "brute_force": 0.3074,
+          "ddos": 0.4716,
+          "dos": 0.0354,
+          "heartbleed": 0.0,
+          "infiltration": 0.1429,
+          "portscan": 0.5114,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.2236761439503792,
+        "recall_row_weighted": 0.27907102349446394
+      }
+    },
+    "ecod": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.24556956261052376,
+        "fpr": 0.009964986087627975,
+        "per_category": {
+          "bot": 0.0051,
+          "brute_force": 0.0,
+          "ddos": 0.1006,
+          "dos": 0.27,
+          "heartbleed": 1.0,
+          "infiltration": 0.2857,
+          "portscan": 0.0,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.2076698335582285,
+        "recall_row_weighted": 0.14562966963723106
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.3923944811166175,
+        "fpr": 0.0201851432730242,
+        "per_category": {
+          "bot": 0.0101,
+          "brute_force": 0.0,
+          "ddos": 0.1526,
+          "dos": 0.5048,
+          "heartbleed": 1.0,
+          "infiltration": 0.2857,
+          "portscan": 0.0001,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.24416282445037113,
+        "recall_row_weighted": 0.2640741740930777
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.41380029696530907,
+        "fpr": 0.04031925232649475,
+        "per_category": {
+          "bot": 0.0177,
+          "brute_force": 0.0,
+          "ddos": 0.1745,
+          "dos": 0.5805,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.0002,
+          "web_attack": 0.0096
+        },
+        "recall_macro": 0.2763795619947895,
+        "recall_row_weighted": 0.3035466738680349
+      }
+    },
+    "ensemble": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.47758618418452703,
+        "fpr": 0.00994279729651769,
+        "per_category": {
+          "bot": 0.0202,
+          "brute_force": 0.0076,
+          "ddos": 0.581,
+          "dos": 0.4171,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.0103,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.3080936828907523,
+        "recall_row_weighted": 0.32635700783148797
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.6986727341676147,
+        "fpr": 0.02000541406503091,
+        "per_category": {
+          "bot": 0.0253,
+          "brute_force": 0.1556,
+          "ddos": 0.6459,
+          "dos": 0.6343,
+          "heartbleed": 1.0,
+          "infiltration": 0.5714,
+          "portscan": 0.4916,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.44051169100412524,
+        "recall_row_weighted": 0.5804662885948331
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.7184918870804927,
+        "fpr": 0.039418387407417266,
+        "per_category": {
+          "bot": 0.0328,
+          "brute_force": 0.2899,
+          "ddos": 0.8572,
+          "dos": 0.6601,
+          "heartbleed": 1.0,
+          "infiltration": 0.8571,
+          "portscan": 0.5131,
+          "web_attack": 0.0096
+        },
+        "recall_macro": 0.5274780868784769,
+        "recall_row_weighted": 0.6503195607165362
+      }
+    },
+    "iforest": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.017520678175515666,
+        "fpr": 0.009845166615632447,
+        "per_category": {
+          "bot": 0.0,
+          "brute_force": 0.0,
+          "ddos": 0.0009,
+          "dos": 0.0194,
+          "heartbleed": 0.6667,
+          "infiltration": 0.4286,
+          "portscan": 0.0005,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.1395037010133707,
+        "recall_row_weighted": 0.00919074624178594
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.06477641507154878,
+        "fpr": 0.020123014657915408,
+        "per_category": {
+          "bot": 0.0,
+          "brute_force": 0.0,
+          "ddos": 0.0612,
+          "dos": 0.0456,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.0049,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.19252103631042997,
+        "recall_row_weighted": 0.03620487892699613
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.2703071946637735,
+        "fpr": 0.04004633019583827,
+        "per_category": {
+          "bot": 0.0,
+          "brute_force": 0.0011,
+          "ddos": 0.2922,
+          "dos": 0.2474,
+          "heartbleed": 1.0,
+          "infiltration": 0.4286,
+          "portscan": 0.007,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.24705029535761253,
+        "recall_row_weighted": 0.18166351606805292
+      }
+    },
+    "knn": {
+      "0.01": {
+        "attack_rows": 111090,
+        "f1": 0.40484438617072666,
+        "fpr": 0.009956110571183861,
+        "per_category": {
+          "bot": 0.0177,
+          "brute_force": 0.0061,
+          "ddos": 0.4059,
+          "dos": 0.3692,
+          "heartbleed": 1.0,
+          "infiltration": 0.5714,
+          "portscan": 0.0097,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.2975045501432961,
+        "recall_row_weighted": 0.2640471689621028
+      },
+      "0.02": {
+        "attack_rows": 111090,
+        "f1": 0.6662738209068066,
+        "fpr": 0.019677019956598724,
+        "per_category": {
+          "bot": 0.0278,
+          "brute_force": 0.0072,
+          "ddos": 0.487,
+          "dos": 0.6207,
+          "heartbleed": 1.0,
+          "infiltration": 0.5714,
+          "portscan": 0.5102,
+          "web_attack": 0.0
+        },
+        "recall_macro": 0.403046802750725,
+        "recall_row_weighted": 0.5394364929336574
+      },
+      "0.04": {
+        "attack_rows": 111090,
+        "f1": 0.7113095682561491,
+        "fpr": 0.040711993929146754,
+        "per_category": {
+          "bot": 0.0354,
+          "brute_force": 0.0114,
+          "ddos": 0.8606,
+          "dos": 0.6567,
+          "heartbleed": 1.0,
+          "infiltration": 0.7143,
+          "portscan": 0.513,
+          "web_attack": 0.0478
+        },
+        "recall_macro": 0.47991695356567476,
+        "recall_row_weighted": 0.6431271941668917
+      }
+    }
+  }
+}

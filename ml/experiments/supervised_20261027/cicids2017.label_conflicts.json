@@ -1,0 +1,37 @@
+{
+  "families": {
+    "bot": {
+      "rows": 1966,
+      "share_identical_to_a_benign_row": 0.000508646998982706
+    },
+    "brute_force": {
+      "rows": 13835,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "ddos": {
+      "rows": 128027,
+      "share_identical_to_a_benign_row": 0.00010154108117818898
+    },
+    "dos": {
+      "rows": 252661,
+      "share_identical_to_a_benign_row": 0.021083586307344623
+    },
+    "heartbleed": {
+      "rows": 11,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "infiltration": {
+      "rows": 36,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "portscan": {
+      "rows": 158930,
+      "share_identical_to_a_benign_row": 0.006675895048134399
+    },
+    "web_attack": {
+      "rows": 2180,
+      "share_identical_to_a_benign_row": 0.0
+    }
+  },
+  "method": "seeded 64-bit hash of exact feature values; benign = binary label 0"
+}

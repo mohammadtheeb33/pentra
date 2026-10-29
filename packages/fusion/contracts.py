@@ -1,7 +1,9 @@
 """Normalized validated contributions and the authoritative final anomaly event.
 
-The event is ``detector.anomaly_fused`` version 2 for levelled results (``weighted-mean-v3``:
-a detection level and its evidence) and version 1, unchanged, for earlier algorithms.
+The event is ``detector.anomaly_fused`` version 2 for levelled results (``weighted-mean-v3``
+to ``v5``: a detection level and its evidence; ``v4`` adds the anomaly score ``S`` and
+the danger assessment, ``v5`` the novelty assessment) and version 1, unchanged, for
+earlier algorithms.
 """
 
 import hashlib
@@ -17,8 +19,10 @@ from packages.detection.result import InferenceResult
 from packages.events import EventEnvelope
 from packages.events.canonical.v1 import Identifier, UtcDatetime
 from packages.features import EventFeatureVector
+from packages.fusion.danger import DangerAssessment
 from packages.fusion.errors import InvalidDetectorResultError
-from packages.fusion.levels import DetectionLevel, LevelEvidence
+from packages.fusion.levels import DETECTION_LEVELS, DetectionLevel, LevelEvidence
+from packages.fusion.novelty import NoveltyAssessment
 from packages.fusion.policy import DETECTORS, DetectorName, FusionPolicy, Score
 from packages.statistical.result import StatisticalResult
 
@@ -36,6 +40,8 @@ ReasonCode = Literal[
     "MULTI_MODEL_AGREEMENT",
     "DEGRADED_MODEL_SET",
     "STATISTICAL_WARMUP",
+    "DANGER_SIGNAL",
+    "NOVELTY_SIGNAL",
 ]
 FINAL_EVENT_TYPE: Final = "detector.anomaly_fused"
 LEVELLED_EVENT_VERSION: Final = 2
@@ -158,6 +164,27 @@ def contribution(
         ) from None
 
 
+def result_level(
+    adapted: DetectionLevel,
+    policy: FusionPolicy,
+    danger: DangerAssessment | None,
+    novelty: NoveltyAssessment | None = None,
+) -> DetectionLevel:
+    """The highest of the adapted level and the danger and novelty scores' base levels.
+
+    Danger and novelty map onto the *base* starts: an attack pattern, or a deviation the
+    clean baseline never showed, keeps its level even when the host's thresholds were
+    raised by its own history.
+    """
+    if policy.levels is None:
+        return adapted
+    levels = [adapted]
+    for assessment in (danger, novelty):
+        if assessment is not None:
+            levels.append(policy.levels.base.level(assessment.score))
+    return max(levels, key=DETECTION_LEVELS.index)
+
+
 class FusionResult(BaseModel):
     """Complete immutable scoring evidence; confidence is omitted as scientifically unsupported."""
 
@@ -176,12 +203,17 @@ class FusionResult(BaseModel):
     degraded: bool
     missing_detectors: Annotated[tuple[DetectorName, ...], Field(max_length=3)]
     effective_weights: dict[DetectorName, Score]
-    reason_codes: Annotated[tuple[ReasonCode, ...], Field(max_length=6)]
+    reason_codes: Annotated[tuple[ReasonCode, ...], Field(max_length=8)]
     model_versions: dict[DetectorName, ModelIdentity | None]
     detector_results: dict[DetectorName, Contribution]
     created_at: UtcDatetime
     detection_level: DetectionLevel | None = None
     level_evidence: LevelEvidence | None = None
+    anomaly_score: Score | None = None
+    """``S``, the weighted detector mean, when danger escalation can raise the final score."""
+    danger: DangerAssessment | None = None
+    novelty: NoveltyAssessment | None = None
+    """Novelty against the clean baseline (``weighted-mean-v5`` only)."""
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -223,14 +255,37 @@ class FusionResult(BaseModel):
             for name, item in self.detector_results.items()
             if item.score is not None
         ) / math.fsum(self.effective_weights.values())
-        if self.final_anomaly_score != expected:
-            raise ValueError("final score disagrees with saved evidence")
+        if self.policy.danger is None:
+            if self.anomaly_score is not None or self.danger is not None:
+                raise ValueError("only danger algorithms carry an anomaly score and danger")
+            if self.final_anomaly_score != expected:
+                raise ValueError("final score disagrees with saved evidence")
+        elif (
+            self.danger is None
+            or self.anomaly_score != expected
+            or (("DANGER_SIGNAL" in self.reason_codes) != (self.danger.score > 0))
+        ):
+            raise ValueError("final score disagrees with saved anomaly and danger evidence")
+        elif self.policy.novelty is None:
+            if self.novelty is not None or "NOVELTY_SIGNAL" in self.reason_codes:
+                raise ValueError("only novelty algorithms carry novelty evidence")
+            if self.final_anomaly_score != max(expected, self.danger.score):
+                raise ValueError("final score disagrees with saved anomaly and danger evidence")
+        elif (
+            self.novelty is None
+            or self.final_anomaly_score != max(expected, self.danger.score, self.novelty.score)
+            or (("NOVELTY_SIGNAL" in self.reason_codes) != (self.novelty.score > 0))
+        ):
+            raise ValueError("final score disagrees with saved novelty evidence")
         if self.policy.levels is not None:
             if self.detection_level is None or self.level_evidence is None:
                 raise ValueError("a levelled fusion result needs its level and evidence")
             self.level_evidence.check(self.policy.levels)
-            if self.detection_level != self.level_evidence.thresholds.level(
-                self.final_anomaly_score
+            if self.detection_level != result_level(
+                self.level_evidence.thresholds.level(self.final_anomaly_score),
+                self.policy,
+                self.danger,
+                self.novelty,
             ):
                 raise ValueError("detection level disagrees with its thresholds")
         elif self.detection_level is not None or self.level_evidence is not None:
@@ -243,13 +298,21 @@ class FusionResult(BaseModel):
         return LEVELLED_EVENT_VERSION if self.policy.levelled else 1
 
     def evidence(self) -> dict[str, Any]:
-        """Canonical JSON evidence; a result without a level serializes exactly as before."""
-        if self.policy.levelled:
-            return self.model_dump(mode="json")
-        return self.model_dump(
-            mode="json",
-            exclude={"detection_level": True, "level_evidence": True, "policy": {"levels"}},
-        )
+        """Canonical JSON evidence; results of earlier algorithms serialize exactly as before."""
+        excluded: dict[str, Any] = {}
+        policy_excluded: set[str] = set()
+        if self.policy.danger is None:
+            excluded |= {"anomaly_score": True, "danger": True}
+            policy_excluded.add("danger")
+        if self.policy.novelty is None:
+            excluded["novelty"] = True
+            policy_excluded.add("novelty")
+        if not self.policy.levelled:
+            excluded |= {"detection_level": True, "level_evidence": True}
+            policy_excluded.add("levels")
+        if policy_excluded:
+            excluded["policy"] = policy_excluded
+        return self.model_dump(mode="json", exclude=excluded or None)
 
     @property
     def id(self) -> UUID:

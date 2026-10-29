@@ -71,7 +71,7 @@ def test_the_vector_classes_follow_their_catalogs() -> None:
     fields = list(FeatureVectorV2.model_fields)
     assert fields[-len(FEATURE_NAMES_V2) :] == list(FEATURE_NAMES_V2)
     with pytest.raises(KeyError):
-        vector_type("3.0")
+        vector_type("9.9")
 
 
 def test_versions_never_mix() -> None:

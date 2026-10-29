@@ -1,0 +1,198 @@
+{
+  "active_hours": 27.0,
+  "budgets": {
+    "0.01": {
+      "benign_flows_per_false_incident": 5.345408025855104,
+      "episode_recall": 0.9620902988021588,
+      "episode_recall_macro": 0.9502795025892239,
+      "episodes": 7597,
+      "f1": 0.9292414182794181,
+      "false_incidents_mean": 825.1111111111111,
+      "false_incidents_per_hour": 30.559670781893004,
+      "flagged_benign_flows_mean": 4410.555555555556,
+      "flow_level": {
+        "f1": 0.9457842958123955,
+        "fpr": 0.009915861931833227,
+        "recall_row_weighted": 0.9597304820954068
+      },
+      "per_category": {
+        "analysis": {
+          "detected": 66,
+          "episodes": 80,
+          "false_incidents": 1062
+        },
+        "backdoor": {
+          "detected": 143,
+          "episodes": 143,
+          "false_incidents": 1081
+        },
+        "dos": {
+          "detected": 765,
+          "episodes": 765,
+          "false_incidents": 860
+        },
+        "exploits": {
+          "detected": 2549,
+          "episodes": 2554,
+          "false_incidents": 328
+        },
+        "fuzzers": {
+          "detected": 728,
+          "episodes": 994,
+          "false_incidents": 593
+        },
+        "generic": {
+          "detected": 1024,
+          "episodes": 1027,
+          "false_incidents": 792
+        },
+        "reconnaissance": {
+          "detected": 1732,
+          "episodes": 1732,
+          "false_incidents": 582
+        },
+        "shellcode": {
+          "detected": 269,
+          "episodes": 269,
+          "false_incidents": 1028
+        },
+        "worms": {
+          "detected": 33,
+          "episodes": 33,
+          "false_incidents": 1100
+        }
+      },
+      "precision": 0.8985616129605092
+    },
+    "0.02": {
+      "benign_flows_per_false_incident": 6.75185873605948,
+      "episode_recall": 0.9953929182572068,
+      "episode_recall_macro": 0.9960876369327073,
+      "episodes": 7597,
+      "f1": 0.9180464971976232,
+      "false_incidents_mean": 1315.111111111111,
+      "false_incidents_per_hour": 48.70781893004115,
+      "flagged_benign_flows_mean": 8879.444444444445,
+      "flow_level": {
+        "f1": 0.9309411765674951,
+        "fpr": 0.01996286953728309,
+        "recall_row_weighted": 0.9931038846007845
+      },
+      "per_category": {
+        "analysis": {
+          "detected": 80,
+          "episodes": 80,
+          "false_incidents": 1468
+        },
+        "backdoor": {
+          "detected": 143,
+          "episodes": 143,
+          "false_incidents": 1520
+        },
+        "dos": {
+          "detected": 765,
+          "episodes": 765,
+          "false_incidents": 1292
+        },
+        "exploits": {
+          "detected": 2554,
+          "episodes": 2554,
+          "false_incidents": 665
+        },
+        "fuzzers": {
+          "detected": 959,
+          "episodes": 994,
+          "false_incidents": 1673
+        },
+        "generic": {
+          "detected": 1027,
+          "episodes": 1027,
+          "false_incidents": 1258
+        },
+        "reconnaissance": {
+          "detected": 1732,
+          "episodes": 1732,
+          "false_incidents": 949
+        },
+        "shellcode": {
+          "detected": 269,
+          "episodes": 269,
+          "false_incidents": 1430
+        },
+        "worms": {
+          "detected": 33,
+          "episodes": 33,
+          "false_incidents": 1581
+        }
+      },
+      "precision": 0.8518537061606628
+    },
+    "0.04": {
+      "benign_flows_per_false_incident": 2.9737300655327856,
+      "episode_recall": 1.0,
+      "episode_recall_macro": 1.0,
+      "episodes": 7597,
+      "f1": 0.7214472629046553,
+      "false_incidents_mean": 5866.444444444444,
+      "false_incidents_per_hour": 217.27572016460906,
+      "flagged_benign_flows_mean": 17445.222222222223,
+      "flow_level": {
+        "f1": 0.8787627245202654,
+        "fpr": 0.03922055005243329,
+        "recall_row_weighted": 1.0
+      },
+      "per_category": {
+        "analysis": {
+          "detected": 80,
+          "episodes": 80,
+          "false_incidents": 5735
+        },
+        "backdoor": {
+          "detected": 143,
+          "episodes": 143,
+          "false_incidents": 6358
+        },
+        "dos": {
+          "detected": 765,
+          "episodes": 765,
+          "false_incidents": 5957
+        },
+        "exploits": {
+          "detected": 2554,
+          "episodes": 2554,
+          "false_incidents": 4767
+        },
+        "fuzzers": {
+          "detected": 994,
+          "episodes": 994,
+          "false_incidents": 5914
+        },
+        "generic": {
+          "detected": 1027,
+          "episodes": 1027,
+          "false_incidents": 5599
+        },
+        "reconnaissance": {
+          "detected": 1732,
+          "episodes": 1732,
+          "false_incidents": 5753
+        },
+        "shellcode": {
+          "detected": 269,
+          "episodes": 269,
+          "false_incidents": 6186
+        },
+        "worms": {
+          "detected": 33,
+          "episodes": 33,
+          "false_incidents": 6529
+        }
+      },
+      "precision": 0.564268678149062
+    }
+  },
+  "dataset": "unsw_nb15_ttl",
+  "group_key": "source address",
+  "tag": "confirm",
+  "window_seconds": 60
+}

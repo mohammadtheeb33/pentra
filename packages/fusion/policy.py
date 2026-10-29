@@ -8,22 +8,41 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from packages.config import FusionSettings
+from packages.fusion.danger import DangerPolicy
 from packages.fusion.levels import LevelPolicy
+from packages.fusion.novelty import NoveltyBaseline, NoveltyPolicy
 
 DetectorName = Literal["isolation_forest", "autoencoder", "statistical"]
 DETECTORS: tuple[DetectorName, ...] = ("isolation_forest", "autoencoder", "statistical")
 Score = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 
 
-FusionAlgorithm = Literal["weighted-mean-v1", "weighted-mean-v2", "weighted-mean-v3"]
+FusionAlgorithm = Literal[
+    "weighted-mean-v1",
+    "weighted-mean-v2",
+    "weighted-mean-v3",
+    "weighted-mean-v4",
+    "weighted-mean-v5",
+]
 """``v1``: strict mode refuses any missing detector, including statistical warm-up.
 ``v2``: statistical warm-up is an expected abstention in every mode; strict mode refuses
-only genuine detector failures. ``v3`` (current): the ``v2`` score plus a detection level
-under dynamic thresholds (:mod:`packages.fusion.levels`). Stored ``v1``/``v2`` evidence
-keeps its own rules and has no level."""
+only genuine detector failures. ``v3``: the ``v2`` score plus a detection level under
+dynamic thresholds (:mod:`packages.fusion.levels`). ``v4`` (default): ``v3`` plus danger
+escalation, final ``max(S, danger)`` (:mod:`packages.fusion.danger`). ``v5`` (opt-in):
+``v4`` plus novelty against a clean baseline, final ``max(S, danger, novelty)``
+(:mod:`packages.fusion.novelty`). Stored evidence of every earlier algorithm keeps its
+own rules; ``v1``/``v2`` have no level."""
 
-LEVELLED_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v3"})
+LEVELLED_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset(
+    {"weighted-mean-v3", "weighted-mean-v4", "weighted-mean-v5"}
+)
 """Algorithms whose results carry a detection level and its evidence."""
+
+DANGER_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v4", "weighted-mean-v5"})
+"""Algorithms whose final score includes danger escalation."""
+
+NOVELTY_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v5"})
+"""Algorithms whose final score includes novelty against a clean baseline."""
 
 
 class FusionPolicy(BaseModel):
@@ -36,6 +55,8 @@ class FusionPolicy(BaseModel):
     mode: Literal["strict", "degraded"]
     high_score: Annotated[float, Field(strict=True, gt=0, le=1, allow_inf_nan=False)]
     levels: LevelPolicy | None = None
+    danger: DangerPolicy | None = None
+    novelty: NoveltyPolicy | None = None
 
     @model_validator(mode="after")
     def _weights(self) -> Self:
@@ -45,6 +66,26 @@ class FusionPolicy(BaseModel):
             raise ValueError("fusion requires three nonnegative weights summing to one")
         if (self.levels is not None) != self.levelled:
             raise ValueError("exactly the levelled algorithms carry a level policy")
+        if (self.danger is not None) != (self.algorithm in DANGER_ALGORITHMS):
+            raise ValueError("exactly the danger algorithms carry a danger policy")
+        if self.danger is not None and self.levels is not None:
+            base = self.levels.base
+            if (self.danger.medium, self.danger.high, self.danger.critical) != (
+                base.medium,
+                base.high,
+                base.critical,
+            ):
+                raise ValueError("danger scores must map onto the base level starts")
+        if (self.novelty is not None) != (self.algorithm in NOVELTY_ALGORITHMS):
+            raise ValueError("exactly the novelty algorithms carry a novelty policy")
+        if self.novelty is not None and self.levels is not None:
+            base = self.levels.base
+            if (self.novelty.medium, self.novelty.high, self.novelty.critical) != (
+                base.medium,
+                base.high,
+                base.critical,
+            ):
+                raise ValueError("novelty scores must map onto the base level starts")
         return self
 
     @property
@@ -56,19 +97,59 @@ class FusionPolicy(BaseModel):
     def version(self) -> str:
         """Revision plus full SHA-256 of scoring semantics, independent of worker settings.
 
-        A policy without levels hashes exactly as before levels existed, so every stored
-        ``v1``/``v2`` version still matches its policy.
+        A policy without levels hashes exactly as before levels existed, and one without
+        danger rules or novelty as before they existed, so every stored version of an
+        earlier algorithm still matches its policy.
         """
-        dumped = self.model_dump(mode="json", exclude={"levels"} if self.levels is None else None)
+        excluded = {
+            name
+            for name, value in (
+                ("levels", self.levels),
+                ("danger", self.danger),
+                ("novelty", self.novelty),
+            )
+            if value is None
+        }
+        dumped = self.model_dump(mode="json", exclude=excluded or None)
         digest = hashlib.sha256(
             json.dumps(dumped, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
         return f"{self.revision}:{digest}"
 
     @classmethod
-    def from_settings(cls, settings: FusionSettings) -> "FusionPolicy":
-        """Copy central configuration into the persisted pure policy contract."""
+    def from_settings(
+        cls, settings: FusionSettings, *, novelty_baseline: NoveltyBaseline | None = None
+    ) -> "FusionPolicy":
+        """Copy central configuration into the persisted pure policy contract.
+
+        ``weighted-mean-v5`` needs the loaded ``novelty_baseline`` (its thresholds and
+        SHA-256 enter the policy); other algorithms must not receive one.
+        """
+        novel = settings.fusion_algorithm in NOVELTY_ALGORITHMS
+        if novel != (novelty_baseline is not None):
+            raise ValueError("exactly weighted-mean-v5 runs with a novelty baseline")
+        novelty = (
+            None
+            if novelty_baseline is None
+            else NoveltyPolicy.of(
+                novelty_baseline,
+                medium=settings.detection_level_medium,
+                high=settings.detection_level_high,
+                critical=settings.detection_level_critical,
+            )
+        )
         levelled = settings.fusion_algorithm in LEVELLED_ALGORITHMS
+        levels = LevelPolicy.from_settings(settings) if levelled else None
+        danger = (
+            DangerPolicy(
+                rules=settings.fusion_danger_rules,
+                medium=settings.detection_level_medium,
+                high=settings.detection_level_high,
+                critical=settings.detection_level_critical,
+            )
+            if settings.fusion_algorithm in DANGER_ALGORITHMS
+            else None
+        )
         return cls(
             algorithm=settings.fusion_algorithm,
             revision=settings.fusion_policy_revision,
@@ -79,5 +160,7 @@ class FusionPolicy(BaseModel):
             },
             mode=settings.fusion_mode,
             high_score=settings.fusion_high_score,
-            levels=LevelPolicy.from_settings(settings) if levelled else None,
+            levels=levels,
+            danger=danger,
+            novelty=novelty,
         )

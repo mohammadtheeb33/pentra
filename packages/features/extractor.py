@@ -38,6 +38,9 @@ WINDOWED_FUNCTIONS: Final[Mapping[str, WindowedFeatureFunction]] = MappingProxyT
         "external_inbound_ports_5m": functions.external_inbound_ports,
         "external_bytes_sent_5m": functions.external_bytes_sent,
         "unique_destination_ips_5m": functions.unique_destination_ips,
+        "dominant_signature_connections_1m": functions.dominant_signature_connections,
+        "unique_destination_ports_1m": functions.unique_destination_ports,
+        "unique_destination_ips_1m": functions.unique_destination_ips,
     }
 )
 """Windowed features by name; the window comes from the feature's spec."""

@@ -16,6 +16,8 @@ from uuid import UUID
 
 from pydantic import (
     AfterValidator,
+    BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     HttpUrl,
@@ -101,6 +103,13 @@ class DatabaseSslMode(StrEnum):
 def _non_blank_secret(value: SecretStr) -> SecretStr:
     if not value.get_secret_value().strip():
         raise PydanticCustomError("blank_secret", "must not be blank")
+    return value
+
+
+def _blank_to_none(value: object) -> object:
+    """Treat an unset (blank) environment value as ``None`` for an optional field."""
+    if isinstance(value, str) and not value.strip():
+        return None
     return value
 
 
@@ -859,7 +868,7 @@ class FeatureGeneratorSettings(ADISSettings):
         "127.0.0.1"
     )
     feature_generator_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9_103
-    feature_generator_feature_set: Literal["1.0", "2.0"] = "1.0"
+    feature_generator_feature_set: Literal["1.0", "2.0", "3.0"] = "1.0"
     """Feature set of the vectors produced; the active models must be trained on it."""
 
     @field_validator("feature_generator_retry_max_backoff_seconds")
@@ -1024,15 +1033,128 @@ class DetectionLevelSettings(ADISSettings):
         return self
 
 
+DangerSignal = Literal[
+    "PORT_SCAN",
+    "HOST_SWEEP",
+    "INBOUND_SCAN",
+    "BRUTE_FORCE",
+    "PASSWORD_SPRAY",
+    "EXFILTRATION",
+    "CONNECTION_FLOOD",
+]
+
+
+class DangerRuleSettings(BaseModel):
+    """One explicit attack pattern over a host feature (pentra.pdf "Danger Theory").
+
+    A value at ``medium``/``high``/``critical`` gives that level's base start as the
+    danger score (linear in between, approaching 1 above ``critical``; 0 below
+    ``medium``). ``max_mean_connection_bytes`` additionally requires the host's average
+    bytes per connection (sent + received, 5 minutes) to be at most that value: scans
+    and sweeps open many nearly empty connections, ordinary browsing does not.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    signal: DangerSignal
+    feature: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+    medium: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    high: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    critical: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    max_mean_connection_bytes: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if not self.medium < self.high < self.critical:
+            raise ValueError("danger rule values must increase: medium < high < critical")
+        return self
+
+
+DEFAULT_DANGER_RULES: Final[tuple[DangerRuleSettings, ...]] = (
+    DangerRuleSettings(
+        signal="PORT_SCAN",
+        feature="unique_destination_ports_5m",
+        medium=50,
+        high=150,
+        critical=500,
+        max_mean_connection_bytes=1_000,
+    ),
+    DangerRuleSettings(
+        signal="HOST_SWEEP",
+        feature="unique_destination_ips_5m",
+        medium=50,
+        high=150,
+        critical=400,
+        max_mean_connection_bytes=1_000,
+    ),
+    # Unconditional tiers: a scan or sweep mixed into heavy ordinary traffic dilutes the
+    # average connection size, so very high counts fire on their own (about 1.5x the
+    # highest benign counts measured: 79 ports, 101 addresses in 5 minutes).
+    DangerRuleSettings(
+        signal="PORT_SCAN",
+        feature="unique_destination_ports_5m",
+        medium=120,
+        high=300,
+        critical=1_000,
+    ),
+    DangerRuleSettings(
+        signal="HOST_SWEEP", feature="unique_destination_ips_5m", medium=150, high=300, critical=600
+    ),
+    DangerRuleSettings(
+        signal="INBOUND_SCAN",
+        feature="external_inbound_ports_5m",
+        medium=30,
+        high=100,
+        critical=300,
+        max_mean_connection_bytes=1_000,
+    ),
+    DangerRuleSettings(
+        signal="BRUTE_FORCE", feature="failed_logins_1m", medium=5, high=15, critical=60
+    ),
+    DangerRuleSettings(
+        signal="PASSWORD_SPRAY", feature="failed_login_usernames_5m", medium=6, high=12, critical=40
+    ),
+    DangerRuleSettings(
+        signal="EXFILTRATION",
+        feature="external_bytes_sent_5m",
+        medium=100_000_000,
+        high=300_000_000,
+        critical=1_000_000_000,
+    ),
+    DangerRuleSettings(
+        signal="CONNECTION_FLOOD",
+        feature="connection_count_1m",
+        medium=1_000,
+        high=5_000,
+        critical=20_000,
+    ),
+)
+"""Defaults chosen above benign maxima of the synthetic lab and the owner's real capture
+(docs/PHASE2_REMEDIATION_20261027_AR.md); brute force follows pentra.pdf ("detect after
+5 attempts"). Rules whose feature the vector's feature set lacks are skipped."""
+
+
 class FusionSettings(DetectionLevelSettings):
     """Versioned fusion policy; strict availability is the safe default.
 
-    ``weighted-mean-v3`` (default) adds the detection level under dynamic thresholds;
-    ``weighted-mean-v2`` is the same score without a level (its version is unchanged, so
-    stored v2 results, calibrations and recorded evaluations keep matching).
+    ``weighted-mean-v4`` (default) is the ``v3`` score and level plus danger escalation:
+    the final score is ``max(S, danger)`` with ``S = 0.4·IF + 0.4·AE + 0.2·Stat`` unchanged
+    and ``danger`` from ``fusion_danger_rules``. ``weighted-mean-v3`` adds the detection
+    level under dynamic thresholds; ``weighted-mean-v2`` is the same score without a level
+    (its version is unchanged, so stored v2 results, calibrations and recorded
+    evaluations keep matching).
     """
 
-    fusion_algorithm: Literal["weighted-mean-v2", "weighted-mean-v3"] = "weighted-mean-v3"
+    fusion_algorithm: Literal[
+        "weighted-mean-v2", "weighted-mean-v3", "weighted-mean-v4", "weighted-mean-v5"
+    ] = "weighted-mean-v4"
+    fusion_danger_rules: tuple[DangerRuleSettings, ...] = DEFAULT_DANGER_RULES
+    fusion_novelty_baseline_path: Annotated[Path, BeforeValidator(_blank_to_none)] | None = None
+    """``weighted-mean-v5`` only: the clean baseline JSON (``ml/training/novelty_baseline``)."""
+    fusion_novelty_baseline_sha256: (
+        Annotated[str, Field(pattern=r"^[a-f0-9]{64}$"), BeforeValidator(_blank_to_none)] | None
+    ) = None
+    """``weighted-mean-v5`` only: the baseline's SHA-256 the operator approved; a file with
+    any other content refuses to start, so replacing the file never changes behavior."""
 
     fusion_if_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.4
     fusion_ae_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.4
@@ -1065,6 +1187,19 @@ class FusionSettings(DetectionLevelSettings):
         ):
             raise ValueError("fusion weights must sum to 1.0 (absolute tolerance 1e-9)")
         return value
+
+    @model_validator(mode="after")
+    def _novelty_baseline_only_for_v5(self) -> Self:
+        pinned = (self.fusion_novelty_baseline_path, self.fusion_novelty_baseline_sha256)
+        if self.fusion_algorithm == "weighted-mean-v5":
+            if None in pinned:
+                raise ValueError(
+                    "weighted-mean-v5 needs FUSION_NOVELTY_BASELINE_PATH and "
+                    "FUSION_NOVELTY_BASELINE_SHA256"
+                )
+        elif pinned != (None, None):
+            raise ValueError("a novelty baseline is only used by weighted-mean-v5")
+        return self
 
 
 AssetCriticalityLevel = Literal["low", "medium", "high", "critical"]

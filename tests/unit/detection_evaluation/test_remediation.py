@@ -99,6 +99,13 @@ def test_the_external_parser_maps_columns_and_drops_what_it_must(tmp_path: Path)
     assert data.numeric[1].tolist() == [2.0] * len(cicids2017.FEATURES)
     assert data.row.tolist() == [1, 2]
 
+    retained = cse_cic_ids2018.parse_file(path, source_index=0, keep_nonfinite=True)
+    assert retained.repeated_headers == 1
+    assert retained.excluded_nonfinite == 0
+    assert retained.excluded_by_label == {}
+    assert retained.dataset.binary.tolist() == [0, 1, 0]
+    assert np.isinf(retained.dataset.numeric[-1]).all()
+
 
 def test_the_external_parser_refuses_another_header(tmp_path: Path) -> None:
     path = tmp_path / "day.csv"

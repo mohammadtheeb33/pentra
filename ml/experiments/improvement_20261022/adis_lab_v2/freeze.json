@@ -1,0 +1,35 @@
+{
+  "artifacts": {
+    "autoencoder.adis": "3c855889268895475246aa86374cc962c24377ca64704d7c3ace3daf9a1220f2",
+    "forest.adis": "78f190f723bd561730f5f0343dfd27bc04f087a6066eaf7b7d91575348ced17b"
+  },
+  "at": "2026-10-22T13:27:18.314211+00:00",
+  "calibration_feasible": true,
+  "feature_set": "2.0",
+  "fresh_config": {
+    "attack_free_minutes": 0,
+    "attack_kinds": [
+      "brute_force",
+      "password_spray",
+      "port_scan",
+      "exfiltration"
+    ],
+    "attacks": 24,
+    "benign_interval_seconds": 120.0,
+    "duration_minutes": 4320,
+    "hosts": 6,
+    "profile": "operations",
+    "run_id": "improvement-independent-20261022",
+    "seed": 20261023,
+    "start": "2026-08-10T00:00:00Z"
+  },
+  "history": "new run only; first 24h reported as warm-up and in all-rows metrics",
+  "scope": "offline fusion challenger only; runtime defaults and safety gates unchanged",
+  "threshold": 0.6906529008501756,
+  "validation_cache_sha256": "2fd0f542219293863c61fbdf27755637b7fe71f82abd01b2195beedd9748d83b",
+  "weights": [
+    0.1,
+    0.9,
+    0.0
+  ]
+}

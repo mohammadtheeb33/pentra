@@ -45,8 +45,18 @@ def test_training_is_reproducible_and_held_out_data_cannot_change_fit(
         again.model.metadata.provenance.training_sha256
         == trained.model.metadata.provenance.training_sha256
     )
-    for vector in (sample(3).to_vector(), sample(179, attack=True).to_vector()):
-        assert again.model.score(vector) == trained.model.score(vector)
+    probes = (sample(3).to_vector(), sample(179, attack=True).to_vector())
+    for vector in probes:
+        # The trees never see held-out rows; the score mapping is fitted on validation.
+        assert again.model.score(vector).raw_score == trained.model.score(vector).raw_score
+    test_only = dataset()
+    for i in range(135, len(test_only)):
+        test_only[i] = sample(i, attack=True)
+    unchanged = train(
+        test_only, plan=PLAN, model_version="test-v1", parameters=trained.model.metadata.parameters
+    )
+    for vector in probes:
+        assert unchanged.model.score(vector) == trained.model.score(vector)
 
 
 def test_splits_have_no_shared_history_and_purge_late_receipts() -> None:

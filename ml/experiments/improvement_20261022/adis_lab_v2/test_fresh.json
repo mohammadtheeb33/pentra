@@ -1,0 +1,292 @@
+{
+  "actions_executed": 0,
+  "config": {
+    "attack_free_minutes": 0,
+    "attack_kinds": [
+      "brute_force",
+      "password_spray",
+      "port_scan",
+      "exfiltration"
+    ],
+    "attacks": 24,
+    "benign_interval_seconds": 120.0,
+    "duration_minutes": 4320,
+    "hosts": 6,
+    "profile": "operations",
+    "run_id": "improvement-independent-20261022",
+    "seed": 20261023,
+    "start": "2026-08-10T00:00:00Z"
+  },
+  "events_sha256": "b3b7c68f386f0cdd737a32735e323b12affcb89175f6d02f462ace05c113a54c",
+  "incidents_after": {
+    "attacks": 24,
+    "delay_max_seconds": 7.080655,
+    "delay_mean_seconds": 0.8746772916666666,
+    "delay_median_seconds": 0.0,
+    "detected": 24,
+    "detection_rate": 1.0
+  },
+  "incidents_before": {
+    "attacks": 24,
+    "delay_max_seconds": 18.325678,
+    "delay_mean_seconds": 2.1795950416666665,
+    "delay_median_seconds": 0.0,
+    "detected": 24,
+    "detection_rate": 1.0
+  },
+  "independent_new_seed_and_time": true,
+  "metrics": {
+    "after_24h_history": {
+      "after": {
+        "accuracy": 0.9993001068258003,
+        "confusion": {
+          "fn": 7,
+          "fp": 12,
+          "tn": 25005,
+          "tp": 2123
+        },
+        "f1": 0.9955451348182884,
+        "families": {
+          "benign": {
+            "rows": 25017,
+            "share_flagged": 0.0004796738218011752
+          },
+          "brute_force": {
+            "rows": 1375,
+            "share_flagged": 1.0
+          },
+          "exfiltration": {
+            "rows": 65,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 97,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 593,
+            "share_flagged": 0.9881956155143339
+          }
+        },
+        "fpr": 0.0004796738218011752,
+        "pr_auc": 0.9989586740278183,
+        "precision": 0.9943793911007026,
+        "recall": 0.9967136150234742,
+        "roc_auc": 0.9996083414451882,
+        "rows": 27147,
+        "targets_met": true,
+        "threshold": 0.6906529008501756
+      },
+      "before": {
+        "accuracy": 0.9990054149629793,
+        "confusion": {
+          "fn": 14,
+          "fp": 13,
+          "tn": 25004,
+          "tp": 2116
+        },
+        "f1": 0.9936604836816154,
+        "families": {
+          "benign": {
+            "rows": 25017,
+            "share_flagged": 0.0005196466402846065
+          },
+          "brute_force": {
+            "rows": 1375,
+            "share_flagged": 0.9985454545454545
+          },
+          "exfiltration": {
+            "rows": 65,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 97,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 593,
+            "share_flagged": 0.9797639123102867
+          }
+        },
+        "fpr": 0.0005196466402846065,
+        "pr_auc": 0.9987988625604252,
+        "precision": 0.9938938468764679,
+        "recall": 0.9934272300469483,
+        "roc_auc": 0.999588505168598,
+        "rows": 27147,
+        "targets_met": true,
+        "threshold": 0.7144802901660094
+      }
+    },
+    "all_rows": {
+      "after": {
+        "accuracy": 0.9990668663900008,
+        "confusion": {
+          "fn": 13,
+          "fp": 25,
+          "tn": 37565,
+          "tp": 3120
+        },
+        "f1": 0.9939471169162154,
+        "families": {
+          "benign": {
+            "rows": 37590,
+            "share_flagged": 0.0006650704974727321
+          },
+          "brute_force": {
+            "rows": 1613,
+            "share_flagged": 1.0
+          },
+          "exfiltration": {
+            "rows": 102,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 417,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 1001,
+            "share_flagged": 0.987012987012987
+          }
+        },
+        "fpr": 0.0006650704974727321,
+        "pr_auc": 0.9988022226060784,
+        "precision": 0.9920508744038156,
+        "recall": 0.995850622406639,
+        "roc_auc": 0.9995176084260208,
+        "rows": 40723,
+        "targets_met": true,
+        "threshold": 0.6906529008501756
+      },
+      "before": {
+        "accuracy": 0.9987967487660536,
+        "confusion": {
+          "fn": 24,
+          "fp": 25,
+          "tn": 37565,
+          "tp": 3109
+        },
+        "f1": 0.9921812669538854,
+        "families": {
+          "benign": {
+            "rows": 37590,
+            "share_flagged": 0.0006650704974727321
+          },
+          "brute_force": {
+            "rows": 1613,
+            "share_flagged": 0.9987600743955363
+          },
+          "exfiltration": {
+            "rows": 102,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 417,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 1001,
+            "share_flagged": 0.978021978021978
+          }
+        },
+        "fpr": 0.0006650704974727321,
+        "pr_auc": 0.998595220448904,
+        "precision": 0.9920229738353542,
+        "recall": 0.992339610596872,
+        "roc_auc": 0.9995299206152495,
+        "rows": 40723,
+        "targets_met": true,
+        "threshold": 0.7144802901660094
+      }
+    },
+    "warmup": {
+      "after": {
+        "accuracy": 0.9986004714201532,
+        "confusion": {
+          "fn": 6,
+          "fp": 13,
+          "tn": 12560,
+          "tp": 997
+        },
+        "f1": 0.9905613512170889,
+        "families": {
+          "benign": {
+            "rows": 12573,
+            "share_flagged": 0.0010339616638829238
+          },
+          "brute_force": {
+            "rows": 238,
+            "share_flagged": 1.0
+          },
+          "exfiltration": {
+            "rows": 37,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 320,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 408,
+            "share_flagged": 0.9852941176470589
+          }
+        },
+        "fpr": 0.0010339616638829238,
+        "pr_auc": 0.9984753739050581,
+        "precision": 0.9871287128712871,
+        "recall": 0.9940179461615155,
+        "roc_auc": 0.9993729937206594,
+        "rows": 13576,
+        "targets_met": true,
+        "threshold": 0.6906529008501756
+      },
+      "before": {
+        "accuracy": 0.9983794932233353,
+        "confusion": {
+          "fn": 10,
+          "fp": 12,
+          "tn": 12561,
+          "tp": 993
+        },
+        "f1": 0.9890438247011952,
+        "families": {
+          "benign": {
+            "rows": 12573,
+            "share_flagged": 0.000954426151276545
+          },
+          "brute_force": {
+            "rows": 238,
+            "share_flagged": 1.0
+          },
+          "exfiltration": {
+            "rows": 37,
+            "share_flagged": 1.0
+          },
+          "password_spray": {
+            "rows": 320,
+            "share_flagged": 1.0
+          },
+          "port_scan": {
+            "rows": 408,
+            "share_flagged": 0.9754901960784313
+          }
+        },
+        "fpr": 0.000954426151276545,
+        "pr_auc": 0.9981162449853436,
+        "precision": 0.9880597014925373,
+        "recall": 0.9900299102691924,
+        "roc_auc": 0.999526751805349,
+        "rows": 13576,
+        "targets_met": true,
+        "threshold": 0.7144802901660094
+      }
+    }
+  },
+  "real_network_generalization": false,
+  "same_generator": true,
+  "same_host_ids_plus_one_new_host": true,
+  "scope": "detectors and fusion offline; live chain tested separately",
+  "synthetic": true,
+  "vectors_sha256": "50ae560f76bc9a03018242cea6d9fc8894b7b4d5945cf9ab9f9ce67fa493a24d"
+}

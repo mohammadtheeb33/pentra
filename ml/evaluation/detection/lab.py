@@ -40,8 +40,15 @@ _RESULT_NAMESPACE: Final = UUID("5d0c1a7e-93f2-4b68-a1c4-2e8f7b3d9a51")
 
 
 def default_policy() -> FusionPolicy:
-    """The fusion policy of the default configuration (``FUSION_*`` defaults)."""
-    return FusionPolicy.from_settings(FusionSettings.model_validate({}))
+    """The ``weighted-mean-v3`` fusion policy with the ``FUSION_*`` defaults.
+
+    Pinned to ``v3`` when ``v4`` became the default (2026-10-27) so recorded evaluations
+    recompute unchanged; ``v4`` adds danger escalation, evaluated separately
+    (``ml.evaluation.detection.real_network``).
+    """
+    return FusionPolicy.from_settings(
+        FusionSettings.model_validate({"fusion_algorithm": "weighted-mean-v3"})
+    )
 
 
 def default_statistics() -> StatisticalSettings:

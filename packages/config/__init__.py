@@ -16,6 +16,7 @@ from packages.config.base import DEV_DEFAULT, ADISSettings, DevelopmentDefault, 
 from packages.config.loader import ConfigurationError, ConfigurationIssue, load_settings
 from packages.config.sections import (
     AGENT_CLIENT_PREFIX,
+    DEFAULT_DANGER_RULES,
     SETTINGS_SECTIONS,
     AgentSettings,
     ApiSettings,
@@ -24,6 +25,8 @@ from packages.config.sections import (
     AuthSettings,
     AutoencoderSettings,
     ClusteringSettings,
+    DangerRuleSettings,
+    DangerSignal,
     DatabaseSettings,
     DatabaseSslMode,
     DetectionLevelName,
@@ -58,6 +61,7 @@ from packages.config.sections import (
 
 __all__ = [
     "AGENT_CLIENT_PREFIX",
+    "DEFAULT_DANGER_RULES",
     "DEV_DEFAULT",
     "SETTINGS_SECTIONS",
     "ADISSettings",
@@ -70,6 +74,8 @@ __all__ = [
     "ClusteringSettings",
     "ConfigurationError",
     "ConfigurationIssue",
+    "DangerRuleSettings",
+    "DangerSignal",
     "DatabaseSettings",
     "DatabaseSslMode",
     "DetectionLevelName",

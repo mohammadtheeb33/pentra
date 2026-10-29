@@ -1,0 +1,80 @@
+{
+  "baseline_sha256": "b19257e9d2f18ab8c364d98e29c74349743ef4271204e3d3f3154af758797ebe",
+  "feature_set_version": "3.0",
+  "benign_rows": 4000,
+  "attack_multiple_of_benign_max": 3.0,
+  "classes": {
+    "signature_flood": {
+      "raised_features": [
+        "dominant_signature_connections_1m",
+        "connection_count_1m"
+      ],
+      "budgets": {
+        "medium": {
+          "detected": 1.0,
+          "benign_fpr": 0.011,
+          "attack_rows": 4000
+        },
+        "high": {
+          "detected": 1.0,
+          "benign_fpr": 0.00075,
+          "attack_rows": 4000
+        }
+      }
+    },
+    "port_scan": {
+      "raised_features": [
+        "unique_destination_ports_1m",
+        "unique_destination_ports_5m"
+      ],
+      "budgets": {
+        "medium": {
+          "detected": 1.0,
+          "benign_fpr": 0.011,
+          "attack_rows": 4000
+        },
+        "high": {
+          "detected": 1.0,
+          "benign_fpr": 0.00075,
+          "attack_rows": 4000
+        }
+      }
+    },
+    "host_sweep": {
+      "raised_features": [
+        "unique_destination_ips_1m",
+        "unique_destination_ips_5m"
+      ],
+      "budgets": {
+        "medium": {
+          "detected": 1.0,
+          "benign_fpr": 0.011,
+          "attack_rows": 4000
+        },
+        "high": {
+          "detected": 1.0,
+          "benign_fpr": 0.00075,
+          "attack_rows": 4000
+        }
+      }
+    },
+    "byte_spike": {
+      "raised_features": [
+        "bytes_sent_5m",
+        "external_bytes_sent_5m"
+      ],
+      "budgets": {
+        "medium": {
+          "detected": 1.0,
+          "benign_fpr": 0.011,
+          "attack_rows": 4000
+        },
+        "high": {
+          "detected": 1.0,
+          "benign_fpr": 0.00075,
+          "attack_rows": 4000
+        }
+      }
+    }
+  }
+}

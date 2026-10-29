@@ -1,0 +1,566 @@
+{
+  "at": "2026-10-28T20:50:34.196516+00:00",
+  "dataset": "cidds_001",
+  "labels": "as published",
+  "rows": {
+    "fit": 892345,
+    "test": 3299146,
+    "val": 411578
+  },
+  "seconds": 770.5,
+  "signature_fields": [
+    "proto",
+    "dst_port",
+    "packets",
+    "tos",
+    "flag_urg",
+    "flag_ack",
+    "flag_psh",
+    "flag_rst",
+    "flag_syn",
+    "flag_fin"
+  ],
+  "tag": "cidds_benign_234951",
+  "test_categories": {
+    "benign": 2931851,
+    "bruteforce": 459,
+    "dos": 312007,
+    "pingscan": 506,
+    "portscan": 54323
+  },
+  "unsupervised": {
+    "all_max": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.9320858754754551,
+        "fpr": 0.017408456296039602,
+        "per_category": {
+          "bruteforce": 0.7015,
+          "dos": 1.0,
+          "pingscan": 0.9229,
+          "portscan": 0.9636
+        },
+        "recall_macro": 0.8969975117205673,
+        "recall_row_weighted": 0.9940946650512531
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.6078052903854889,
+        "fpr": 0.16009749472261722,
+        "per_category": {
+          "bruteforce": 0.7102,
+          "dos": 1.0,
+          "pingscan": 0.9229,
+          "portscan": 0.9662
+        },
+        "recall_macro": 0.8998412674728664,
+        "recall_row_weighted": 0.9945057787337154
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.5797023042702932,
+        "fpr": 0.1800671316516426,
+        "per_category": {
+          "bruteforce": 0.7277,
+          "dos": 1.0,
+          "pingscan": 0.9229,
+          "portscan": 0.968
+        },
+        "recall_macro": 0.904644579565457,
+        "recall_row_weighted": 0.9948161559509386
+      }
+    },
+    "autoencoder": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.8846719585457998,
+        "fpr": 0.022138914972145582,
+        "per_category": {
+          "bruteforce": 0.0174,
+          "dos": 0.9759,
+          "pingscan": 0.9229,
+          "portscan": 0.6967
+        },
+        "recall_macro": 0.6532559982673625,
+        "recall_row_weighted": 0.9333669121550797
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.8922439237552994,
+        "fpr": 0.02257652247675615,
+        "per_category": {
+          "bruteforce": 0.0218,
+          "dos": 0.9759,
+          "pingscan": 0.9229,
+          "portscan": 0.8132
+        },
+        "recall_macro": 0.6834720279649789,
+        "recall_row_weighted": 0.9506037381396425
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.8116985895521958,
+        "fpr": 0.050515527562621704,
+        "per_category": {
+          "bruteforce": 0.1002,
+          "dos": 0.976,
+          "pingscan": 0.9269,
+          "portscan": 0.8659
+        },
+        "recall_macro": 0.7172310325482707,
+        "recall_row_weighted": 0.9585101893573286
+      }
+    },
+    "boundary": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.21107852319780862,
+        "fpr": 0.008597299112403735,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.1403,
+          "pingscan": 0.8972,
+          "portscan": 0.0381
+        },
+        "recall_macro": 0.26892800499023833,
+        "recall_row_weighted": 0.12608938319334595
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.21107852319780862,
+        "fpr": 0.008597299112403735,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.1403,
+          "pingscan": 0.8972,
+          "portscan": 0.0381
+        },
+        "recall_macro": 0.26892800499023833,
+        "recall_row_weighted": 0.12608938319334595
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.21107852319780862,
+        "fpr": 0.008597299112403735,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.1403,
+          "pingscan": 0.8972,
+          "portscan": 0.0381
+        },
+        "recall_macro": 0.26892800499023833,
+        "recall_row_weighted": 0.12608938319334595
+      }
+    },
+    "ecod": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.003658826795700631,
+        "fpr": 0.012065756411222808,
+        "per_category": {
+          "bruteforce": 0.0131,
+          "dos": 0.0,
+          "pingscan": 0.6166,
+          "portscan": 0.0077
+        },
+        "recall_macro": 0.15935105442559505,
+        "recall_row_weighted": 0.00200928409044501
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.011317971931974178,
+        "fpr": 0.024191543158230074,
+        "per_category": {
+          "bruteforce": 0.1024,
+          "dos": 0.0,
+          "pingscan": 0.9229,
+          "portscan": 0.0364
+        },
+        "recall_macro": 0.26543871543438224,
+        "recall_row_weighted": 0.00679018227854994
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.10883402216410665,
+        "fpr": 0.0481180660272299,
+        "per_category": {
+          "bruteforce": 0.1612,
+          "dos": 0.0028,
+          "pingscan": 0.9229,
+          "portscan": 0.5123
+        },
+        "recall_macro": 0.3998180594048356,
+        "recall_row_weighted": 0.07965259532528349
+      }
+    },
+    "iforest": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.0028233109393851876,
+        "fpr": 0.000910346398913178,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.0,
+          "pingscan": 0.0,
+          "portscan": 0.0096
+        },
+        "recall_macro": 0.002406899471678663,
+        "recall_row_weighted": 0.001423923549190705
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.2618264150341713,
+        "fpr": 0.02345207856743061,
+        "per_category": {
+          "bruteforce": 0.0806,
+          "dos": 0.0516,
+          "pingscan": 0.0237,
+          "portscan": 0.9117
+        },
+        "recall_macro": 0.2669202394025043,
+        "recall_row_weighted": 0.17883172926394314
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.7942200880390248,
+        "fpr": 0.04747239883609365,
+        "per_category": {
+          "bruteforce": 0.2571,
+          "dos": 0.8978,
+          "pingscan": 0.6206,
+          "portscan": 0.9766
+        },
+        "recall_macro": 0.6880139150470841,
+        "recall_row_weighted": 0.9082753644890347
+      }
+    },
+    "knn": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.13246559904446217,
+        "fpr": 0.1344379369892945,
+        "per_category": {
+          "bruteforce": 0.1176,
+          "dos": 0.0714,
+          "pingscan": 0.3043,
+          "portscan": 0.5803
+        },
+        "recall_macro": 0.2684183516197175,
+        "recall_row_weighted": 0.1470480131774187
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.19979454457571397,
+        "fpr": 0.143394394872045,
+        "per_category": {
+          "bruteforce": 0.1961,
+          "dos": 0.1079,
+          "pingscan": 0.913,
+          "portscan": 0.9795
+        },
+        "recall_macro": 0.549137289292992,
+        "recall_row_weighted": 0.23801848650267496
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.5541398978667326,
+        "fpr": 0.16211806125208955,
+        "per_category": {
+          "bruteforce": 0.2026,
+          "dos": 0.8626,
+          "pingscan": 0.9209,
+          "portscan": 0.9801
+        },
+        "recall_macro": 0.7415556800700143,
+        "recall_row_weighted": 0.8792251459998094
+      }
+    },
+    "signature": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.8725049960759566,
+        "fpr": 0.01731670538509631,
+        "per_category": {
+          "bruteforce": 0.6296,
+          "dos": 0.9461,
+          "pingscan": 0.9229,
+          "portscan": 0.5076
+        },
+        "recall_macro": 0.751559738149873,
+        "recall_row_weighted": 0.880809703371949
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.8514674381402237,
+        "fpr": 0.024959317509655164,
+        "per_category": {
+          "bruteforce": 0.6318,
+          "dos": 0.9461,
+          "pingscan": 0.9229,
+          "portscan": 0.5631
+        },
+        "recall_macro": 0.7659969555589785,
+        "recall_row_weighted": 0.8890537578785445
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.8199989907560293,
+        "fpr": 0.04620221150392704,
+        "per_category": {
+          "bruteforce": 0.7952,
+          "dos": 0.9464,
+          "pingscan": 0.9249,
+          "portscan": 0.9805
+        },
+        "recall_macro": 0.9117450600718757,
+        "recall_row_weighted": 0.9511972665024027
+      }
+    },
+    "window_burst_service": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.1302941744028978,
+        "fpr": 0.011870657819923318,
+        "per_category": {
+          "bruteforce": 0.5251,
+          "dos": 0.0,
+          "pingscan": 0.5968,
+          "portscan": 0.5058
+        },
+        "recall_macro": 0.4069182655682998,
+        "recall_row_weighted": 0.07629017547203201
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.1245783297997442,
+        "fpr": 0.023767237830299017,
+        "per_category": {
+          "bruteforce": 0.5643,
+          "dos": 0.0001,
+          "pingscan": 0.5968,
+          "portscan": 0.5236
+        },
+        "recall_macro": 0.4211968482251911,
+        "recall_row_weighted": 0.07902911828366845
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.1127968938477294,
+        "fpr": 0.047884425231705156,
+        "per_category": {
+          "bruteforce": 0.5926,
+          "dos": 0.0002,
+          "pingscan": 0.6087,
+          "portscan": 0.5466
+        },
+        "recall_macro": 0.43702917276222286,
+        "recall_row_weighted": 0.08261479192474713
+      }
+    },
+    "window_burst_signature": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.9507688087492526,
+        "fpr": 0.009098006685878648,
+        "per_category": {
+          "bruteforce": 0.5752,
+          "dos": 0.9957,
+          "pingscan": 0.8182,
+          "portscan": 0.8403
+        },
+        "recall_macro": 0.8073357780686317,
+        "recall_row_weighted": 0.9719653139846717
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.9211848232493812,
+        "fpr": 0.01825911344062164,
+        "per_category": {
+          "bruteforce": 0.6405,
+          "dos": 0.9958,
+          "pingscan": 0.8458,
+          "portscan": 0.8824
+        },
+        "recall_macro": 0.8411332655377561,
+        "recall_row_weighted": 0.9783389373664221
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.8773124982562632,
+        "fpr": 0.03256134094126884,
+        "per_category": {
+          "bruteforce": 0.658,
+          "dos": 0.9958,
+          "pingscan": 0.8775,
+          "portscan": 0.9237
+        },
+        "recall_macro": 0.8637324349487538,
+        "recall_row_weighted": 0.9845464817108863
+      }
+    },
+    "window_destination_sources": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 9.90962422704931e-06,
+        "fpr": 0.012398651909663895,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.0,
+          "pingscan": 0.0,
+          "portscan": 0.0
+        },
+        "recall_macro": 9.204204480606742e-06,
+        "recall_row_weighted": 5.44521433724935e-06
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.0007735447689035003,
+        "fpr": 0.024581740340829054,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.0,
+          "pingscan": 0.004,
+          "portscan": 0.0031
+        },
+        "recall_macro": 0.001761295468861085,
+        "recall_row_weighted": 0.00046284321866619474
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.000980367066753548,
+        "fpr": 0.04789772740838467,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.0,
+          "pingscan": 0.0059,
+          "portscan": 0.0045
+        },
+        "recall_macro": 0.002614330589849807,
+        "recall_row_weighted": 0.000677929184987544
+      }
+    },
+    "window_source_hosts": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.006535105993459843,
+        "fpr": 0.009354499938775879,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.0,
+          "pingscan": 0.1739,
+          "portscan": 0.0222
+        },
+        "recall_macro": 0.04956845637849897,
+        "recall_row_weighted": 0.0035230536762003296
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.008165242687851144,
+        "fpr": 0.01916400253628169,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.0,
+          "pingscan": 0.1739,
+          "portscan": 0.0303
+        },
+        "recall_macro": 0.05160258556871306,
+        "recall_row_weighted": 0.004726446044732436
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.007290722741510363,
+        "fpr": 0.03898458687020589,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.0,
+          "pingscan": 0.1739,
+          "portscan": 0.0308
+        },
+        "recall_macro": 0.051722240226960946,
+        "recall_row_weighted": 0.004797233831116677
+      }
+    },
+    "window_source_ports": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.858707765599966,
+        "fpr": 0.011997881202011972,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.9461,
+          "pingscan": 0.0,
+          "portscan": 0.1407
+        },
+        "recall_macro": 0.2716839909515541,
+        "recall_row_weighted": 0.8244571801957554
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.8198156868565569,
+        "fpr": 0.023889344990587858,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.9461,
+          "pingscan": 0.0,
+          "portscan": 0.1586
+        },
+        "recall_macro": 0.27617564273809014,
+        "recall_row_weighted": 0.8271144447923331
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.7526002780337395,
+        "fpr": 0.048101353036017175,
+        "per_category": {
+          "bruteforce": 0.0,
+          "dos": 0.9461,
+          "pingscan": 0.0,
+          "portscan": 0.2119
+        },
+        "recall_macro": 0.28948952451928783,
+        "recall_row_weighted": 0.8349909473311643
+      }
+    },
+    "window_source_rate": {
+      "0.01": {
+        "attack_rows": 367295,
+        "f1": 0.8908573806881243,
+        "fpr": 0.011064682345726301,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.998,
+          "pingscan": 0.0,
+          "portscan": 0.1784
+        },
+        "recall_macro": 0.29463183285893707,
+        "recall_row_weighted": 0.8741338705944812
+      },
+      "0.02": {
+        "attack_rows": 367295,
+        "f1": 0.8525874999834512,
+        "fpr": 0.02252842999183792,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.9999,
+          "pingscan": 0.0,
+          "portscan": 0.1842
+        },
+        "recall_macro": 0.2965842779388226,
+        "recall_row_weighted": 0.876674063082808
+      },
+      "0.04": {
+        "attack_rows": 367295,
+        "f1": 0.7909429348926784,
+        "fpr": 0.04270851417756223,
+        "per_category": {
+          "bruteforce": 0.0022,
+          "dos": 0.9999,
+          "pingscan": 0.0,
+          "portscan": 0.1878
+        },
+        "recall_macro": 0.2974724836712011,
+        "recall_row_weighted": 0.8771995262663527
+      }
+    }
+  }
+}

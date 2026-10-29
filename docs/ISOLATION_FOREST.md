@@ -171,6 +171,17 @@ An explicit `--anomaly-threshold` in `[0,1]` can be chosen before the final test
 `decision_function` rule at the default threshold. Normalization metadata version
 `negative-score-samples-v1` and the threshold travel with the artifact.
 
+**Calibrated mapping (`validation-quantile-v1`, trainings from 2026-10-27).** On real
+traffic the inverted measure leaves normal rows near 0.5 and strong outliers rarely
+above 0.75, so the fusion "high" score (0.7) was almost unreachable for the forest
+([real-network review](PHASE2_REAL_NETWORK_REVIEW_20261027_AR.md)). Training now fits
+`reference`, the 0.99 quantile of the **validation** partition's measures, and maps a
+measure `m` to `0.5·m/reference` up to the reference and `0.5 + 0.5·(m − reference)/
+(1 − reference)` above it: monotonic, bounded, 0.5 at the validation quantile (like the
+Autoencoder). The threshold is then 0.5. The trees still see only the training
+partition; the test partition changes nothing. `train(..., calibration_quantile=None)`
+keeps the uncalibrated mapping, and existing artifacts keep their recorded version.
+
 ## Evaluation
 
 Every training run returns separate validation/test reports with count, min/max,

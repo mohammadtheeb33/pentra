@@ -1,5 +1,6 @@
 """The inference-only Isolation Forest and its immutable artifact metadata."""
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final, Literal
@@ -12,8 +13,11 @@ from sklearn.utils.validation import check_is_fitted
 from packages.detection.errors import ArtifactCorruptError, InvalidScoreError
 from packages.detection.normalization import ScoreNormalization
 from packages.detection.preprocessing import FeaturePreprocessor, PreprocessingMetadata
+from packages.detection.single_row import SingleRowForest
 from packages.events.canonical.v1 import UtcDatetime
 from packages.features import FeatureVector
+
+logger = logging.getLogger(__name__)
 
 MODEL_NAME: Final = "isolation_forest"
 ModelVersion = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
@@ -89,6 +93,31 @@ class ModelScore:
     anomaly_score: float
 
 
+def _fast_path(
+    estimator: IsolationForest, probe: np.ndarray, expected: np.ndarray
+) -> SingleRowForest | None:
+    """The single-row scorer, or ``None`` (sklearn's path) if it cannot match sklearn.
+
+    The fast path is an optimization only: a model sklearn can score is never refused
+    because the optimization cannot be built for it.
+    """
+    try:
+        fast = SingleRowForest(estimator)
+        if np.allclose(fast.score(probe), expected, rtol=1e-14, atol=1e-15):
+            return fast
+    except Exception:  # any failure means "use the reference path"
+        logger.warning(
+            "single-row Isolation Forest path unavailable; using sklearn",
+            extra={"action": "isolation_forest_fast_path_disabled"},
+        )
+        return None
+    logger.warning(
+        "single-row Isolation Forest path disagrees with sklearn; using sklearn",
+        extra={"action": "isolation_forest_fast_path_disabled"},
+    )
+    return None
+
+
 class IsolationForestModel:
     """A fitted model held once by its service owner; exposes inference, never fitting."""
 
@@ -115,6 +144,7 @@ class IsolationForestModel:
                 raise ValueError("invalid estimator output")
         except Exception:
             raise ArtifactCorruptError("invalid fitted Isolation Forest or metadata") from None
+        self._single_row = _fast_path(estimator, probe, raw)
 
     def score(self, vector: FeatureVector) -> ModelScore:
         """Score a canonical vector with the exact preprocessing used during training."""
@@ -124,7 +154,11 @@ class IsolationForestModel:
         """Score a nonempty batch deterministically, without updating the estimator."""
         matrix = self._preprocessor.transform(vectors)
         try:
-            raw = self._estimator.score_samples(matrix)
+            raw = (
+                self._single_row.score(matrix)
+                if len(vectors) == 1 and self._single_row is not None
+                else self._estimator.score_samples(matrix)
+            )
         except Exception:
             raise InvalidScoreError("Isolation Forest inference failed") from None
         if raw.shape != (len(vectors),):

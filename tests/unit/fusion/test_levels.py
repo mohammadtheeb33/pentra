@@ -250,7 +250,8 @@ def test_results_without_levels_serialize_as_before() -> None:
     v2 = FusionPolicy.model_validate(
         {**policy().model_dump(), "algorithm": "weighted-mean-v2", "levels": None}
     )
-    legacy = v2.model_dump(mode="json", exclude={"levels"})
+    # Neither levels, danger rules nor novelty existed when v2 versions were recorded.
+    legacy = v2.model_dump(mode="json", exclude={"levels", "danger", "novelty"})
     digest = hashlib.sha256(
         json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()

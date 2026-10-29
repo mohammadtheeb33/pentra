@@ -1,4 +1,4 @@
-"""Feature sets 1.0 and 2.0: the behavioral features ADIS extracts per host.
+"""Feature sets 1.0, 2.0 and 3.0: the behavioral features ADIS extracts per host.
 
 The catalog is a versioned contract, like the canonical event schema. A model trained on
 one feature set must only ever receive vectors of that set, so any change to a feature's
@@ -295,8 +295,54 @@ FEATURES_BY_NAME_V2: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
     {spec.name: spec for spec in FEATURE_CATALOG_V2}
 )
 
+FEATURE_SET_V3: Final = "3.0"
+"""Feature set 3.0: the features of 2.0, in their order, then three one-minute flow features."""
+
+FLOW_CONTEXT_FEATURES: Final[tuple[FeatureSpec, ...]] = (
+    _windowed(
+        "dominant_signature_connections_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="connections",
+        sources=_NETWORK,
+        description=f"The host's {_CONNECTIONS} in the last minute that share the minute's most "
+        "frequent connection signature: (protocol, dst_port or -1, bit length of bytes_sent, "
+        "bit length of bytes_received), a missing counter counting as -1. A flood or a scan "
+        "repeats one signature; ordinary traffic mixes many.",
+    ),
+    _windowed(
+        "unique_destination_ports_1m",
+        FeatureType.DISTINCT_COUNT,
+        ONE_MINUTE,
+        unit="ports",
+        sources=_NETWORK,
+        description="Distinct (protocol, dst_port) pairs among the host's connections in the "
+        "last minute. Connections without ports are skipped.",
+    ),
+    _windowed(
+        "unique_destination_ips_1m",
+        FeatureType.DISTINCT_COUNT,
+        ONE_MINUTE,
+        unit="IP addresses",
+        sources=_NETWORK,
+        description="Distinct dst_ip values among the host's connections in the last minute.",
+    ),
+)
+"""The features feature set 3.0 adds after those of 2.0 (docs/ZERO_DAY_EVALUATION_AR.md)."""
+
+FEATURE_CATALOG_V3: Final[tuple[FeatureSpec, ...]] = (*FEATURE_CATALOG_V2, *FLOW_CONTEXT_FEATURES)
+"""Every feature of set 3.0, in vector order."""
+
+FEATURES_BY_NAME_V3: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
+    {spec.name: spec for spec in FEATURE_CATALOG_V3}
+)
+
 FEATURE_CATALOGS: Final[Mapping[str, tuple[FeatureSpec, ...]]] = MappingProxyType(
-    {FEATURE_SET_VERSION: FEATURE_CATALOG, FEATURE_SET_V2: FEATURE_CATALOG_V2}
+    {
+        FEATURE_SET_VERSION: FEATURE_CATALOG,
+        FEATURE_SET_V2: FEATURE_CATALOG_V2,
+        FEATURE_SET_V3: FEATURE_CATALOG_V3,
+    }
 )
 """Every supported feature set by version."""
 

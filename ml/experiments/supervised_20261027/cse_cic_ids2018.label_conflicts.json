@@ -1,0 +1,57 @@
+{
+  "families": {
+    "Bot": {
+      "rows": 286191,
+      "share_identical_to_a_benign_row": 5.5906719638283524e-05
+    },
+    "Brute Force -Web": {
+      "rows": 611,
+      "share_identical_to_a_benign_row": 0.004909983633387889
+    },
+    "Brute Force -XSS": {
+      "rows": 230,
+      "share_identical_to_a_benign_row": 0.004347826086956522
+    },
+    "DDOS attack-HOIC": {
+      "rows": 686012,
+      "share_identical_to_a_benign_row": 0.0005422645668005807
+    },
+    "DDOS attack-LOIC-UDP": {
+      "rows": 1730,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "DoS attacks-GoldenEye": {
+      "rows": 41508,
+      "share_identical_to_a_benign_row": 7.227522405319457e-05
+    },
+    "DoS attacks-Hulk": {
+      "rows": 461912,
+      "share_identical_to_a_benign_row": 0.00010824572645871941
+    },
+    "DoS attacks-SlowHTTPTest": {
+      "rows": 139890,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "DoS attacks-Slowloris": {
+      "rows": 10990,
+      "share_identical_to_a_benign_row": 9.099181073703367e-05
+    },
+    "FTP-BruteForce": {
+      "rows": 193360,
+      "share_identical_to_a_benign_row": 0.0
+    },
+    "Infilteration": {
+      "rows": 161934,
+      "share_identical_to_a_benign_row": 0.5276161893116948
+    },
+    "SQL Injection": {
+      "rows": 87,
+      "share_identical_to_a_benign_row": 0.011494252873563218
+    },
+    "SSH-Bruteforce": {
+      "rows": 187589,
+      "share_identical_to_a_benign_row": 8.529284766164328e-05
+    }
+  },
+  "method": "seeded 64-bit hash of exact feature values; benign = binary label 0"
+}

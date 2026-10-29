@@ -92,5 +92,14 @@ Thumbs.db
 # Phase 7 evaluation artifacts and score arrays (reproducible, large)
 ml/experiments/phase7/cache/
 
+# Immutable improvement models and large prediction arrays; JSON evidence stays tracked.
+ml/experiments/improvement_20261022/**/cache/
+
 # Phase 1 real-data lab: generated secrets, agent state and results (scripts/lab_phase1.py).
 .adis-lab/
+
+# Supervised evaluation: cached float32 sources and model artifacts (reproducible, large).
+ml/experiments/supervised_20261027/cache/
+
+# Zero-day evaluation: dumped evidence arrays (reproducible, large).
+ml/experiments/zero_day_20261028/cache/

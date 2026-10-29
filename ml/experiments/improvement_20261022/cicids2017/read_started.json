@@ -1,0 +1,6 @@
+{
+  "at": "2026-10-22T13:34:55.143628+00:00",
+  "freeze_sha256": "3bfab6631667402ad63968ec45a3c232617c24ee560e080846ba6e756066d102",
+  "independent": false,
+  "reason": "public final tests were used in earlier project runs"
+}

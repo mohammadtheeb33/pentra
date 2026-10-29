@@ -1,0 +1,185 @@
+{
+  "calibration": {
+    "f1": 0.9990891149233339,
+    "feasible": true,
+    "fpr": 0.00024180218415943065,
+    "recall": 0.9994494751029861,
+    "threshold": 0.7046620618086284
+  },
+  "calibration_metrics": {
+    "accuracy": 0.9997088818333166,
+    "confusion": {
+      "fn": 29,
+      "fp": 67,
+      "tn": 277019,
+      "tp": 52648
+    },
+    "f1": 0.9990891149233339,
+    "families": {
+      "benign": {
+        "rows": 277086,
+        "share_flagged": 0.00024180218415943065
+      },
+      "brute_force": {
+        "rows": 2837,
+        "share_flagged": 1.0
+      },
+      "dos": {
+        "rows": 49839,
+        "share_flagged": 0.9994381909749394
+      },
+      "heartbleed": {
+        "rows": 1,
+        "share_flagged": 0.0
+      }
+    },
+    "fpr": 0.00024180218415943065,
+    "pr_auc": 0.9999087466380211,
+    "precision": 0.9987290145119985,
+    "recall": 0.9994494751029861,
+    "roc_auc": 0.999989628022352,
+    "rows": 329763,
+    "targets_met": true,
+    "threshold": 0.7046620618086284
+  },
+  "selection": {
+    "boosted": {
+      "metrics": {
+        "accuracy": 0.9997283633894213,
+        "confusion": {
+          "fn": 23,
+          "fp": 67,
+          "tn": 278929,
+          "tp": 52306
+        },
+        "f1": 0.9991404175660445,
+        "families": {
+          "benign": {
+            "rows": 278996,
+            "share_flagged": 0.00024014681214067586
+          },
+          "brute_force": {
+            "rows": 2706,
+            "share_flagged": 0.9988913525498891
+          },
+          "dos": {
+            "rows": 49619,
+            "share_flagged": 0.9995969285959008
+          },
+          "heartbleed": {
+            "rows": 4,
+            "share_flagged": 1.0
+          }
+        },
+        "fpr": 0.00024014681214067586,
+        "pr_auc": 0.9999781012909651,
+        "precision": 0.998720714872167,
+        "recall": 0.999560473160198,
+        "roc_auc": 0.9999957601867411,
+        "rows": 331325,
+        "targets_met": true,
+        "threshold": 0.8063780382321494
+      },
+      "point": {
+        "f1": 0.9991404175660445,
+        "feasible": true,
+        "fpr": 0.00024014681214067586,
+        "recall": 0.999560473160198,
+        "threshold": 0.8063780382321494
+      },
+      "seconds": 84.32434079999803
+    },
+    "extra_trees": {
+      "metrics": {
+        "accuracy": 0.9997464724967932,
+        "confusion": {
+          "fn": 28,
+          "fp": 56,
+          "tn": 278940,
+          "tp": 52301
+        },
+        "f1": 0.9991976004432302,
+        "families": {
+          "benign": {
+            "rows": 278996,
+            "share_flagged": 0.0002007197235802664
+          },
+          "brute_force": {
+            "rows": 2706,
+            "share_flagged": 0.9992609016999261
+          },
+          "dos": {
+            "rows": 49619,
+            "share_flagged": 0.999476007174671
+          },
+          "heartbleed": {
+            "rows": 4,
+            "share_flagged": 1.0
+          }
+        },
+        "fpr": 0.0002007197235802664,
+        "pr_auc": 0.9999640658063089,
+        "precision": 0.998930420001146,
+        "recall": 0.9994649238471975,
+        "roc_auc": 0.9999955292897144,
+        "rows": 331325,
+        "targets_met": true,
+        "threshold": 0.621064484078079
+      },
+      "point": {
+        "f1": 0.9991976004432302,
+        "feasible": true,
+        "fpr": 0.0002007197235802664,
+        "recall": 0.9994649238471975,
+        "threshold": 0.621064484078079
+      },
+      "seconds": 334.58303759997943
+    },
+    "portable_boosted": {
+      "metrics": {
+        "accuracy": 0.9827812570738701,
+        "confusion": {
+          "fn": 1590,
+          "fp": 4115,
+          "tn": 274881,
+          "tp": 50739
+        },
+        "f1": 0.946773275612737,
+        "families": {
+          "benign": {
+            "rows": 278996,
+            "share_flagged": 0.014749315402371361
+          },
+          "brute_force": {
+            "rows": 2706,
+            "share_flagged": 0.7335550628233555
+          },
+          "dos": {
+            "rows": 49619,
+            "share_flagged": 0.9825268546322982
+          },
+          "heartbleed": {
+            "rows": 4,
+            "share_flagged": 0.5
+          }
+        },
+        "fpr": 0.014749315402371361,
+        "pr_auc": 0.984835503379952,
+        "precision": 0.9249826812994495,
+        "recall": 0.9696153184658602,
+        "roc_auc": 0.9971662899050499,
+        "rows": 331325,
+        "targets_met": true,
+        "threshold": 0.7539471418864468
+      },
+      "point": {
+        "f1": 0.946773275612737,
+        "feasible": true,
+        "fpr": 0.014749315402371361,
+        "recall": 0.9696153184658602,
+        "threshold": 0.7539471418864468
+      },
+      "seconds": 79.12631929997588
+    }
+  }
+}

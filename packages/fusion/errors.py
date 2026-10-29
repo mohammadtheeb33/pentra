@@ -46,3 +46,10 @@ class ScoreHistoryUnavailableError(FusionError):
 
 class ScoreHistoryIntegrityError(FusionError):
     """A stored earlier final score is invalid. Input-scoped: the input is quarantined."""
+
+
+class NoveltyBaselineError(FusionError):
+    """The novelty baseline is missing, invalid, or not the one the operator approved.
+
+    Raised at startup only: ``weighted-mean-v5`` never runs on an unapproved baseline.
+    """

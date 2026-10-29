@@ -1,6 +1,6 @@
 """Fusion observability with bounded detector/outcome labels only."""
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 from apps.detector.metrics import DetectorMetrics
 from packages.observability.metrics import LATENCY_BUCKETS
@@ -80,5 +80,29 @@ class FusionMetrics(DetectorMetrics):
             "adis_fusion_retry_exhausted_total",
             "Transient retry budgets exhausted (worker stopped, input left uncommitted).",
             ["dependency"],
+            registry=self.registry,
+        )
+        self.novelty_signals = Counter(
+            "adis_fusion_novelty_total",
+            "weighted-mean-v5 vectors whose novelty fired or stayed quiet. On clean traffic "
+            "the fired share is the baseline's medium budget; a sustained excess is drift.",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self.novelty_scores = Histogram(
+            "adis_fusion_novelty_score",
+            "Novelty scores against the clean baseline (weighted-mean-v5).",
+            buckets=(0.0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.0),
+            registry=self.registry,
+        )
+        self.novelty_baseline_created = Gauge(
+            "adis_fusion_novelty_baseline_created_timestamp_seconds",
+            "When the active novelty baseline was learned (0 without one); its age shows "
+            "when recalibration is due.",
+            registry=self.registry,
+        )
+        self.novelty_baseline_budget = Gauge(
+            "adis_fusion_novelty_baseline_medium_budget",
+            "The active baseline's expected fired share on clean traffic (0 without one).",
             registry=self.registry,
         )

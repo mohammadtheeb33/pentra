@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-22",
+  "purpose": "Development-only labelled challengers and separately measured ADIS runtime improvements",
+  "targets": {"recall_min": 0.95, "fpr_exclusive_max": 0.05, "f1_min": 0.94},
+  "public_training": "NSL KDDTrain+ only; CIC Monday/Tuesday/Wednesday only. Exact feature groups assigned 60/20/20 by seeded SHA256 to FIT/SELECT/CAL. No final-test data used for fitting, candidate choice, calibration, or early stopping.",
+  "candidates": ["HGB 160 iterations, 31 leaves, balanced, L2=10", "same HGB excluding port, window and header implementation cues", "ExtraTrees 160 trees, balanced, leaf size 2, max_features 0.8"],
+  "selection": "Prefer joint recall/FPR/F1 feasible on SELECT, then maximum F1 under strict FPR<5%. Calibrate selected candidate on separate CAL using same objective. Freeze before tests. Report infeasibility.",
+  "tests": "NSL official KDDTest+; CIC Thursday/Friday; ALL nine available 2018 files as external transfer of frozen CIC model. These public tests have been used previously and are NOT independent new holdouts. No changes based on their results.",
+  "data_policy": "Unchanged labels, no removal of difficult cases. Keep nonfinite flows with training-only imputation and missing indicators. Also report unchanged finite cohort for paired historical comparison. Report exact-feature overlaps, including conflicting labels without relabelling.",
+  "cost_bound": "Training-only deterministic family sampling at most 120000 benign and 60000 per attack family; all SELECT, CAL and TEST rows measured.",
+  "lab": "Select weights including zero-weight ablations and threshold on saved LAB-v2 validation scores only. Freeze before reused LAB-v2 test and a new synthetic operations run: start 2026-08-10 UTC, duration 4320 minutes, 6 hosts, benign interval 120 seconds, 24 attacks, seed 20261023. First 24 hours provide causal history; evaluate all subsequent events and report warm-up separately. Shared simulator and lab host identities mean this is not new real-network evidence.",
+  "runtime": "Compare optimized single-row IsolationForest against sklearn reference, and run actual full chain, safety and latency tests against disposable loopback infrastructure. No live-system actions or model activation. DRY_RUN defaults and approval gates unchanged.",
+  "rollback": "Existing models, freezes, ledgers and reports preserved. New models in separate cache directories. Source changes reversible with the saved patch and per-file pre-change snapshots. No git reset or history rewrite."
+}

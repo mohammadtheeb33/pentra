@@ -10,6 +10,7 @@ dotted subtype: ``authentication.login.ssh`` is a login attempt, ``authenticatio
 is not.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network
@@ -299,3 +300,33 @@ def unique_destination_ips(
 ) -> int:
     """Count distinct ``dst_ip`` values of the host's connections."""
     return len({event.dst_ip for event in _connections(events, at, window)})
+
+
+type ConnectionSignature = tuple[NetworkProtocol, int, int, int]
+
+
+def size_class(value: int | None) -> int:
+    """The bit length of a byte counter (0 for 0 bytes, -1 when unreported)."""
+    return -1 if value is None else value.bit_length()
+
+
+def connection_signature(event: NetworkFlowEvent) -> ConnectionSignature:
+    """``(protocol, dst_port, size class of bytes_sent, size class of bytes_received)``.
+
+    ``dst_port`` is -1 for portless protocols; size classes are :func:`size_class`. Part of
+    feature set 3.0: identical floods and scans repeat one signature.
+    """
+    return (
+        event.protocol,
+        -1 if event.dst_port is None else event.dst_port,
+        size_class(event.bytes_sent),
+        size_class(event.bytes_received),
+    )
+
+
+def dominant_signature_connections(
+    events: Iterable[CanonicalEvent], at: ObservationPoint, window: timedelta
+) -> int:
+    """Count the host's connections sharing the window's most frequent signature."""
+    counts = Counter(connection_signature(event) for event in _connections(events, at, window))
+    return max(counts.values(), default=0)

@@ -16,6 +16,7 @@ from packages.autoencoder.errors import DeviceError
 from packages.database import Database
 from packages.detection.errors import ArtifactMissingError, ArtifactStorageError
 from packages.fusion.history import DatabaseScoreHistorySource
+from packages.fusion.novelty import load_baseline
 from packages.fusion.policy import DetectorName, FusionPolicy
 from packages.fusion.storage import DatabaseFusionStore
 from packages.kafka import FEATURE_VECTORS_TOPIC, KafkaBatchConsumer, KafkaProducer, RetryPolicy
@@ -32,7 +33,28 @@ def fusion_service(
     """Cache both approved models once; incompatible/corrupt artifacts always fail startup."""
     metrics = FusionMetrics()
     store = DatabaseFusionStore(database)
-    policy = FusionPolicy.from_settings(settings)
+    novelty_baseline = (
+        None
+        if settings.fusion_novelty_baseline_path is None
+        or settings.fusion_novelty_baseline_sha256 is None
+        else load_baseline(
+            settings.fusion_novelty_baseline_path, settings.fusion_novelty_baseline_sha256
+        )
+    )
+    policy = FusionPolicy.from_settings(settings, novelty_baseline=novelty_baseline)
+    if novelty_baseline is not None:
+        metrics.novelty_baseline_created.set(novelty_baseline.created_at.timestamp())
+        metrics.novelty_baseline_budget.set(novelty_baseline.budgets[0])
+        logger.info(
+            "fusion novelty baseline loaded",
+            extra={
+                "action": "fusion_novelty_baseline_loaded",
+                "baseline_sha256": novelty_baseline.sha256,
+                "feature_set_version": novelty_baseline.feature_set_version,
+                "reference_rows": novelty_baseline.reference_rows,
+                "period_end": novelty_baseline.period_end.isoformat(),
+            },
+        )
     producer = KafkaProducer.from_settings(settings, client_id=settings.app_name)
 
     async def load() -> DetectorRuntime:
@@ -92,6 +114,7 @@ def fusion_service(
             metrics=metrics,
             history=DatabaseScoreHistorySource(database),
             log_events=settings.log_event_lifecycle,
+            novelty_baseline=novelty_baseline,
         )
 
     def pipeline(runtime: DetectorRuntime, stopping: asyncio.Event) -> FusionPipeline:

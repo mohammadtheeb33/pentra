@@ -1,0 +1,123 @@
+{
+  "active_hours": 332.0,
+  "budgets": {
+    "0.01": {
+      "benign_flows_per_false_incident": 2.622773840561084,
+      "episode_recall": 0.9186526850969177,
+      "episode_recall_macro": 0.8449983187793013,
+      "episodes": 6294,
+      "f1": 0.2941819939454069,
+      "false_incidents_mean": 27233.0,
+      "false_incidents_per_hour": 82.02710843373494,
+      "flagged_benign_flows_mean": 71426.0,
+      "flow_level": {
+        "f1": 0.900185382716916,
+        "fpr": 0.024362083884890466,
+        "recall_row_weighted": 0.9776555629670973
+      },
+      "per_category": {
+        "bruteforce": {
+          "detected": 50,
+          "episodes": 102,
+          "false_incidents": 29308
+        },
+        "dos": {
+          "detected": 119,
+          "episodes": 119,
+          "false_incidents": 29567
+        },
+        "pingscan": {
+          "detected": 175,
+          "episodes": 181,
+          "false_incidents": 27919
+        },
+        "portscan": {
+          "detected": 5438,
+          "episodes": 5892,
+          "false_incidents": 22138
+        }
+      },
+      "precision": 0.17513251552324702
+    },
+    "0.02": {
+      "benign_flows_per_false_incident": 2.424394451994718,
+      "episode_recall": 0.9604385128693994,
+      "episode_recall_macro": 0.9492902220468928,
+      "episodes": 6294,
+      "f1": 0.18827816580625567,
+      "false_incidents_mean": 51874.5,
+      "false_incidents_per_hour": 156.2484939759036,
+      "flagged_benign_flows_mean": 125764.25,
+      "flow_level": {
+        "f1": 0.8437459419450816,
+        "fpr": 0.04289585316579867,
+        "recall_row_weighted": 0.9795858914496521
+      },
+      "per_category": {
+        "bruteforce": {
+          "detected": 87,
+          "episodes": 102,
+          "false_incidents": 55863
+        },
+        "dos": {
+          "detected": 119,
+          "episodes": 119,
+          "false_incidents": 54852
+        },
+        "pingscan": {
+          "detected": 178,
+          "episodes": 181,
+          "false_incidents": 51219
+        },
+        "portscan": {
+          "detected": 5661,
+          "episodes": 5892,
+          "false_incidents": 45564
+        }
+      },
+      "precision": 0.10436899489809132
+    },
+    "0.04": {
+      "benign_flows_per_false_incident": 3.494768445816261,
+      "episode_recall": 0.9987289482046393,
+      "episode_recall_macro": 0.9959132216535049,
+      "episodes": 6294,
+      "f1": 0.13139426116856445,
+      "false_incidents_mean": 83101.5,
+      "false_incidents_per_hour": 250.30572289156626,
+      "flagged_benign_flows_mean": 290420.5,
+      "flow_level": {
+        "f1": 0.7136727961506925,
+        "fpr": 0.09905704621414935,
+        "recall_row_weighted": 0.9935065819028301
+      },
+      "per_category": {
+        "bruteforce": {
+          "detected": 101,
+          "episodes": 102,
+          "false_incidents": 83676
+        },
+        "dos": {
+          "detected": 119,
+          "episodes": 119,
+          "false_incidents": 94306
+        },
+        "pingscan": {
+          "detected": 180,
+          "episodes": 181,
+          "false_incidents": 83477
+        },
+        "portscan": {
+          "detected": 5886,
+          "episodes": 5892,
+          "false_incidents": 70947
+        }
+      },
+      "precision": 0.07032303174381205
+    }
+  },
+  "dataset": "cidds_001",
+  "group_key": "source address",
+  "tag": "confirm",
+  "window_seconds": 60
+}
