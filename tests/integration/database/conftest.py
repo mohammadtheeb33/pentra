@@ -76,7 +76,8 @@ async def migrated_database(database: Database) -> Database:
         await session.execute(
             text(
                 "TRUNCATE adis.audit_log, adis.control_jobs, adis.network_profiles, "
-                "adis.control_workers, adis.immune_memory_learning, "
+                "adis.control_workers, adis.workspace_members, adis.workspaces, "
+                "adis.immune_memory_learning, "
                 "adis.immune_memory_encounters, adis.immune_memory, "
                 "adis.threat_fingerprints, adis.operator_notifications, "
                 "adis.alerts, "

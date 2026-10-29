@@ -1,0 +1,56 @@
+/* Workspaces and one-click network onboarding. */
+
+.workspace-switcher { display: flex; align-items: center; gap: 10px; margin: 4px 14px 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.workspace-switcher .workspace-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); flex: none; }
+.workspace-switcher label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.workspace-switcher small { font-size: 10px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.workspace-switcher strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-switcher select { width: 100%; padding: 2px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.workspace-switcher select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.connect-card { display: grid; gap: 16px; padding: 22px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 14px; background: linear-gradient(135deg, var(--accent-dim), transparent 60%), var(--surface); box-shadow: var(--shadow); }
+.connect-card.compact { padding: 18px; box-shadow: none; }
+.connect-card header { display: flex; gap: 14px; align-items: flex-start; }
+.connect-card h2 { margin: 0 0 4px; font-size: 19px; }
+.connect-card header p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 70ch; }
+.connect-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--bg); flex: none; }
+
+.detected-network { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.detected-network > div { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.detected-network svg { color: var(--accent); margin-top: 2px; flex: none; }
+.detected-network span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.detected-network small { color: var(--muted); font-size: 12px; }
+.detected-network strong { font-size: 15px; }
+.detected-network em { font-style: normal; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.consent { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 10px; cursor: pointer; line-height: 1.5; }
+.consent input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.button.large { padding: 12px 22px; font-size: 15px; }
+
+.connect-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.connect-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; }
+.connect-step div { display: flex; flex-direction: column; gap: 2px; }
+.connect-step small { color: var(--muted); }
+.connect-step.done svg { color: var(--low); }
+.connect-step.active { background: var(--surface-2); }
+.connect-step.active svg { color: var(--accent); }
+.connect-step.waiting { color: var(--muted); }
+.connect-step.failed svg, .connect-step.failed small { color: var(--critical); }
+
+.onboarding { max-width: 980px; }
+.onboarding-hero { padding: 6px 2px 0; }
+.onboarding-hero h2 { margin: 6px 0 8px; font-size: clamp(22px, 3vw, 30px); }
+.onboarding-hero > p { margin: 0; color: var(--muted); max-width: 72ch; line-height: 1.6; }
+.onboarding-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; padding: 0; }
+.onboarding-steps li { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.onboarding-steps strong { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-dim); color: var(--accent); font-size: 13px; }
+:root[dir="rtl"] .onboarding-steps li { padding: 8px 8px 8px 14px; }
+
+.inline-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+.inline-form .grow { flex: 1 1 260px; }
+
+@media (max-width: 640px) {
+  .connect-card { padding: 16px; }
+  .connect-card header { flex-direction: column; }
+  .button.large { width: 100%; justify-content: center; }
+}

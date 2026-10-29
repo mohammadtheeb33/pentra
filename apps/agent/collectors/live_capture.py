@@ -111,6 +111,65 @@ def list_interfaces() -> list[InterfaceInfo]:
     return sorted(interfaces, key=lambda info: info.index)
 
 
+@dataclass(frozen=True, slots=True)
+class LocalNetwork:
+    """The private IPv4 network this computer reaches the internet through."""
+
+    interface: str
+    description: str
+    address: str
+    gateway: str
+    cidr: str
+
+
+def local_network() -> LocalNetwork | None:
+    """The default route's interface and its directly connected private network.
+
+    Read from the routing table; nothing is sent. ``None`` when the default route is not
+    on a private IPv4 network (or there is none).
+    """
+    scapy_namespace()
+    import scapy.arch  # noqa: F401 - loads the platform's route provider
+    from scapy.config import conf
+
+    try:
+        # The default route (a routing-table lookup, nothing binds or sends).
+        device, address, gateway = conf.route.route("0.0.0.0", verbose=0)  # noqa: S104
+        source = ipaddress.IPv4Address(address)
+    except (OSError, ValueError, TypeError):
+        return None
+    if not source.is_private or source.is_loopback or source.is_link_local:
+        return None
+    networks = []
+    for net, mask, hop, iface, routed_from, _metric in conf.route.routes:
+        on_link = hop == "0.0.0.0"  # noqa: S104 - a route without a gateway
+        if routed_from != address or not on_link or mask in (0, 0xFFFFFFFF):
+            continue
+        try:
+            network = ipaddress.IPv4Network((net, bin(mask).count("1")))
+        except (ValueError, TypeError):
+            continue
+        if source in network and not network.is_multicast:
+            networks.append((network, iface))
+    if not networks:
+        return None
+    network, iface = max(networks, key=lambda item: item[0].prefixlen)
+    name, description = str(iface), str(iface)
+    for info in conf.ifaces.values():
+        if str(getattr(info, "network_name", "")) in {str(iface), str(device)} or str(
+            info.name
+        ) in {str(iface), str(device)}:
+            name, description = str(info.name), str(info.description)
+            break
+    return LocalNetwork(
+        interface=name,
+        description=description,
+        address=str(source),
+        gateway=str(gateway),
+        cidr=str(network),
+    )
+
+
 def resolve_interface(selector: str, interfaces: Sequence[InterfaceInfo]) -> InterfaceInfo:
     """The interface named exactly (case-insensitive) by name, ``#index`` or description.
 

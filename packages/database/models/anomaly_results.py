@@ -48,6 +48,7 @@ class AnomalyResultRecord(Base):
             name="detection_level_matches_payload",
         ),
         Index("ix_anomaly_results_host_id_created_at", "host_id", "created_at"),
+        Index("ix_anomaly_results_event_id", "event_id"),
         Index("ix_anomaly_results_created_at_brin", "created_at", postgresql_using="brin"),
         Index(
             "ix_anomaly_results_pending",

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from packages.database.base import Base
 from packages.database.ids import uuid7
 from packages.database.models.agents import AgentRecord
+from packages.database.models.control import NetworkProfileRecord
 from packages.events.canonical import AnyCanonicalEvent, parse_canonical_event
 
 
@@ -53,6 +54,12 @@ class SecurityEventRecord(Base):
             "timestamp",
             postgresql_where=text("agent_id IS NOT NULL"),
         ),
+        Index(
+            "ix_security_events_network_id_timestamp",
+            "network_id",
+            "timestamp",
+            postgresql_where=text("network_id IS NOT NULL"),
+        ),
         Index("ix_security_events_src_ip", "src_ip", postgresql_where=text("src_ip IS NOT NULL")),
         Index("ix_security_events_dst_ip", "dst_ip", postgresql_where=text("dst_ip IS NOT NULL")),
     )
@@ -68,6 +75,8 @@ class SecurityEventRecord(Base):
     source_type: Mapped[str] = mapped_column(String(64))
     source_name: Mapped[str] = mapped_column(String(256))
     agent_id: Mapped[UUID | None] = mapped_column(ForeignKey(AgentRecord.id, ondelete="SET NULL"))
+    network_id: Mapped[UUID | None] = mapped_column(ForeignKey(NetworkProfileRecord.id))
+    """Set on insert by trigger ``assign_event_network`` from the agent; ``None`` is lab data."""
     host_id: Mapped[str | None] = mapped_column(String(255))
     severity_hint: Mapped[str | None] = mapped_column(String(16))
     src_ip: Mapped[IPv4Address | IPv6Address | None] = mapped_column(INET)

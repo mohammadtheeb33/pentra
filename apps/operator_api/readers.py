@@ -7,7 +7,16 @@ from itertools import islice
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import JSON, ScalarSelect, Select, SQLColumnExpression, func, literal_column, select
+from sqlalchemy import (
+    JSON,
+    ScalarSelect,
+    Select,
+    SQLColumnExpression,
+    and_,
+    func,
+    literal_column,
+    select,
+)
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +33,8 @@ from packages.database.models import (
     ThreatEventRecord,
     ThreatRecord,
 )
+from packages.workspaces import WorkspaceContext
+from packages.workspaces import scope as in_space
 
 
 def iso(value: datetime | None) -> str | None:
@@ -315,9 +326,13 @@ async def page[RecordT](
     }
 
 
-async def threat_detail(session: AsyncSession, threat_id: UUID) -> dict[str, Any] | None:
-    """Bounded, ordered lineage of one threat and its Phase 2-4 records."""
-    row = await session.get(ThreatRecord, threat_id)
+async def threat_detail(
+    session: AsyncSession, threat_id: UUID, workspace: WorkspaceContext
+) -> dict[str, Any] | None:
+    """Bounded, ordered lineage of one threat of the workspace and its Phase 2-4 records."""
+    row = await session.scalar(
+        select(ThreatRecord).where(ThreatRecord.id == threat_id, in_space.threats(workspace))
+    )
     if row is None:
         return None
     events = list(
@@ -379,33 +394,44 @@ async def threat_detail(session: AsyncSession, threat_id: UUID) -> dict[str, Any
     }
 
 
-async def overview(session: AsyncSession, hours: int) -> dict[str, Any]:
-    """Aggregate a bounded time window in PostgreSQL, never in the browser.
+async def overview(
+    session: AsyncSession, hours: int, workspace: WorkspaceContext
+) -> dict[str, Any]:
+    """Aggregate a bounded time window of one workspace in PostgreSQL, never in the browser.
 
     Every aggregate is a scalar subquery of one statement: one round trip on one pooled
     connection. Hosted session poolers cap clients for the whole pipeline, so the console
     must not fan out over several connections.
     """
     since = datetime.now(UTC) - timedelta(hours=hours)
-    in_events = SecurityEventRecord.timestamp >= since
-    in_anomalies = AnomalyResultRecord.created_at >= since
+    events_here = in_space.events(workspace)
+    in_events = and_(SecurityEventRecord.timestamp >= since, events_here)
+    in_anomalies = and_(
+        AnomalyResultRecord.created_at >= since,
+        in_space.by_event(workspace, AnomalyResultRecord.event_id),
+    )
+    threats_here = in_space.threats(workspace)
     detection = AnomalyResultRecord
     row = (
         await session.execute(
             select(
                 _scalar(select(func.count()).select_from(SecurityEventRecord).where(in_events)),
-                _scalar(select(func.max(SecurityEventRecord.timestamp))),
+                _scalar(select(func.max(SecurityEventRecord.timestamp)).where(events_here)),
                 _hourly(SecurityEventRecord.timestamp, in_events),
-                _counts(ThreatRecord.severity, ThreatRecord.last_seen >= since),
+                _counts(ThreatRecord.severity, and_(ThreatRecord.last_seen >= since, threats_here)),
                 _scalar(
                     select(func.count())
                     .select_from(ThreatRecord)
                     .where(
                         ThreatRecord.status.in_(["open", "investigating"]),
                         ThreatRecord.last_seen >= since,
+                        threats_here,
                     )
                 ),
-                _counts(ResponseActionRecord.status, ResponseActionRecord.created_at >= since),
+                _counts(
+                    ResponseActionRecord.status,
+                    and_(ResponseActionRecord.created_at >= since, in_space.responses(workspace)),
+                ),
                 _scalar(select(func.count()).select_from(detection).where(in_anomalies)),
                 _scalar(
                     select(func.count())

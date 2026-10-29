@@ -22,6 +22,7 @@ from tests.integration.response_engine.support import (
     audit_events,
     build_engine,
     lab_settings,
+    lab_workspace,
     make_decision,
     response_for,
 )
@@ -32,6 +33,8 @@ pytestmark = pytest.mark.integration
 VIEWER, ANALYST, ADMIN, STRANGER = (str(uuid4()) for _ in range(4))
 ROLES = {VIEWER: "viewer", ANALYST: "analyst", ADMIN: "admin"}
 REASON = {"reason": "Reviewed against the lab runbook"}
+WORKSPACE = "X-ADIS-Workspace"
+"""Seeded data belongs to no network, so these operators work in the lab workspace."""
 
 
 async def pending(
@@ -73,12 +76,13 @@ async def test_every_read_route_needs_a_provisioned_operator(
         f"/responses/{response_id}",
         "/audit",
     ]
+    lab = {WORKSPACE: await lab_workspace(migrated_database, *ROLES)}
     async with operator_api(migrated_database, ROLES) as operator:
         for route in reads:
             url = f"/api/v1/operator{route}"
             for subject in ROLES:
                 assert (
-                    await operator.client.get(url, headers=operator.headers(subject))
+                    await operator.client.get(url, headers={**operator.headers(subject), **lab})
                 ).status_code == 200, (route, ROLES[subject])
             assert (
                 await operator.client.get(url, headers=operator.headers(STRANGER))
@@ -96,12 +100,13 @@ async def test_commands_follow_the_phase4_permissions(
 ) -> None:
     block, block_lab = await pending(migrated_database, tmp_path, "block", 2)
     isolate, isolate_lab = await pending(migrated_database, tmp_path, "isolate", 3)
+    lab = {WORKSPACE: await lab_workspace(migrated_database, *ROLES)}
     async with operator_api(migrated_database, ROLES) as operator:
 
         async def command(response: UUID, name: str, subject: str) -> int:
             reply = await operator.client.post(
                 f"/api/v1/operator/responses/{response}/{name}",
-                headers=operator.headers(subject),
+                headers={**operator.headers(subject), **lab},
                 json=REASON,
             )
             return reply.status_code
@@ -173,12 +178,13 @@ async def test_a_search_matches_its_text_literally(migrated_database: Database) 
     events = [parse_canonical_event(authentication(host_id=host)) for host in ("web_1", "webx1")]
     async with migrated_database.transaction() as session:
         await SecurityEventRepository(session).store_events_batch(events)
+    lab = {WORKSPACE: await lab_workspace(migrated_database, VIEWER)}
 
     async def hosts(search: str) -> list[str]:
         response = await operator.client.get(
             "/api/v1/operator/events",
             params={"search": search},
-            headers=operator.headers(VIEWER),
+            headers={**operator.headers(VIEWER), **lab},
         )
         assert response.status_code == 200
         return sorted(item["host_id"] for item in response.json()["items"])

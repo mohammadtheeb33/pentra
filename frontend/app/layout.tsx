@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./console.css";
 import "./control.css";
+import "./workspace.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {

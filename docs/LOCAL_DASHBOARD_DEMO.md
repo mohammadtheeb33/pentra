@@ -45,6 +45,16 @@ powershell -File scripts\run_local_dashboard_demo.ps1 -Database configured -Role
 These options act on the configured database and this machine's Docker services, so use
 them deliberately; the default viewer demo stays read-only.
 
+## Workspaces and connecting your network
+
+The console opens in the account's own workspace, which starts empty: its overview offers
+**Connect my network**, which registers the network this computer is on and starts its
+sensor (see [CONTROL_PLANE.md](CONTROL_PLANE.md#workspaces-each-account-sees-only-its-own-networks)).
+That needs `-Role admin -ControlWorker`. Replayed and test data has no network, so it is
+in the **Lab** workspace: an admin picks it in the selector at the top of the sidebar. In
+`-Database test` mode the sensor's events go through the Docker pipeline to the database
+configured in `.env`, so the test database never sees them arrive.
+
 The current local account is `demo.viewer@adis.invalid`. It can read the
 dashboard, events, threats and audit history in the disposable database. It
 cannot approve, reject or execute responses. The browser marks the session

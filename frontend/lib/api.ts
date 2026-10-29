@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspace, WORKSPACE_HEADER } from "@/lib/workspace-store";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -51,11 +52,13 @@ export async function api<T>(
   const timer = setTimeout(() => timeout.abort(), 12000);
   const onAbort = () => timeout.abort();
   options.signal?.addEventListener("abort", onAbort, { once: true });
+  const workspace = activeWorkspace();
   try {
     const response = await fetch(`${config.apiUrl}/api/v1/operator${path}`, {
       method: options.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
+        ...(workspace ? { [WORKSPACE_HEADER]: workspace } : {}),
         ...(options.body ? { "Content-Type": "application/json" } : {}),
       },
       body: options.body ? JSON.stringify(options.body) : undefined,

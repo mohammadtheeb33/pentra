@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DistributionBars, EmptyState, ErrorState, HealthIndicator, LevelBadge, LoadingSkeleton, MetricCard, Panel, ScoreBar, Segmented, SeverityBadge, StatusBadge, TimestampDisplay } from "@/components/ui";
+import { ConnectThisDevice } from "@/features/control/connect-device";
+import { useWorkspace } from "@/features/workspaces/workspace-provider";
 import { api, queryString } from "@/lib/api";
 import { useChartTheme } from "@/lib/chart-theme";
 import { ago, count, fillHours, levelOrder, percent, rangeCovering, score, shortId } from "@/lib/format";
@@ -37,8 +39,29 @@ function posture(data: Overview, t: Translate): Posture {
   return { tone: "calm", title: t("Normal operation"), detail: t("{count} events processed with no detections at medium level or above.", { count: count(data.events) }) };
 }
 
+/** A workspace without networks: one clear first step instead of an empty dashboard. */
+function FirstNetwork({ onConnected, onFinished }: { onConnected: () => void; onFinished: () => void }) {
+  const { t } = useI18n();
+  return <div className="section-stack onboarding">
+    <section className="onboarding-hero">
+      <p className="eyebrow">{t("GET STARTED")}</p>
+      <h2>{t("Protect your home network in one step")}</h2>
+      <p>{t("This workspace has no network yet. Connect the network this computer is on: ADIS learns what is normal for it and alerts you when something is not.")}</p>
+      <ol className="onboarding-steps">
+        <li><strong>1</strong><span>{t("ADIS detects your network")}</span></li>
+        <li><strong>2</strong><span>{t("You confirm it is yours")}</span></li>
+        <li><strong>3</strong><span>{t("Its data appears here, for you only")}</span></li>
+      </ol>
+    </section>
+    <ConnectThisDevice onConnected={onConnected} onFinished={onFinished} />
+    <p className="subtle-note">{t("Router logs, NetFlow, another computer or files?")} <Link href="/networks">{t("Other ways to connect")}</Link></p>
+  </div>;
+}
+
 export default function OverviewPage() {
   const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const [connecting, setConnecting] = useState(false);
   const ranges = rangeOptions.map(option => ({ ...option, label: t(option.label) }));
   const [range, setRange] = useState(24);
   const chart = useChartTheme();
@@ -57,6 +80,11 @@ export default function OverviewPage() {
   const detectorRows = (Object.keys(detectorLabels) as (keyof typeof detectorLabels)[]).filter(key => data?.detector_means[key] !== null && data?.detector_means[key] !== undefined).map(key => ({ key, label: t(detectorLabels[key]), value: data?.detector_means[key] ?? 0, color: key === "final" ? chart.series : chart.secondary, title: t("Mean {detector} score in range: {score}", { detector: t(detectorLabels[key]), score: score(data?.detector_means[key]) }) }));
   const state = data ? posture(data, t) : null;
   const PostureIcon = state?.tone === "alert" ? ShieldAlert : state?.tone === "idle" ? ShieldQuestion : ShieldCheck;
+
+  // Stay on the connection steps until the operator opens the dashboard.
+  if (workspace && workspace.kind !== "lab" && (workspace.networks === 0 || connecting)) {
+    return <FirstNetwork onConnected={() => setConnecting(true)} onFinished={() => setConnecting(false)} />;
+  }
 
   return <div className="section-stack">
     <div className="toolbar">

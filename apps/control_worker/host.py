@@ -5,6 +5,7 @@ never URLs, tokens or keys), because the report is shown to every operator role.
 """
 
 import asyncio
+import ipaddress
 import json
 import platform
 import sys
@@ -67,6 +68,7 @@ async def interfaces(settings: ControlWorkerSettings) -> dict[str, Any]:
     return {
         "available": True,
         "capture_available": bool(listing.get("capture_available")),
+        "local_network": _local_network(listing.get("local_network")),
         "interfaces": [
             {
                 "name": str(item.get("name", "")),
@@ -75,6 +77,27 @@ async def interfaces(settings: ControlWorkerSettings) -> dict[str, Any]:
             }
             for item in listing.get("interfaces", [])
         ][:64],
+    }
+
+
+def _local_network(value: object) -> dict[str, str] | None:
+    """The default route's private network, re-validated (it is shown and reused as input)."""
+    if not isinstance(value, dict):
+        return None
+    try:
+        network = ipaddress.IPv4Network(str(value["cidr"]), strict=True)
+        address = ipaddress.IPv4Address(str(value["address"]))
+        gateway = ipaddress.IPv4Address(str(value["gateway"]))
+    except (KeyError, ValueError):
+        return None
+    if not network.is_private or address not in network:
+        return None
+    return {
+        "interface": str(value.get("interface", ""))[:256],
+        "description": str(value.get("description", ""))[:256],
+        "address": str(address),
+        "gateway": str(gateway),
+        "cidr": str(network),
     }
 
 

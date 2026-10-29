@@ -23,13 +23,18 @@ function account(role: Role): Account {
   return found;
 }
 
-async function signIn(page: Page, role: Role): Promise<void> {
+/** Sign in; the seeded data has no network, so the journeys work in the lab workspace. */
+async function signIn(page: Page, role: Role, { lab = true }: { lab?: boolean } = {}): Promise<void> {
   const { email, password } = account(role);
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Security overview" })).toBeVisible();
+  if (lab) {
+    await page.getByLabel("Workspace").selectOption({ label: "Lab (replayed data)" });
+    await expect(page.getByRole("region", { name: "Security posture" })).toBeVisible();
+  }
 }
 
 async function operatorFetch(page: Page, path: string, method: "GET" | "POST" = "GET"): Promise<{ status: number; body: unknown }> {
@@ -38,7 +43,7 @@ async function operatorFetch(page: Page, path: string, method: "GET" | "POST" = 
     const session = key ? (JSON.parse(localStorage.getItem(key) ?? "{}") as { access_token?: string }) : {};
     const response = await fetch(url, {
       method: verb,
-      headers: { Authorization: `Bearer ${session.access_token ?? ""}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${session.access_token ?? ""}`, "Content-Type": "application/json", "X-ADIS-Workspace": localStorage.getItem("adis-workspace") ?? "" },
       body: verb === "POST" ? JSON.stringify({ reason: "Browser test: viewer tries to approve" }) : undefined,
     });
     return { status: response.status, body: response.status === 200 ? await response.json() : null };
@@ -114,8 +119,8 @@ test("control pages are read-only for a viewer, and Arabic switches the console 
   await signIn(page, "viewer");
   await page.getByRole("link", { name: "Networks", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Networks & sensors" })).toBeVisible();
-  await expect(page.getByText("Only an admin can connect networks and control sensors.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect a network" })).toHaveCount(0);
+  await expect(page.getByText("Only an admin of this workspace can connect networks and control sensors.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Advanced: other sources" })).toHaveCount(0);
   await page.getByRole("link", { name: "Training", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Data available for training" })).toBeVisible();
   await expect(page.getByText("Only an admin can start training.")).toBeVisible();
@@ -189,4 +194,14 @@ test("an expired session returns to sign-in", async ({ page }) => {
   });
   await page.goto("/responses");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("a new account starts in its own empty workspace with one-step onboarding", async ({ page }) => {
+  await signIn(page, "analyst", { lab: false });
+  await expect(page.getByRole("heading", { name: "Protect your home network in one step" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect the network this computer is on" })).toBeVisible();
+  await expect(page.getByLabel("Workspace")).toHaveValue(/.+/);
+  await page.getByRole("link", { name: "Live events" }).click();
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(page.getByText("No records found")).toBeVisible();  // the lab's events are not here
 });

@@ -57,6 +57,7 @@ def test_security_events_table() -> None:
     assert (table.schema, table.name) == ("adis", "security_events")
     assert _nullable(table) == {
         "agent_id",
+        "network_id",
         "host_id",
         "severity_hint",
         "src_ip",
@@ -73,7 +74,9 @@ def test_security_events_table() -> None:
 
 def test_agent_foreign_key_sets_null_on_delete() -> None:
     [foreign_key] = [
-        c for c in _table(SecurityEventRecord).constraints if isinstance(c, ForeignKeyConstraint)
+        c
+        for c in _table(SecurityEventRecord).constraints
+        if isinstance(c, ForeignKeyConstraint) and c.column_keys == ["agent_id"]
     ]
 
     assert foreign_key.column_keys == ["agent_id"]
@@ -88,6 +91,7 @@ def test_indexes_are_few_and_retention_friendly() -> None:
         "ix_security_events_timestamp",
         "ix_security_events_received_at_brin",
         "ix_security_events_event_type_timestamp",
+        "ix_security_events_network_id_timestamp",
         "ix_security_events_host_id_timestamp",
         "ix_security_events_agent_id_timestamp",
         "ix_security_events_src_ip",
@@ -104,6 +108,7 @@ def test_indexes_are_few_and_retention_friendly() -> None:
     }
     assert partial == {
         "ix_security_events_host_id_timestamp",
+        "ix_security_events_network_id_timestamp",
         "ix_security_events_agent_id_timestamp",
         "ix_security_events_src_ip",
         "ix_security_events_dst_ip",

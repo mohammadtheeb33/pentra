@@ -105,6 +105,7 @@ export function NetworkWizard({ worker, onDone, onCancel }: { worker: ControlWor
     retry: false,
     onSuccess: async profile => {
       await queryClient.invalidateQueries({ queryKey: ["networks"] });
+      await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
       if (deployment === "this_host" && startNow) {
         await createJob.mutateAsync({ kind: "start_sensor", params: { network_id: profile.id }, reason: `Connect network ${profile.name}: ${note.trim()}`.slice(0, 1000) }).catch(() => undefined);
       }

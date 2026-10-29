@@ -10,12 +10,13 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Index, String, Text, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from packages.database.base import Base
 from packages.database.ids import uuid7
+from packages.database.models.workspaces import WorkspaceRecord
 
 JOB_KINDS: Final = (
     "train_isolation_forest",
@@ -71,6 +72,12 @@ class ControlJobRecord(Base):
         ),
         Index("ix_control_jobs_status_created_at", "status", "created_at"),
         Index("ix_control_jobs_created_at", "created_at"),
+        Index(
+            "ix_control_jobs_workspace_id_created_at",
+            "workspace_id",
+            "created_at",
+            postgresql_where=text("workspace_id IS NOT NULL"),
+        ),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
 
@@ -88,13 +95,15 @@ class ControlJobRecord(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]
+    workspace_id: Mapped[UUID | None] = mapped_column(ForeignKey(WorkspaceRecord.id))
+    """The workspace of the network a sensor job acts on; ``None`` for platform jobs."""
 
 
 class NetworkProfileRecord(Base):
     """A network the operator is authorized to monitor, and how its telemetry is collected.
 
     ``settings`` holds collector settings only, never a credential: the sensor's ingest
-    token stays in the control worker's environment.
+    token stays in the control worker's environment. Names are unique per workspace.
     """
 
     __tablename__ = "network_profiles"
@@ -107,11 +116,20 @@ class NetworkProfileRecord(Base):
         CheckConstraint(
             "char_length(authorization_note) BETWEEN 10 AND 1000", name="authorization_note"
         ),
-        Index("uq_network_profiles_name", "name", unique=True),
+        Index("uq_network_profiles_workspace_id_name", "workspace_id", "name", unique=True),
+        Index(
+            "uq_network_profiles_agent_id",
+            "agent_id",
+            unique=True,
+            postgresql_where=text("agent_id IS NOT NULL"),
+        ),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey(WorkspaceRecord.id))
+    agent_id: Mapped[UUID | None]
+    """The agent identity its sensor speaks with; events from it belong to this network."""
     name: Mapped[str] = mapped_column(String(64))
     description: Mapped[str] = mapped_column(String(500), server_default="")
     source_kind: Mapped[str] = mapped_column(String(24))

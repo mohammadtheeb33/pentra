@@ -1029,7 +1029,10 @@ fusion overrides only its own group and health port. Readiness requires PostgreS
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FUSION_ALGORITHM` | `weighted-mean-v3` | `weighted-mean-v3` adds a detection level under dynamic thresholds (`DETECTION_LEVEL_*`, event version 2); `weighted-mean-v2` is the same score without a level (event version 1, the fusion version of earlier deployments, so stored results and approved calibrations keep matching). |
+| `FUSION_ALGORITHM` | `weighted-mean-v4` | `weighted-mean-v4` is `v3` plus danger escalation: final score `max(S, danger)` with `S = 0.4·IF + 0.4·AE + 0.2·Stat` unchanged, and a level at least the danger score's base level (event version 2, payload adds `anomaly_score` and `danger`). `weighted-mean-v3` adds a detection level under dynamic thresholds (`DETECTION_LEVEL_*`, event version 2); `weighted-mean-v2` is the same score without a level (event version 1, the fusion version of earlier deployments, so stored results and approved calibrations keep matching). `weighted-mean-v5` (opt-in) is `v4` plus novelty against a clean baseline: final score `max(S, danger, novelty)`, payload adds `novelty`. It needs `FUSION_NOVELTY_BASELINE_PATH` and `FUSION_NOVELTY_BASELINE_SHA256`, and a feature set carrying the one-minute flow features (`FEATURE_GENERATOR_FEATURE_SET=3.0`). |
+| `FUSION_DANGER_RULES` | seven rules (see `.env.example`) | JSON list of danger rules for `v4`: `signal` (`PORT_SCAN`, `HOST_SWEEP`, `INBOUND_SCAN`, `BRUTE_FORCE`, `PASSWORD_SPRAY`, `EXFILTRATION`, `CONNECTION_FLOOD`), host `feature`, increasing `medium`/`high`/`critical` values mapped onto the level starts, and optional `max_mean_connection_bytes` (scans: many nearly empty connections). Rules on features the vector's feature set lacks are skipped; unknown features are refused. |
+| `FUSION_NOVELTY_BASELINE_PATH` | _(unset)_ | `weighted-mean-v5` only: path to the clean novelty baseline JSON learned offline by `python -m ml.training.novelty_baseline learn`. Unset for `v2`/`v3`/`v4`. |
+| `FUSION_NOVELTY_BASELINE_SHA256` | _(unset)_ | `weighted-mean-v5` only: the SHA-256 of the baseline the operator approved. The file must hash to exactly this, so replacing it never silently changes behavior. Unset for `v2`/`v3`/`v4`. |
 | `FUSION_IF_WEIGHT` | `0.4` | Nonnegative finite IF weight, at most 1. |
 | `FUSION_AE_WEIGHT` | `0.4` | Nonnegative finite AE weight, at most 1. |
 | `FUSION_STAT_WEIGHT` | `0.2` | Nonnegative finite statistical weight, at most 1. All three must sum to 1 within absolute tolerance 1e-9. |
@@ -1256,6 +1259,24 @@ or `admin`. The browser token's role claim does not grant ADIS permissions.
 | `OPERATOR_API_PORT` | `8001` | Operator API port. |
 | `OPERATOR_CORS_ORIGINS` | local Next.js origins | Exact comma-separated browser origins. Staging and production require HTTPS origins. |
 | `OPERATOR_JWKS_CACHE_SECONDS` | `300` | Issuer signing-key cache lifetime. |
+| `OPERATOR_SENSOR_SERVER_URL` | `http://127.0.0.1:8000` | Ingestion API origin written into generated sensor `.env` files. |
+
+The control worker (`python -m apps.control_worker`, [CONTROL_PLANE.md](CONTROL_PLANE.md))
+reads the database settings plus:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONTROL_WORKER_ID` | `control-<hostname>` | Identity in `control_workers` and on claimed jobs. |
+| `CONTROL_PROJECT_ROOT` | `.` | The checkout, mounted into the runtime image for training. |
+| `CONTROL_COMPOSE_FILE` | `docker-compose.yml` | Compose file of the pipeline services. |
+| `CONTROL_WORK_DIR` | `.verification/control` | Job files, baselines, sensor directories and logs. |
+| `CONTROL_RUNTIME_SERVICE` | `fusion` | Compose service whose image runs training and registry commands. |
+| `CONTROL_SENSOR_SERVER_URL` | `http://127.0.0.1:8000` | Ingestion API the managed sensors send to. |
+| `CONTROL_SENSOR_TOKEN` | _(empty: `AGENT_TOKEN`)_ | Ingest token of managed sensors; never stored in the database. |
+| `CONTROL_POLL_SECONDS` | `2` | Job polling interval. |
+| `CONTROL_HEARTBEAT_SECONDS` | `15` | Host report interval. |
+| `CONTROL_TRAINING_TIMEOUT_SECONDS` | `7200` | Limit of a training job. |
+| `CONTROL_COMMAND_TIMEOUT_SECONDS` | `600` | Limit of other commands. |
 
 The browser sends the access token in each REST `Authorization` header and as the
 first WebSocket message. The WebSocket URL is derived from `NEXT_PUBLIC_OPERATOR_API_URL`.
@@ -1278,6 +1299,9 @@ most 100):
 | `GET /memory` | Threats flagged `known_threat` |
 | `GET /models` | Registry versions with bounded numeric measurements only (labelled metrics and, for unlabelled detectors, sample count, score mean and p95, threshold and flagged share) |
 
+Every read and network endpoint acts in the workspace named by the `X-ADIS-Workspace`
+header (default: the caller's personal workspace) and returns only its data.
+
 Control plane ([CONTROL_PLANE.md](CONTROL_PLANE.md)); mutations need `control:manage`
 (admin) and a reason, and only record a request for the control worker:
 
@@ -1288,7 +1312,10 @@ Control plane ([CONTROL_PLANE.md](CONTROL_PLANE.md)); mutations need `control:ma
 | `POST /control/jobs` · `POST /control/jobs/{id}/cancel` | Request or cancel a job |
 | `GET /networks`, `GET /networks/{id}` | Monitored networks, with their sensor agent and event counts |
 | `POST /networks` · `POST /networks/{id}/archive|activate` | Register (with authorization) or change status |
-| `GET /networks/{id}/agent-env` | The agent `.env` for a sensor on another host (no token) |
+| `GET /networks/{id}/agent-env` | The agent `.env` for a sensor on another host (its agent id first, no token) |
+| `POST /networks/this-device` | Register the network this ADIS host is on (from the worker's report) and queue its sensor |
+| `GET /workspaces` · `POST /workspaces` | The caller's workspaces (personal created on first use); create a team workspace (platform admins) |
+| `GET /workspaces/{id}/members` · `POST /workspaces/{id}/members` | Members of a workspace; add an operator (that workspace's admins) |
 | `GET /training/data-range` · `POST /training/readiness` | Stored vectors; readiness of a training or baseline request |
 | `GET /models/{id}/events` | A model version's lifecycle journal |
 

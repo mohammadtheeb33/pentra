@@ -20,6 +20,7 @@ from tests.integration.response_engine.support import (
     build_engine,
     database_now,
     lab_settings,
+    lab_workspace,
     make_decision,
     response_for,
     stored_anomaly,
@@ -72,13 +73,14 @@ async def test_viewer_direct_approval_denied_then_analyst_approval_runs_through_
         )
 
     url = f"/api/v1/operator/responses/{response.id}/approve"
+    in_lab = {"X-ADIS-Workspace": await lab_workspace(migrated_database, viewer, analyst)}
     async with (
         jwks,
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
     ):
         overview = await client.get(
             "/api/v1/operator/overview?range_hours=24",
-            headers={"Authorization": f"Bearer {token(viewer)}"},
+            headers={"Authorization": f"Bearer {token(viewer)}", **in_lab},
         )
         assert overview.status_code == 200
         assert overview.json()["range_hours"] == 24
@@ -95,9 +97,15 @@ async def test_viewer_direct_approval_denied_then_analyst_approval_runs_through_
                 headers={"Authorization": f"Bearer {token(viewer)}"},
             )
         ).status_code == 422
-        denied = await client.post(
+        hidden = await client.post(
             url,
             headers={"Authorization": f"Bearer {token(viewer)}"},
+            json={"reason": "Reviewed in the lab runbook"},
+        )
+        assert hidden.status_code == 404  # not in the viewer's personal workspace
+        denied = await client.post(
+            url,
+            headers={"Authorization": f"Bearer {token(viewer)}", **in_lab},
             json={"reason": "Reviewed in the lab runbook"},
         )
         assert denied.status_code == 403
@@ -109,7 +117,7 @@ async def test_viewer_direct_approval_denied_then_analyst_approval_runs_through_
 
         approved = await client.post(
             url,
-            headers={"Authorization": f"Bearer {token(analyst)}"},
+            headers={"Authorization": f"Bearer {token(analyst)}", **in_lab},
             json={"reason": "Reviewed in the lab runbook"},
         )
         assert approved.status_code == 200
@@ -158,11 +166,15 @@ async def test_detection_overview_anomaly_filters_and_memory_aggregates(
         algorithm="RS256",
         headers={"kid": "integration-key"},
     )
-    headers = {"Authorization": f"Bearer {token}"}
+    personal = {"Authorization": f"Bearer {token}"}
+    headers = {**personal, "X-ADIS-Workspace": await lab_workspace(migrated_database, viewer)}
     async with (
         jwks,
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
     ):
+        mine = await client.get("/api/v1/operator/overview?range_hours=1", headers=personal)
+        assert mine.status_code == 200
+        assert mine.json()["anomalies"] == 0  # unattributed test data is lab data
         overview = await client.get("/api/v1/operator/overview?range_hours=1", headers=headers)
         assert overview.status_code == 200
         body = overview.json()
@@ -194,6 +206,7 @@ async def test_detection_overview_anomaly_filters_and_memory_aggregates(
         memory = await client.get("/api/v1/operator/memory/aggregates", headers=headers)
         assert memory.status_code == 200
         assert memory.json()["page"] == 1
+        assert memory.json()["restricted"] is True  # shared memory: platform admins only
         for item in memory.json()["items"]:
             assert "metadata" not in item
             assert set(item["actions"]) == {"rate_limit", "deploy_honeypot", "block", "isolate"}

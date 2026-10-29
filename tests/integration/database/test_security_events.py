@@ -72,6 +72,7 @@ async def test_expected_indexes_exist(migrated_database: Database) -> None:
         "ix_security_events_event_type_timestamp",
         "ix_security_events_host_id_timestamp",
         "ix_security_events_agent_id_timestamp",
+        "ix_security_events_network_id_timestamp",
         "ix_security_events_src_ip",
         "ix_security_events_dst_ip",
     }

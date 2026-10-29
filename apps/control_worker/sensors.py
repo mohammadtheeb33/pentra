@@ -23,6 +23,8 @@ from packages.database.models import NetworkProfileRecord
 from packages.observability.redaction import redact_text
 
 START_CHECK_SECONDS = 6.0
+AGENT_ID_FILE = "agent_id"
+"""The agent's identity file in its data directory (``apps.agent.identity``)."""
 LOG_TAIL_CHARS = 4_000
 
 
@@ -69,17 +71,42 @@ class SensorSupervisor:
         self.settings = settings
         self.sensors: dict[str, Sensor] = {}
 
-    def _directory(self, name: str) -> Path:
-        directory = self.settings.work_dir / "sensors" / name
+    def _directory(self, profile: NetworkProfileRecord) -> Path:
+        """The sensor's own directory, by network id (names repeat across workspaces)."""
+        directory = self.settings.work_dir / "sensors" / str(profile.id)
         directory.mkdir(parents=True, exist_ok=True)
         return directory
+
+    def _identity(self, profile: NetworkProfileRecord, directory: Path) -> None:
+        """Give the agent the identity registered for the network before it first starts.
+
+        Events are attributed to a network by their agent's id, so the sensor must speak
+        with exactly that id; an existing, different identity file is refused.
+
+        Raises:
+            SensorError: The network has no agent identity, or the directory holds another.
+        """
+        if profile.agent_id is None:
+            raise SensorError("this network has no agent identity: register it again")
+        data = directory / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        path = data / AGENT_ID_FILE
+        wanted = str(profile.agent_id)
+        try:
+            existing = path.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            existing = ""
+        if existing and existing != wanted:
+            raise SensorError(f"{path} holds another agent identity; move it away first")
+        if not existing:
+            path.write_text(f"{wanted}\n", encoding="utf-8")
 
     def environment(self, profile: NetworkProfileRecord) -> dict[str, str]:
         """The child's whole environment: inherited non-agent variables plus the sensor's."""
         token = self.settings.sensor_token
         if token is None:
             raise SensorError("set AGENT_TOKEN (or CONTROL_SENSOR_TOKEN) for the control worker")
-        directory = self._directory(profile.name)
+        directory = self._directory(profile)
         try:
             sensor = agent_environment(
                 name=profile.name,
@@ -116,7 +143,8 @@ class SensorSupervisor:
         if current is not None and current.running:
             raise SensorError(f"the sensor of {profile.name} is already running")
         env = self.environment(profile)
-        directory = self._directory(profile.name)
+        directory = self._directory(profile)
+        self._identity(profile, directory)
         log_path = directory / "sensor.log"
         handle = log_path.open("ab")
         handle.write(f"\n--- sensor start {datetime.now(UTC).isoformat()} ---\n".encode())

@@ -46,6 +46,7 @@ from packages.model_registry.autoencoder import AutoencoderValidator
 from packages.model_registry.domain import AuditContext, ModelKey, TrainingRun
 from packages.model_registry.isolation_forest import IsolationForestValidator
 from packages.model_registry.service import ModelRegistry
+from tests.integration.response_engine.support import lab_workspace
 from tests.unit.model_registry.helpers import MemoryStorage
 
 REPO: Final = Path(__file__).resolve().parents[3]
@@ -242,14 +243,22 @@ async def settle(
 
 @dataclass(frozen=True)
 class Operator:
-    """An in-process operator API with locally signed Supabase-style tokens."""
+    """An in-process operator API with locally signed Supabase-style tokens.
+
+    Simulated telemetry belongs to no network, so requests act in the lab workspace,
+    which every given role joins.
+    """
 
     client: httpx.AsyncClient
     sign: Callable[..., str]
+    workspace: str | None = None
 
     def headers(self, subject: str, **claims: object) -> dict[str, str]:
         """Authorization headers for ``subject`` (extra or overriding ``claims``)."""
-        return {"Authorization": f"Bearer {self.sign(subject, **claims)}"}
+        headers = {"Authorization": f"Bearer {self.sign(subject, **claims)}"}
+        if self.workspace is not None:
+            headers["X-ADIS-Workspace"] = self.workspace
+        return headers
 
 
 @asynccontextmanager
@@ -295,7 +304,7 @@ async def operator_api(
         jwks,
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
     ):
-        yield Operator(client, sign)
+        yield Operator(client, sign, await lab_workspace(database, *roles))
 
 
 async def approve_frozen_calibration(database: Database, anomaly_id: UUID) -> UUID:

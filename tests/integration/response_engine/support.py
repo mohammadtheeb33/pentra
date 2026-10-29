@@ -45,6 +45,8 @@ from packages.database.models import (
     AnomalyResultRecord,
     AuditLogRecord,
     ResponseActionRecord,
+    WorkspaceMemberRecord,
+    WorkspaceRecord,
 )
 from packages.database.repositories import (
     AuditRepository,
@@ -87,6 +89,27 @@ class Decision:
     event_id: UUID
     threat_id: UUID | None
     host_id: str
+
+
+async def lab_workspace(database: Database, *members: str) -> str:
+    """The lab workspace (unattributed telemetry), with ``members`` as its analysts.
+
+    Test data has no network, so it belongs to the lab only; operators see it there.
+    """
+    async with database.transaction() as session:
+        lab = await session.scalar(select(WorkspaceRecord).where(WorkspaceRecord.kind == "lab"))
+        if lab is None:
+            lab = WorkspaceRecord(id=uuid4(), name="Lab", kind="lab", created_by="system:test")
+            session.add(lab)
+            await session.flush()
+        for member in members:
+            if await session.get(WorkspaceMemberRecord, (lab.id, member)) is None:
+                session.add(
+                    WorkspaceMemberRecord(
+                        workspace_id=lab.id, user_id=member, role="analyst", added_by="system:test"
+                    )
+                )
+        return str(lab.id)
 
 
 async def database_now(database: Database) -> datetime:

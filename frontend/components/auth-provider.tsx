@@ -30,15 +30,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     client.auth.getSession().then(({ data }) => {
       if (mounted) { setSession(data.session); setRestoring(false); }
     }).catch(() => { if (mounted) setRestoring(false); });
+    let user = "";
     const { data: listener } = client.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      queryClient.clear();
+      // A refreshed token for the same operator keeps the page and its data; another
+      // operator (or none) must not see the previous one's cached records.
+      const nextUser = next?.user.id ?? "";
+      if (nextUser !== user) queryClient.clear();
+      user = nextUser;
     });
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, [queryClient]);
 
   const operatorQuery = useQuery({
-    queryKey: ["operator", session?.access_token],
+    queryKey: ["operator", session?.user.id],
     queryFn: () => api<Operator>("/me"),
     enabled: Boolean(session),
     retry: false,

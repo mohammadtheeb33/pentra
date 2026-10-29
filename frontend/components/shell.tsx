@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { ErrorState, HealthIndicator, LoadingPage } from "@/components/ui";
+import { WorkspaceGate, WorkspaceProvider } from "@/features/workspaces/workspace-provider";
+import { WorkspaceSwitcher } from "@/features/workspaces/workspace-switcher";
 import { api } from "@/lib/api";
 import { config, configured } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
@@ -48,7 +50,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   "/operations": { title: "Operations", subtitle: "Pipeline services, control worker and every control job" },
   "/responses": { title: "Responses", subtitle: "Recommendations, approvals and outcomes" },
   "/audit": { title: "Audit log", subtitle: "Read-only accountability record" },
-  "/settings": { title: "Settings", subtitle: "Language, display and your access" },
+  "/settings": { title: "Settings", subtitle: "Language, display, your workspace and access" },
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -70,9 +72,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!session) return <div className="center-page"><LoadingPage /></div>;
   if (error || !operator) return <div className="center-page"><ErrorState message={error ?? t("Operator access is not provisioned.")} retry={() => queryClient.invalidateQueries({ queryKey: ["operator"] })} /><button className="button secondary" onClick={signOut}>{t("Sign out")}</button></div>;
 
-  return <div className="app-shell">
+  return <WorkspaceProvider><div className="app-shell">
     <aside className={`sidebar ${mobile ? "sidebar-open" : ""}`}>
       <div className="sidebar-top"><Link href="/" className="brand" onClick={() => setMobile(false)}><span className="brand-icon"><ShieldCheck size={23} /></span><span><strong>ADIS</strong><small>{t("SECURITY OPERATIONS")}</small></span></Link><button className="icon-button mobile-only" aria-label={t("Close navigation")} onClick={() => setMobile(false)}><X size={19} /></button></div>
+      <WorkspaceSwitcher />
       <nav aria-label={t("Main navigation")} className="nav-groups">{groups.map(group => <div key={group.heading}>
         <p className="nav-heading">{t(group.heading)}</p>
         <div className="nav-links">{group.items.map(item => { const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href); const Icon = item.icon; return <Link key={item.href} href={item.href} onClick={() => setMobile(false)} className={`nav-link ${active ? "active" : ""}`}><Icon size={18} /><span>{t(item.label)}</span>{active && <i />}</Link>; })}</div>
@@ -82,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {mobile && <button className="mobile-scrim" aria-label={t("Close navigation")} onClick={() => setMobile(false)} />}
     <div className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-only" aria-label={t("Open navigation")} onClick={() => setMobile(true)}><Menu size={20} /></button><span className="breadcrumb">{t("OPERATIONS")} <span>/</span> {t(page.title).toUpperCase()}</span>{config.demoMode && <span className="badge severity-medium">{t("LOCAL DEMO")}</span>}</div><div className="topbar-right"><div className="top-status"><HealthIndicator label="API" value={status.isError ? "unavailable" : status.data?.api ?? "unknown"} /><HealthIndicator label="DB" value={status.isError ? "unknown" : status.data?.database ?? "unknown"} /></div><button className="lang-button" aria-label={t("Switch language")} title={t("Switch language")} onClick={() => setLocale(locale === "ar" ? "en" : "ar")}><Languages size={16} /> {locale === "ar" ? "English" : "العربية"}</button><button className="icon-button" aria-label={t("Toggle theme")} onClick={toggle}>{theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}</button><div className="profile-wrap"><button className="profile-button" onClick={() => setProfile(!profile)} aria-expanded={profile}><span className="avatar">{operator.role.slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{operator.role}</strong><small>{operator.id.slice(0, 8)}</small></span><ChevronDown size={15} /></button>{profile && <div className="profile-menu"><button onClick={async () => { await signOut(); router.replace("/login"); }}><LogOut size={16} /> {t("Sign out")}</button></div>}</div></div></header>
-      <main className="content"><div className="page-heading"><div><p className="eyebrow">ADIS / {t(page.title).toUpperCase()}</p><h1>{t(page.title)}</h1><p>{t(page.subtitle)}</p></div></div>{children}</main>
+      <main className="content"><div className="page-heading"><div><p className="eyebrow">ADIS / {t(page.title).toUpperCase()}</p><h1>{t(page.title)}</h1><p>{t(page.subtitle)}</p></div></div><WorkspaceGate>{children}</WorkspaceGate></main>
     </div>
-  </div>;
+  </div></WorkspaceProvider>;
 }

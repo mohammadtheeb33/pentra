@@ -2,6 +2,41 @@
 
 Last updated: 2026-10-29
 
+## Workspaces and one-click home network (2026-10-29)
+
+Every account now sees only its own networks and their telemetry, and connecting the
+network a computer is on takes one confirmation ([CONTROL_PLANE.md](CONTROL_PLANE.md#workspaces-each-account-sees-only-its-own-networks)).
+
+- **Schema** (Alembic `e8c41f7a2d63`): `workspaces` (`personal` per operator, `shared`,
+  one `lab`) and `workspace_members`. `network_profiles` gains `workspace_id` (names unique
+  per workspace) and `agent_id`. `control_jobs` gains `workspace_id`.
+  `security_events.network_id` is set on insert by trigger `assign_event_network` from the
+  event's agent, so the pipeline is unchanged. Also adds `ix_anomaly_results_event_id` and
+  the `workspace` audit resource. Existing networks move to their creator's personal
+  workspace; their agent's past events are attributed. Unattributed data is the lab's.
+  Applied to the disposable database only; the hosted project is still at `b3d71c5e9f20`.
+- **API** (additive): every read and network endpoint is scoped to `X-ADIS-Workspace`
+  (default: the caller's personal workspace, so older clients see only their own data),
+  with a membership check per request. New: `GET/POST /workspaces`,
+  `GET/POST /workspaces/{id}/members`, `POST /networks/this-device`. The host report,
+  platform jobs, shared immune memory and the full audit journal are for platform admins.
+- **Sensors**: each runs in `sensors/<network id>` with the network's agent id written
+  before its first start. The agent's `interfaces` report adds `local_network` (default
+  route's private subnet, router, interface), re-validated by the worker.
+- **Console**: workspace selector in the sidebar; an empty workspace opens on
+  **Connect my network** (detected network, router and this computer, ownership
+  confirmation, then live steps until the first events); the same card heads **Networks**;
+  Settings shows the workspace, its members and team workspaces. 62 Arabic strings added.
+  Fixed: a token refresh no longer clears the cache and remounts the console (it reset
+  forms every few seconds in the local demo).
+  Personal and lab workspaces are created with `INSERT … ON CONFLICT DO NOTHING`: a
+  console's simultaneous first requests once raced to a unique violation (now tested).
+- **Verification**: see the change log entry below.
+
+Not done: per-workspace detectors and memory (the pipeline is shared), per-network
+enrollment tokens for sensors on other computers, and the hosted migration (needs the
+owner's approval).
+
 ## Operator console: control plane, network onboarding, training, Arabic (2026-10-29)
 
 The console now controls the system, not only shows it, through one audited path: the
@@ -91,6 +126,153 @@ Tests: `tests/unit/operator_api/test_readers.py` (memory projection, unlabelled 
 `tests/integration/response_engine/test_operator_api.py` (detection overview, anomaly
 filters, memory aggregates on PostgreSQL), `frontend/lib/format.test.ts`, and the
 Playwright journey "detections, models and memory read the stored results" (8/8 pass).
+
+## Deviation-from-normal detection in the live pipeline (2026-10-28)
+
+Turning the zero-day evaluation findings into the running system (deviation from normal,
+grouped per incident, calibrated on the operator's own clean traffic). All opt-in; the
+default stays `weighted-mean-v4`, and DRY_RUN and the safety gates are unchanged.
+
+- **Feature set 3.0** (`packages/features`): feature set 2.0 plus three one-minute flow
+  features — `dominant_signature_connections_1m` (the minute's most repeated connection
+  signature, a flood/scan tell), `unique_destination_ports_1m`, `unique_destination_ips_1m`.
+  The incremental `HostFeatureState` matches the reference extractor (property-tested).
+  Selected with `FEATURE_GENERATOR_FEATURE_SET=3.0`.
+- **Fusion `weighted-mean-v5`** (`packages/fusion/novelty.py`, opt-in): novelty against a
+  benign baseline. Per windowed feature, upper-tail evidence `-log10(1 - p + 1/(n+1))`
+  (plus a decade term beyond the clean maximum); the combined evidence crosses thresholds
+  taken from a clean calibration half at the medium/high/critical budgets; the score maps
+  onto the base level starts, and the final score is `max(S, danger, novelty)`. The
+  baseline's SHA-256 is part of the fusion version, and the worker refuses any file that
+  does not match `FUSION_NOVELTY_BASELINE_SHA256`.
+- **Baseline calibration** (`ml/training/novelty_baseline.py`): `learn` builds a baseline
+  from a period the operator marks clean; `check` reports drift (fired share over the
+  medium budget) for recalibration. Nothing is activated without the operator pinning the
+  path and SHA-256.
+- **Monitoring**: a "Detection quality" row on the Grafana dashboard — alert load (final
+  anomalies, novelty firing, incidents opened), novelty drift against the budget, novelty
+  score percentiles, and baseline age. Backed by new `adis_fusion_novelty_*` metrics.
+- **Incident-level evaluation** (`ml/evaluation/detection/incidents.py`): regroups the
+  frozen `stacked` decisions by (source, minute). On UNSW-NB15 at the 4% budget, episode
+  recall is 99.96% (TTL variant 100%) and incident precision 0.55–0.56; the per-flow
+  false-positive load becomes about 6,100 flows/fold pooled into incidents. On the CSE
+  windows development run, grouping does not rescue the already-low flow recall. On
+  CIDDS-001 grouping does not help either: benign is spread over ~9,300 source addresses,
+  so incident precision is low (0.07–0.18) even though episode recall is 92–99.9%.
+- **CIDDS-001 independent confirmation** (`ml/datasets/benchmarks/cidds_001.py`, report
+  §10): a never-seen network (Coburg OpenStack) with timestamps and addresses, pre-registered
+  and run once. At the 2% budget it reaches 98.0% recall (macro 97.5%) at 4.3% FPR — both
+  pentra.pdf KPIs met on independent traffic — and the window `burst_signature` detector
+  alone reaches 98.45% at 3.26% FPR. The caveat: the benign-VAL threshold overshoots the
+  budget (FPR blows up to ~10% at the 4% budget), so the budget must be set to 1–2% and,
+  in deployment, calibrated per network (what `weighted-mean-v5`/`novelty_baseline` do).
+- **Offline novelty harness** (`ml/evaluation/detection/novelty_lab.py`): checks that v5
+  novelty separates benign traffic from attack-shaped vectors (signature flood, port scan,
+  host sweep, byte spike) at the baseline budgets, at the data level (no attack is run).
+
+Tests: `tests/unit/features/test_feature_set_v3.py`, `tests/unit/fusion/test_novelty.py`,
+`tests/unit/training/test_novelty_baseline.py`,
+`tests/unit/detection_evaluation/test_incidents.py` and `test_novelty_lab.py`,
+`tests/unit/benchmarks/test_cidds_001.py`.
+
+## Zero-day evaluation (2026-10-28)
+
+[Report](ZERO_DAY_EVALUATION_AR.md). **Added:** `ml/evaluation/detection/zero_day.py`
+(leave-one-category-out protocol, thresholds from benign VAL only; ECOD, kNN, boundary and
+the new field-combination `Signature` detector; the frozen `stacked` rule: a monotone
+XGBoost over unsupervised evidence trained on the known categories, plus the supervised
+arm's evidence) and its unit tests. No runtime change.
+
+| Unseen attack categories, 4% benign budget | Recall | FPR (TEST) |
+|---|---|---|
+| CICIDS2017 with the documented infiltration-scan label fix (development) | 98.66% (93.7% at 2%) | 3.99% |
+| CICIDS2017, published labels (development) | 83.2% | 3.98% |
+| NSL-KDD KDDTest+ (development) | 91.0% | 10.4% (benign drift) |
+| **CSE-CIC-IDS2018, confirmation run once with the frozen rule** | **36.6%** | 3.86% |
+| CSE-CIC-IDS2018 with time-window detectors (development after that confirmation) | 91.3% | 3.74% |
+| **UNSW-NB15 without TTL features, pre-registered confirmation run once** | **99.87%** (34.6% at 1%, 46.3% at 2%) | 4.04% |
+| UNSW-NB15 with TTL features (pre-registered sensitivity variant) | 100% (96.0% at 1%) | 3.92% |
+
+The first confirmation showed that flow-level detection tuned on CICIDS2017 does not
+transfer. Diagnosis: most DDoS-HOIC and DoS-Hulk flows in CSE-2018 are tiny TCP fragments
+that differ from benign only in the initial window, and 7.1% of benign flows have field
+combinations never seen in the baseline.
+
+**Added:**
+- `ml/evaluation/detection/windows.py`: one-minute signature and service bursts against
+  the benign baseline, plus per-address rate and fan-out.
+- `ml/datasets/benchmarks/unsw_nb15.py`.
+
+The configuration was then frozen with SHA-256s (report §8) and confirmed once on
+UNSW-NB15. It meets 95% at the pre-registered 4% budget, but the result is fragile and
+does not show 95% zero-day detection on a production network:
+- The `generic` category (66% of attack rows) crosses the threshold as one block between
+  the 2% and 4% budgets.
+- UNSW attacks share testbed traits: XGBoost trained only on the other categories reaches
+  98.5% at 2%.
+- F1 is 0.872 at 4%.
+
+Report §9 has the details. The window and signature detectors are not in the live
+pipeline; that integration is open work.
+
+## Phase 2 remediation toward the pentra.pdf KPIs (2026-10-27)
+
+[Report](PHASE2_REMEDIATION_20261027_AR.md); decision OD-41 in
+[ARCHITECTURE.md](ARCHITECTURE.md). **Behavior changes:** fusion `weighted-mean-v4` is the
+default (`max(S, danger)` with `S = 0.4·IF + 0.4·AE + 0.2·Stat` unchanged, danger rules in
+`FUSION_DANGER_RULES`, level at least the danger score's base level); new Isolation Forest
+trainings calibrate the score on validation (`validation-quantile-v1`); the single-row IF
+path falls back to sklearn instead of refusing a model. **Added:** `packages/supervised`
+(XGBoost known-threat classifier, JSON/UBJSON artifacts, dependency `xgboost>=3,<4`),
+`ml/evaluation/detection/supervised.py`, `ml/evaluation/detection/real_network.py`.
+Earlier fusion versions, stored evidence and recorded evaluations are unchanged (offline
+evaluations pin `v3`). DRY_RUN, approvals and safety gates are unchanged.
+
+| Measurement | Result |
+|---|---|
+| NSL-KDD, standard protocol (XGBoost) | Recall 99.78%, FPR 0.04%, F1 0.9986, accuracy 99.87%: **KPIs met** |
+| CICIDS2017, standard protocol | Recall 99.89%, FPR 0.08%, F1 0.9979, accuracy 99.92%: **KPIs met** |
+| CSE-CIC-IDS2018, standard protocol | all rows: recall 91.4%, F1 0.953; without "Infilteration" (52.8% of its rows identical to benign rows): recall 99.97%, F1 0.998 |
+| NSL-KDD official KDDTest+ | best: recall 86.5%, FPR 7.6%, F1 0.900 (was 0.806): **not met** |
+| CICIDS2017 Mon-Wed → Thu-Fri | Autoencoder recall 78.1%, F1 0.806; XGBoost alone 27.4%: **not met** |
+| CICIDS2017 → CSE-CIC-IDS2018 | F1 0.63 at best: **not met** |
+| Real capture, same session (v3 → v4) | 0% false alerts in both; injected attacks detected 2/5 → **5/5** (feature set 2.0), 1/5 → 3/5 (1.0); scan/sweep thresholds revised once after the first run, from benign maxima |
+| Real capture, other network or lab models | ~100% false alerts under v3 and v4: models must be trained on the deployment's own traffic |
+| XGBoost single-row inference | p95 0.37–0.50 ms (MTTD goal < 50 ms met for inference; the full chain with PostgreSQL is not) |
+| Verification | unit 4,971 passed (2 POSIX skips); integration 159 passed and end-to-end 8 passed (isolated PostgreSQL, Kafka, Redis), including the 150 ms latency test; ruff and strict mypy clean on changed modules |
+
+Not done: UNSW-NB15 (not available locally); XGBoost is not wired into the live chain
+(the agent does not compute CICFlowMeter-compatible flow features). Not committed.
+
+## Measured improvement experiment (2026-10-22)
+
+The [improvement report](ADIS_IMPROVEMENT_20261022_AR.md) and
+[reproduction/rollback guide](ADIS_IMPROVEMENT_20261022_RUNBOOK.md) document new
+development-only training, constrained calibration, public regression evaluations,
+a fresh synthetic holdout and separate live-chain verification. The labelled
+dataset-native challengers **failed generalization**: their lower FPR came with
+substantially worse Recall/F1 on the final public partitions, so they are rejected
+as replacements. The new lab fusion calibration improves the synthetic measurements;
+it is an offline candidate, with no registry activation or change to deployed defaults.
+
+Streaming single-row IsolationForest inference now traverses validated tree arrays
+concurrently across trees; batch scoring and serialized artifacts remain unchanged.
+Startup and regression tests check agreement against sklearn. The report distinguishes
+the microbenchmark from live-pipeline latency and makes no unverified MTTR claim.
+Previous models, freezes, reports and locked-test ledgers are preserved and checked by
+SHA-256. DRY_RUN, lab isolation, human approvals and response safety gates are unchanged.
+Public Recall >=95%, FPR <5% and F1 >=0.94 together remain **unmet**; Phase 7 stays
+partial and production readiness is not established.
+
+**Real-network check (2026-10-27,
+[report](PHASE2_REAL_NETWORK_REVIEW_20261027_AR.md)):** the real Phase 2 chain on the
+owner's 208,949-packet capture (3,751 agent flows, one host, about 3.5 h, unlabelled).
+The frozen LAB-v2 models behind the 0.1/0.9/0 candidate alert on 99.97% of the real
+flows, and the runtime default reaches medium or higher on 100%. Models fitted on
+Oct 11 and tested on Oct 12 (a different network) still reach medium or higher on 100%
+of benign flows, because the Autoencoder saturates. Fitted within one session, there
+are 0% false alerts, but 4 of 5 injected network attacks are missed and none reaches
+high. The candidate must not be activated. No code changed.
 
 ## Phase overview
 
@@ -1261,6 +1443,7 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-10-29 | Workspaces and one-click home network (see the section at the top): migration `e8c41f7a2d63` (workspaces, members, `network_profiles.workspace_id`/`agent_id`, `security_events.network_id` set by trigger `assign_event_network`), `packages/workspaces`, scoped operator API with `X-ADIS-Workspace`, `/workspaces` and `/networks/this-device`, sensor identities per network, `local_network` in the agent's interface report; console workspace selector, first-network onboarding, workspace settings; fixed the console remounting on token refresh. Verification: unit 5,096 passed (2 skipped); integration database + response engine 276 passed (3 skipped) with the single pre-existing fusion failure (`test_anomaly_results`), the updated Phase 7 security tests and new workspace tests passing; frontend typecheck, lint, 10 Vitest; Playwright 10/10; browser check on the disposable database (detected 192.168.8.0/24, one-click connect started the sensor, lab workspace isolated). The Phase 7 Kafka simulations (`TEST_E2E=1`) were not run. Hosted migration not applied. Not committed. |
 | 2026-10-29 | Control worker resilience: the demo worker exited after about four hours when one hosted pooler connection timed out while claiming a job. The job loop now logs and retries after the poll interval, and a finished job's outcome is recorded with up to five attempts (`apps/control_worker/worker.py`, `tests/unit/control/test_worker_loop.py`). Verification: control unit 19 passed, control integration 4 passed, ruff and mypy clean. Not committed. |
 | 2026-10-29 | Control plane: migration `b3d71c5e9f20` (`control_jobs`, `network_profiles`, `control_workers`, audit types), permission `control:manage`, `apps/operator_api/control.py`, `packages/control`, `apps/control_worker`; console pages Networks (wizard), Training, Operations, model actions; English/Arabic RTL. Migration applied to the hosted project. Verification: unit 5,075 passed; integration 273 passed, 1 pre-existing fusion failure; control tests 57 passed; frontend typecheck, lint, 10 Vitest, build; Playwright 9/9; live network connection on the hosted project. Not committed. |
 | 2026-10-29 | Operator console detection views on real pipeline data (see the section at the top). **API (additive):** `/overview` detection aggregates as one SQL statement, `/anomalies` filters `level`/`host`/`degraded`, new `/memory/aggregates`, unlabelled model measurements. **Console:** redesigned overview, new Detections page, Phase 5 memory aggregates, active-model cards, theme-aware charts. **Demo:** `-Database configured`. Verification: operator unit 34 and integration 2 passed on PostgreSQL 17; frontend typecheck, lint, 7 Vitest tests and production build pass; Playwright 8/8 on the disposable stack; browser check on the hosted project at desktop and 375 px. Not committed. |

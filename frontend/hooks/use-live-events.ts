@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { config } from "@/lib/config";
 import { supabase } from "@/lib/supabase";
+import { activeWorkspace } from "@/lib/workspace-store";
 import type { SecurityEvent } from "@/types/operator";
 
 export const LIVE_BUFFER_LIMIT = 500;
@@ -60,7 +61,7 @@ export function useLiveEvents(enabled: boolean) {
       const url = new URL(`${config.apiUrl}/api/v1/operator/live/events`);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       socket = new WebSocket(url);
-      socket.onopen = () => { socket?.send(JSON.stringify({ type: "auth", token, after_event_id: resumeCursor.current })); lastMessage = Date.now(); };
+      socket.onopen = () => { socket?.send(JSON.stringify({ type: "auth", token, after_event_id: resumeCursor.current, workspace_id: activeWorkspace() })); lastMessage = Date.now(); };
       socket.onmessage = event => {
         lastMessage = Date.now();
         let decoded: unknown;

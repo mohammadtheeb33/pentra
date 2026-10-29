@@ -63,6 +63,8 @@ AuditEventType = Literal[
     "network.registered",
     "network.archived",
     "network.activated",
+    "workspace.created",
+    "workspace.member_added",
 ]
 """Every event the response system and immune memory audit."""
 
@@ -107,10 +109,19 @@ AUDIT_EVENT_TYPES: Final[tuple[AuditEventType, ...]] = (
     "network.registered",
     "network.archived",
     "network.activated",
+    "workspace.created",
+    "workspace.member_added",
 )
 
 AuditResourceType = Literal[
-    "response", "approval", "alert", "configuration", "immune_memory", "control_job", "network"
+    "response",
+    "approval",
+    "alert",
+    "configuration",
+    "immune_memory",
+    "control_job",
+    "network",
+    "workspace",
 ]
 
 MAX_AUDIT_JSON_BYTES: Final = 8_192

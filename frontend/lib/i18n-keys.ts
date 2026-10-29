@@ -9,6 +9,8 @@ export const DYNAMIC_KEYS: readonly string[] = [
   "open", "investigating", "contained", "resolved", "false_positive",
   "recommended", "pending_approval", "approved", "executing", "successful", "failed", "rollback_pending", "rolling_back", "rolled_back", "rollback_failed", "cancelled", "rejected", "expired", "simulated",
   "queued", "running", "succeeded",
+  // operator and workspace roles
+  "viewer", "analyst", "admin",
   // model statuses, network statuses, agent statuses
   "training", "candidate", "active", "retired", "archived", "pending", "inactive", "decommissioned",
   // health and container states

@@ -22,7 +22,8 @@ _TABLE = re.compile(r"CREATE TABLE (?P<name>\S+) \((?P<body>.*?)\n\)", re.DOTALL
 _ALTERED = re.compile(
     r"^ALTER TABLE (?P<name>\S+) "
     r"(?:ADD COLUMN (?P<column>.*)|ADD (?P<clause>CONSTRAINT .*)"
-    r"|DROP CONSTRAINT (?P<dropped>\S+)|DROP COLUMN (?P<dropped_column>\S+));$",
+    r"|DROP CONSTRAINT (?P<dropped>\S+)|DROP COLUMN (?P<dropped_column>\S+)"
+    r"|ALTER COLUMN (?P<not_null>\S+) SET NOT NULL);$",
     re.MULTILINE,
 )
 _DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]
@@ -59,17 +60,26 @@ def _table_lines(sql: str) -> dict[str, set[str]]:
             lines -= {line for line in lines if line.startswith(f"{match['dropped_column']} ")}
         elif match["clause"] is not None:
             lines.add(_normalize(match["clause"]))
+        elif match["not_null"] is not None:
+            column = next(line for line in lines if line.startswith(f"{match['not_null']} "))
+            lines.discard(column)
+            lines.add(f"{column} NOT NULL")
         else:
             lines -= {line for line in lines if line.startswith(f"CONSTRAINT {match['dropped']} ")}
     return tables
 
 
 def _index_statements(sql: str) -> set[str]:
-    return {
-        _normalize(line).rstrip(";")
-        for line in sql.splitlines()
-        if line.strip().startswith(("CREATE INDEX", "CREATE UNIQUE INDEX"))
-    }
+    """Indexes the upgrade leaves in place: created, minus those dropped later."""
+    created: dict[str, str] = {}
+    for line in sql.splitlines():
+        statement = _normalize(line).rstrip(";")
+        if statement.startswith(("CREATE INDEX", "CREATE UNIQUE INDEX")):
+            name = statement.removeprefix("CREATE UNIQUE INDEX ").removeprefix("CREATE INDEX ")
+            created[name.split(" ", 1)[0]] = statement
+        elif statement.startswith("DROP INDEX "):
+            created.pop(statement.removeprefix("DROP INDEX ").split(".")[-1], None)
+    return set(created.values())
 
 
 @pytest.fixture(scope="module")
@@ -129,6 +139,8 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.control_jobs",
         "adis.network_profiles",
         "adis.control_workers",
+        "adis.workspaces",
+        "adis.workspace_members",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -171,6 +183,8 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "control_jobs",
         "network_profiles",
         "control_workers",
+        "workspaces",
+        "workspace_members",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 

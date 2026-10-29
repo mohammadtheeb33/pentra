@@ -99,10 +99,14 @@ async def test_only_admins_change_the_system_and_every_change_is_audited(
             await client.post("/api/v1/operator/networks", json=network, headers=as_admin)
         ).status_code == 409
 
+        assert (
+            await client.get(f"/api/v1/operator/networks/{network_id}", headers=as_viewer)
+        ).status_code == 404  # another account's network
         env = await client.get(
-            f"/api/v1/operator/networks/{network_id}/agent-env", headers=as_viewer
+            f"/api/v1/operator/networks/{network_id}/agent-env", headers=as_admin
         )
         assert env.status_code == 200
+        assert created.json()["agent_id"] in env.text
         assert "AGENT_LOG_FILES=" in env.text
         assert "AGENT_TOKEN=<" in env.text
 
@@ -132,8 +136,10 @@ async def test_only_admins_change_the_system_and_every_change_is_audited(
             headers=as_admin,
         )
         assert cancelled.json()["status"] == "cancelled"
-        listing = await client.get("/api/v1/operator/control/jobs", headers=as_viewer)
+        listing = await client.get("/api/v1/operator/control/jobs", headers=as_admin)
         assert listing.json()["items"][0]["id"] == job.json()["id"]
+        hidden = await client.get("/api/v1/operator/control/jobs", headers=as_viewer)
+        assert hidden.json()["items"] == []  # platform jobs: platform admins only
         missing = await client.post(
             "/api/v1/operator/control/jobs",
             json={
@@ -144,8 +150,10 @@ async def test_only_admins_change_the_system_and_every_change_is_audited(
             headers=as_admin,
         )
         assert missing.status_code == 404
-        overview = await client.get("/api/v1/operator/control/overview", headers=as_viewer)
+        overview = await client.get("/api/v1/operator/control/overview", headers=as_admin)
         assert overview.json()["jobs"] == {"cancelled": 1}
+        viewer_view = await client.get("/api/v1/operator/control/overview", headers=as_viewer)
+        assert viewer_view.json()["jobs"] == {}
 
     async with migrated_database.session() as session:
         events = list(
@@ -160,7 +168,7 @@ async def test_only_admins_change_the_system_and_every_change_is_audited(
     assert ("network.registered", admin) in events
     assert ("control.requested", admin) in events
     assert ("control.cancelled", admin) in events
-    assert all(actor != viewer for _, actor in events)
+    assert all(actor != viewer for event, actor in events if not event.startswith("workspace."))
 
 
 async def test_a_job_request_never_changes_and_is_never_deleted(
@@ -282,6 +290,8 @@ async def test_the_worker_starts_and_stops_a_sensor_and_reports_it(
     worker = ControlWorker(settings, migrated_database)
     assert await worker.run_next()
     assert worker.sensors.report()[0]["running"] is True
+    identity = tmp_path / "control" / "sensors" / network_id / "data" / "agent_id"
+    assert identity.read_text(encoding="utf-8").strip() == created.json()["agent_id"]
     assert await worker.run_next()
     assert worker.sensors.report()[0]["running"] is False
     assert worker.sensors.report()[0]["stopped"] is True

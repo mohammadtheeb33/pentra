@@ -37,15 +37,26 @@ class ControlRepository:
     # --- jobs ---------------------------------------------------------------------
 
     async def enqueue(
-        self, *, kind: str, params: dict[str, Any], requested_by: str, reason: str
+        self,
+        *,
+        kind: str,
+        params: dict[str, Any],
+        requested_by: str,
+        reason: str,
+        workspace_id: UUID | None = None,
     ) -> ControlJobRecord:
-        """Record a validated request; the worker picks it up."""
+        """Record a validated request; the worker picks it up.
+
+        ``workspace_id`` is the workspace of the network a sensor job acts on; platform
+        jobs (training, models, services) have none.
+        """
         job = ControlJobRecord(
             id=uuid7(),
             kind=kind,
             params=params,
             requested_by=requested_by,
             reason=reason,
+            workspace_id=workspace_id,
         )
         self.session.add(job)
         await self.session.flush()
@@ -149,6 +160,8 @@ class ControlRepository:
     async def create_profile(
         self,
         *,
+        workspace_id: UUID,
+        agent_id: UUID,
         name: str,
         description: str,
         source_kind: str,
@@ -157,18 +170,23 @@ class ControlRepository:
         authorized_by: str,
         authorization_note: str,
     ) -> NetworkProfileRecord:
-        """Register a monitored network.
+        """Register a monitored network in a workspace, with its sensor's agent identity.
 
         Raises:
-            ControlError: The name is taken.
+            ControlError: The name is taken in that workspace.
         """
         taken = await self.session.scalar(
-            select(NetworkProfileRecord.id).where(NetworkProfileRecord.name == name)
+            select(NetworkProfileRecord.id).where(
+                NetworkProfileRecord.workspace_id == workspace_id,
+                NetworkProfileRecord.name == name,
+            )
         )
         if taken is not None:
             raise ControlError(f"a network named {name!r} already exists")
         profile = NetworkProfileRecord(
             id=uuid7(),
+            workspace_id=workspace_id,
+            agent_id=agent_id,
             name=name,
             description=description,
             source_kind=source_kind,

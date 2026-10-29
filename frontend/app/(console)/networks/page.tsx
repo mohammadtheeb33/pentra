@@ -6,7 +6,9 @@ import { useState } from "react";
 import { EmptyState, ErrorState, LoadingSkeleton, Panel, TimestampDisplay } from "@/components/ui";
 import { useCanManage, useControlOverview, useCreateJob } from "@/features/control/hooks";
 import { JobsPanel, ReasonDialog } from "@/features/control/jobs";
+import { ConnectThisDevice } from "@/features/control/connect-device";
 import { NetworkWizard, SOURCES } from "@/features/control/network-wizard";
+import { useWorkspace } from "@/features/workspaces/workspace-provider";
 import { WorkerStrip } from "@/features/control/worker-strip";
 import { api } from "@/lib/api";
 import { ago, count } from "@/lib/format";
@@ -81,7 +83,8 @@ function NetworkCard({ network, worker, onAction }: { network: NetworkProfile; w
 
 export default function NetworksPage() {
   const { t } = useI18n();
-  const canManage = useCanManage();
+  const { workspace } = useWorkspace();
+  const canManage = useCanManage() && workspace?.role === "admin";
   const queryClient = useQueryClient();
   const overview = useControlOverview();
   const worker = overview.data?.workers.find(item => item.online) ?? overview.data?.workers[0];
@@ -94,7 +97,10 @@ export default function NetworksPage() {
   const changeStatus = useMutation({
     mutationFn: ({ network, action, reason }: { network: NetworkProfile; action: "archive" | "activate"; reason: string }) => api<NetworkProfile>(`/networks/${network.id}/${action}`, { method: "POST", body: { reason } }),
     retry: false,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["networks"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["networks"] });
+      await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    },
   });
 
   const confirm = (reason: string) => {
@@ -109,12 +115,13 @@ export default function NetworksPage() {
   const titles = { start: t("Start sensor"), stop: t("Stop sensor"), archive: t("Archive network"), activate: t("Reactivate network") };
 
   return <div className="section-stack">
+    {workspace?.kind !== "lab" && <ConnectThisDevice compact />}
     <WorkerStrip worker={worker} loading={overview.isPending} />
     <div className="toolbar">
       <div className="segmented" role="radiogroup" aria-label={t("Network status filter")}>
         {([["active", t("Active")], ["archived", t("Archived")], ["", t("All")]] as const).map(([value, label]) => <button key={value || "all"} type="button" role="radio" aria-checked={status === value} className={status === value ? "active" : ""} onClick={() => setStatus(value)}>{label}</button>)}
       </div>
-      {canManage ? <button className="button primary" onClick={() => { setWizard(true); setCreated(null); }}><Plus size={16} /> {t("Connect a network")}</button> : <span className="subtle-note">{t("Only an admin can connect networks and control sensors.")}</span>}
+      {canManage ? <button className="button primary" onClick={() => { setWizard(true); setCreated(null); }}><Plus size={16} /> {t("Advanced: other sources")}</button> : <span className="subtle-note">{t("Only an admin of this workspace can connect networks and control sensors.")}</span>}
     </div>
     {wizard && <NetworkWizard worker={worker} onCancel={() => setWizard(false)} onDone={profile => { setWizard(false); setCreated(profile); }} />}
     {created && <div className="notice info empty-hint"><span>{t("Network {name} is registered.", { name: created.name })} {created.deployment === "this_host" ? t("Its sensor start was requested; its state appears on the card within seconds.") : t("Download its agent config and run the agent on its host.")}</span><button className="button secondary" onClick={() => setCreated(null)}>{t("Dismiss")}</button></div>}

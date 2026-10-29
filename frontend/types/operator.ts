@@ -254,7 +254,7 @@ export interface SensorState {
 }
 
 export interface WorkerReport {
-  interfaces?: { available: boolean; capture_available?: boolean; error?: string; interfaces: HostInterface[] };
+  interfaces?: { available: boolean; capture_available?: boolean; local_network?: LocalNetwork | null; error?: string; interfaces: HostInterface[] };
   services?: { available: boolean; items: ServiceState[] };
   sensors?: SensorState[];
   configuration?: Record<string, string | null>;
@@ -273,10 +273,15 @@ export interface ControlWorker {
   report: WorkerReport;
 }
 
-export interface ControlOverview { now: string; workers: ControlWorker[]; jobs: Partial<Record<JobStatus, number>> }
+export interface ControlOverview { now: string; workers: ControlWorker[]; jobs: Partial<Record<JobStatus, number>>; platform_admin?: boolean }
+
+/** The private network this computer reaches the internet through (default route). */
+export interface LocalNetwork { interface: string; description: string; address: string; gateway: string; cidr: string }
 
 export interface NetworkProfile {
   id: string;
+  workspace_id: string;
+  agent_id: string | null;
   name: string;
   description: string;
   source_kind: SourceKind;
@@ -293,7 +298,16 @@ export interface NetworkProfile {
 export interface NetworkDetail extends NetworkProfile {
   agent: Agent | null;
   events: { last_hour?: number; last_day?: number };
+  latest_event_at?: string | null;
 }
+
+export type WorkspaceKind = "personal" | "shared" | "lab";
+
+/** A workspace the operator belongs to: whose networks and telemetry they see. */
+export interface Workspace { id: string; name: string; kind: WorkspaceKind; role: Role; networks: number }
+export interface WorkspaceList { platform_admin: boolean; items: Workspace[] }
+export interface WorkspaceMember { user_id: string; role: Role; added_by: string; created_at: string; you: boolean }
+export interface ThisDeviceResult { network: NetworkProfile; job: ControlJob }
 
 export interface DataRange {
   vectors: number;

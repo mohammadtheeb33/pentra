@@ -125,10 +125,24 @@ def _status(settings: AgentServiceSettings) -> int:
 
 
 def _interfaces() -> int:
-    from apps.agent.collectors.live_capture import capture_available, list_interfaces
+    from apps.agent.collectors.live_capture import (
+        capture_available,
+        list_interfaces,
+        local_network,
+    )
 
+    network = local_network()
     report = {
         "capture_available": capture_available(),
+        "local_network": None
+        if network is None
+        else {
+            "interface": network.interface,
+            "description": network.description,
+            "address": network.address,
+            "gateway": network.gateway,
+            "cidr": network.cidr,
+        },
         "interfaces": [
             {
                 "index": info.index,

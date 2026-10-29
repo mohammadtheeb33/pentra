@@ -49,7 +49,7 @@ from packages.database import Database
 from packages.database.repositories import SecurityEventRepository
 from packages.events.canonical import parse_canonical_event
 from tests.integration.database.conftest import alembic_config
-from tests.integration.response_engine.support import LAB_HOST, make_decision
+from tests.integration.response_engine.support import LAB_HOST, lab_workspace, make_decision
 from tests.unit.events.canonical.samples import authentication
 
 ROOT: Final = Path(__file__).resolve().parents[2]
@@ -129,8 +129,12 @@ def _accounts() -> list[dict[str, str]]:
 # ------------------------------------------------------------------------- database
 
 
-async def _reset_and_seed() -> None:
-    """Migrate, empty every ADIS table, then seed the journeys' data."""
+async def _reset_and_seed(subjects: Sequence[str]) -> None:
+    """Migrate, empty every ADIS table, then seed the journeys' data.
+
+    The seeded telemetry belongs to no network, so it is lab data: the accounts join the
+    lab workspace (as analysts there; their operator role still bounds what they may do).
+    """
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
     database = _database()
     try:
@@ -150,6 +154,7 @@ async def _reset_and_seed() -> None:
             await session.execute(text(f"TRUNCATE {names} CASCADE"))
         await make_decision(database, action="rate_limit", host=LAB_HOST)
         await _store_events(database, [f"browser-host-{index}" for index in range(1, 6)])
+        await lab_workspace(database, *subjects)
     finally:
         await database.dispose()
 
@@ -283,7 +288,7 @@ def serve() -> int:
             raise SystemExit(f"port {port} is already in use")
     _isolate()
     accounts = _accounts()
-    asyncio.run(_reset_and_seed())
+    asyncio.run(_reset_and_seed([account["subject"] for account in accounts]))
     environment = _environment(accounts)
     python = sys.executable
     frontend = _copy_frontend()

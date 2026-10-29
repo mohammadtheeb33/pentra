@@ -42,6 +42,7 @@ from packages.database.models.responses import (
 )
 from packages.database.models.security_events import SecurityEventRecord
 from packages.database.models.threats import ThreatEventRecord, ThreatRecord
+from packages.database.models.workspaces import WorkspaceMemberRecord, WorkspaceRecord
 
 __all__ = [
     "AgentRecord",
@@ -78,4 +79,6 @@ __all__ = [
     "ThreatEventRecord",
     "ThreatFingerprintRecord",
     "ThreatRecord",
+    "WorkspaceMemberRecord",
+    "WorkspaceRecord",
 ]

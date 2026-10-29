@@ -12,6 +12,7 @@ from fastapi import (
     APIRouter,
     Depends,
     FastAPI,
+    Header,
     HTTPException,
     Query,
     Request,
@@ -42,9 +43,18 @@ from packages.database.models import (
 from packages.execution.errors import InvalidRequestError, NotFoundError
 from packages.execution.operations import OperatorPolicy, ResponseOperations
 from packages.security.authorization import AuthorizationError, Principal
+from packages.workspaces import (
+    WorkspaceAccessError,
+    WorkspaceContext,
+    ensure_defaults,
+    is_platform_admin,
+    resolve,
+)
+from packages.workspaces import scope as in_space
 
 router = APIRouter(prefix="/api/v1/operator", tags=["operator"])
 bearer = HTTPBearer(auto_error=False)
+WORKSPACE_HEADER = "X-ADIS-Workspace"
 
 
 class CommandBody(BaseModel):
@@ -72,6 +82,31 @@ async def principal(
 
 
 User = Annotated[Principal, Depends(principal)]
+
+
+async def workspace(
+    request: Request,
+    user: User,
+    workspace_id: Annotated[UUID | None, Header(alias=WORKSPACE_HEADER)] = None,
+) -> WorkspaceContext:
+    """The workspace a request acts in: the header's, else the caller's personal one.
+
+    A caller without a personal workspace gets one here, so clients that never name a
+    workspace keep working (and see only their own networks).
+    """
+    database = _state(request).database
+    try:
+        async with database.session() as session:
+            return await resolve(session, user, workspace_id)
+    except WorkspaceAccessError as error:
+        if workspace_id is not None:
+            raise HTTPException(status_code=404, detail="Workspace not found") from error
+    async with database.transaction() as session:
+        await ensure_defaults(session, user)
+        return await resolve(session, user, None)
+
+
+Space = Annotated[WorkspaceContext, Depends(workspace)]
 PageNumber = Annotated[int, Query(ge=1, le=1000)]
 PageSize = Annotated[int, Query(ge=1, le=100)]
 
@@ -97,18 +132,21 @@ async def status(request: Request, user: User) -> dict[str, Any]:
 
 
 @router.get("/overview")
-async def overview(request: Request, user: User, range_hours: int = 24) -> dict[str, Any]:
-    """Return database-side aggregates for a bounded operator time range."""
+async def overview(
+    request: Request, user: User, space: Space, range_hours: int = 24
+) -> dict[str, Any]:
+    """Return database-side aggregates of the workspace for a bounded time range."""
     if range_hours not in {1, 24, 168, 720}:
         raise HTTPException(status_code=422, detail="Choose 1, 24, 168 or 720 hours")
     async with _state(request).database.session() as session:
-        return await readers.overview(session, range_hours)
+        return await readers.overview(session, range_hours, space)
 
 
 @router.get("/events")
 async def events(
     request: Request,
     user: User,
+    space: Space,
     page: PageNumber = 1,
     size: PageSize = 50,
     severity: str | None = None,
@@ -116,9 +154,12 @@ async def events(
     host: str | None = None,
     source: str | None = None,
     search: Annotated[str | None, Query(max_length=64)] = None,
+    network: UUID | None = None,
 ) -> dict[str, Any]:
-    """Paginate projected events without returning raw telemetry payloads."""
-    statement = select(SecurityEventRecord)
+    """Paginate the workspace's projected events, without raw telemetry payloads."""
+    statement = select(SecurityEventRecord).where(in_space.events(space))
+    if network:
+        statement = statement.where(SecurityEventRecord.network_id == network)
     if severity:
         statement = statement.where(SecurityEventRecord.severity_hint == severity)
     if event_type:
@@ -142,6 +183,7 @@ async def events(
 async def anomalies(
     request: Request,
     user: User,
+    space: Space,
     page: PageNumber = 1,
     size: PageSize = 50,
     level: Literal["none", "low", "medium", "high", "critical", "unleveled"] | None = None,
@@ -152,7 +194,9 @@ async def anomalies(
 
     ``level=unleveled`` selects results stored before dynamic detection levels existed.
     """
-    statement = select(AnomalyResultRecord)
+    statement = select(AnomalyResultRecord).where(
+        in_space.by_event(space, AnomalyResultRecord.event_id)
+    )
     if level == "unleveled":
         statement = statement.where(AnomalyResultRecord.detection_level.is_(None))
     elif level:
@@ -174,6 +218,7 @@ async def anomalies(
 async def threats(
     request: Request,
     user: User,
+    space: Space,
     page: PageNumber = 1,
     size: PageSize = 50,
     status: str | None = None,
@@ -187,7 +232,7 @@ async def threats(
     """Filter and paginate threats using indexed database columns."""
     if range_hours is not None and range_hours not in {1, 24, 168, 720}:
         raise HTTPException(status_code=422, detail="Choose 1, 24, 168 or 720 hours")
-    statement = select(ThreatRecord)
+    statement = select(ThreatRecord).where(in_space.threats(space))
     if status:
         statement = statement.where(ThreatRecord.status == status)
     if severity:
@@ -212,20 +257,24 @@ async def threats(
 
 
 @router.get("/threats/{threat_id}")
-async def threat_detail(request: Request, user: User, threat_id: UUID) -> dict[str, Any]:
+async def threat_detail(
+    request: Request, user: User, space: Space, threat_id: UUID
+) -> dict[str, Any]:
     """Trace one threat through its real events, anomalies, decisions and responses."""
     async with _state(request).database.session() as session:
-        result = await readers.threat_detail(session, threat_id)
+        result = await readers.threat_detail(session, threat_id, space)
     if result is None:
         raise HTTPException(status_code=404, detail="Threat not found")
     return result
 
 
 @router.get("/threats/{threat_id}/graph")
-async def threat_graph(request: Request, user: User, threat_id: UUID) -> dict[str, Any]:
+async def threat_graph(
+    request: Request, user: User, space: Space, threat_id: UUID
+) -> dict[str, Any]:
     """A small graph made only from stored threat-scoped relationships."""
     async with _state(request).database.session() as session:
-        detail = await readers.threat_detail(session, threat_id)
+        detail = await readers.threat_detail(session, threat_id, space)
     if detail is None:
         raise HTTPException(status_code=404, detail="Threat not found")
     root = f"threat:{threat_id}"
@@ -272,12 +321,12 @@ async def threat_graph(request: Request, user: User, threat_id: UUID) -> dict[st
 
 @router.get("/memory")
 async def memory(
-    request: Request, user: User, page: PageNumber = 1, size: PageSize = 50
+    request: Request, user: User, space: Space, page: PageNumber = 1, size: PageSize = 50
 ) -> dict[str, Any]:
     """Expose persisted known-threat flags without fabricating memory aggregates."""
     statement = (
         select(ThreatRecord)
-        .where(ThreatRecord.known_threat.is_(True))
+        .where(ThreatRecord.known_threat.is_(True), in_space.threats(space))
         .order_by(ThreatRecord.last_seen.desc(), ThreatRecord.id.desc())
     )
     async with _state(request).database.session() as session:
@@ -292,7 +341,13 @@ async def memory(
 async def memory_aggregates(
     request: Request, user: User, page: PageNumber = 1, size: PageSize = 50
 ) -> dict[str, Any]:
-    """Phase 5 immune memory per behavior fingerprint: advisory context, never authorization."""
+    """Phase 5 immune memory per behavior fingerprint: advisory context, never authorization.
+
+    The memory is learned from every workspace's threats, so only platform administrators
+    read it; other operators get an empty, ``restricted`` page.
+    """
+    if not is_platform_admin(user):
+        return {"items": [], "page": page, "size": size, "has_more": False, "restricted": True}
     statement = select(ImmuneMemoryRecord).order_by(
         ImmuneMemoryRecord.last_seen.desc(), ImmuneMemoryRecord.id.desc()
     )
@@ -316,10 +371,14 @@ async def models(
 
 @router.get("/agents")
 async def agents(
-    request: Request, user: User, page: PageNumber = 1, size: PageSize = 50
+    request: Request, user: User, space: Space, page: PageNumber = 1, size: PageSize = 50
 ) -> dict[str, Any]:
-    """List registered telemetry agents and their last contact."""
-    statement = select(AgentRecord).order_by(AgentRecord.last_seen.desc().nulls_last())
+    """List the workspace's telemetry agents and their last contact."""
+    statement = (
+        select(AgentRecord)
+        .where(in_space.agents(space))
+        .order_by(AgentRecord.last_seen.desc().nulls_last())
+    )
     async with _state(request).database.session() as session:
         return await readers.page(
             session, statement, page_number=page, page_size=size, projector=readers.agent
@@ -330,6 +389,7 @@ async def agents(
 async def responses(
     request: Request,
     user: User,
+    space: Space,
     page: PageNumber = 1,
     size: PageSize = 50,
     status: str | None = None,
@@ -337,7 +397,7 @@ async def responses(
     dry_run: bool | None = None,
 ) -> dict[str, Any]:
     """Paginate response states without exposing adapter internals."""
-    statement = select(ResponseActionRecord)
+    statement = select(ResponseActionRecord).where(in_space.responses(space))
     if status:
         statement = statement.where(ResponseActionRecord.status == status)
     if action:
@@ -352,10 +412,16 @@ async def responses(
 
 
 @router.get("/responses/{response_id}")
-async def response_detail(request: Request, user: User, response_id: UUID) -> dict[str, Any]:
+async def response_detail(
+    request: Request, user: User, space: Space, response_id: UUID
+) -> dict[str, Any]:
     """Return one response's current lifecycle state."""
     async with _state(request).database.session() as session:
-        row = await session.get(ResponseActionRecord, response_id)
+        row = await session.scalar(
+            select(ResponseActionRecord).where(
+                ResponseActionRecord.id == response_id, in_space.responses(space)
+            )
+        )
     if row is None:
         raise HTTPException(status_code=404, detail="Response not found")
     return readers.response(row)
@@ -365,11 +431,20 @@ async def response_detail(request: Request, user: User, response_id: UUID) -> di
 async def command_response(
     request: Request,
     user: User,
+    space: Space,
     response_id: UUID,
     command: Literal["approve", "reject", "rollback"],
     body: CommandBody,
 ) -> dict[str, str]:
     """Record an operator decision through Phase 4's audited, locked operations."""
+    async with _state(request).database.session() as session:
+        visible = await session.scalar(
+            select(ResponseActionRecord.id).where(
+                ResponseActionRecord.id == response_id, in_space.responses(space)
+            )
+        )
+    if visible is None:
+        raise HTTPException(status_code=404, detail="Response not found")
     operations: ResponseOperations = _state(request).operations
     method = {
         "approve": operations.approve,
@@ -397,8 +472,13 @@ async def audit(
     actor: str | None = None,
     response_id: UUID | None = None,
 ) -> dict[str, Any]:
-    """Return a redacted, read-only slice of the append-only audit journal."""
+    """Return a redacted, read-only slice of the append-only audit journal.
+
+    Platform administrators read the whole journal; other operators their own actions.
+    """
     statement = select(AuditLogRecord)
+    if not is_platform_admin(user):
+        statement = statement.where(AuditLogRecord.actor_id == user.actor_id)
     if action:
         statement = statement.where(AuditLogRecord.event_type == action)
     if actor:
@@ -430,11 +510,20 @@ async def _stream_events(websocket: WebSocket, app: FastAPI) -> None:
             if not isinstance(after_event_id, str):
                 raise AuthenticationError("invalid resume cursor")
             after_event_id = UUID(after_event_id)
-        await app.state.authenticator.authenticate(token)
+        requested = hello.get("workspace_id")
+        if requested is not None and not isinstance(requested, str):
+            raise AuthenticationError("invalid workspace")
+        user = await app.state.authenticator.authenticate(token)
     except WebSocketDisconnect:
         return
     except (AuthenticationError, ValueError, TimeoutError):
         await websocket.close(code=4401)
+        return
+    try:
+        async with app.state.database.session() as session:
+            space = await resolve(session, user, UUID(requested) if requested else None)
+    except (WorkspaceAccessError, ValueError):
+        await websocket.close(code=4403)
         return
     async with app.state.database.session() as session:
         latest = None
@@ -465,7 +554,7 @@ async def _stream_events(websocket: WebSocket, app: FastAPI) -> None:
             except AuthenticationError:
                 await websocket.close(code=4401)
                 return
-            statement = select(SecurityEventRecord)
+            statement = select(SecurityEventRecord).where(in_space.events(space))
             if cursor is not None:
                 statement = statement.where(
                     tuple_(SecurityEventRecord.created_at, SecurityEventRecord.id)
@@ -522,14 +611,16 @@ def create_app(
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", WORKSPACE_HEADER],
     )
     app.state.sensor_server_url = settings.operator_sensor_server_url
     app.include_router(router)
     # Imported here: the control router reuses this module's dependencies.
     from apps.operator_api.control import router as control_router
+    from apps.operator_api.workspaces import router as workspaces_router
 
     app.include_router(control_router)
+    app.include_router(workspaces_router)
 
     @app.websocket("/api/v1/operator/live/events")
     async def live_events(websocket: WebSocket) -> None:
