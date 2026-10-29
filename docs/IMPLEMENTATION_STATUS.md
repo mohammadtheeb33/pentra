@@ -1,6 +1,96 @@
 # Implementation status
 
-Last updated: 2026-10-21
+Last updated: 2026-10-29
+
+## Operator console: control plane, network onboarding, training, Arabic (2026-10-29)
+
+The console now controls the system, not only shows it, through one audited path: the
+operator API **records** an admin's request, the new **control worker** on the host
+**executes** it ([CONTROL_PLANE.md](CONTROL_PLANE.md)).
+
+- **Schema** (Alembic `b3d71c5e9f20`, applied to the disposable database and, with the
+  owner's approval, to the hosted Supabase project): `control_jobs` (immutable requests,
+  final outcomes, trigger `guard_control_jobs`, never deleted), `network_profiles` (no
+  credentials), `control_workers`; audit resource types `control_job` and `network`.
+- **Permission** `control:manage` (admin only). Every mutation needs a reason and writes
+  the audit journal (`control.*`, `network.*`).
+- **API** (`apps/operator_api/control.py`): control overview, jobs (request, cancel, live
+  detail), networks (register with authorization, archive/reactivate, generated agent
+  `.env`), training data range and readiness, model lifecycle journal.
+- **Control worker** (`python -m apps.control_worker`): heartbeat and host report
+  (interfaces and capture availability, compose service states, sensors, an allowlist of
+  safe switches); trains Isolation Forest/Autoencoder and learns/checks novelty baselines
+  in the fusion image; activates/retires models; start/stop/restart of allowlisted
+  services (response engine only with `DRY_RUN=true` and lab mode off); runs managed
+  sensors (agent processes) and restores them after a restart.
+- **Console**: **Networks** (four-step connection wizard over six sources with live host
+  facts, per-network sensor cards with telemetry counts, agent `.env` download),
+  **Training** (data range, presets, readiness table, jobs with streamed output),
+  **Operations** (live pipeline flow, service control, safety switches, worker, interfaces,
+  every job), **Models** (activate/retire, lifecycle, restart fusion), navigation in three
+  groups, and an **English/Arabic** switch with full right-to-left layout (850+ strings;
+  `lib/i18n.test.ts` fails on any untranslated key or broken placeholder).
+- **Verified live** on the hosted project: the worker reported this machine
+  (`DESKTOP-MSNIPV5`; services running and healthy; Npcap absent); the wizard registered
+  `adis-host-windows` (Windows System/Application logs), the worker started its sensor,
+  the agent registered through the real ingestion → Kafka → normalizer chain, and the
+  sensor was stopped from the console; training readiness on the hosted data is correctly
+  *not ready* (7,714 training vectors from one replayed day: 1/7 weekdays, 2/24 hours,
+  empty validation).
+- **Not exercised on the live pipeline**: service actions and training/activation jobs
+  (they would restart the running pipeline or write registry versions); their dispatch is
+  covered by unit and integration tests, and the commands match the documented CLIs. Live
+  capture is unverified here (no Npcap). Applying a novelty baseline remains a manual
+  `.env` step (job result lists the values).
+
+Tests: `tests/unit/control/` (contracts, sensor environments, process runner),
+`tests/integration/response_engine/test_operator_control.py` (admin-only + audit, job
+guard and claiming, readiness, worker starting and stopping a real agent sensor),
+`frontend/lib/i18n.test.ts`, Playwright journey "control pages are read-only for a viewer,
+and Arabic switches the console to right-to-left" (9/9 pass). Regression: unit 5,075
+passed (2 POSIX skips); database + response-engine integration 273 passed, 3 Supabase-role
+skips, **1 failed**: `test_anomaly_results.py::test_persisted_projection_and_delivery_are_
+atomic_and_immutable` compares a fusion payload whose `danger`/`novelty`/`anomaly_score`
+fields come from the pre-existing uncommitted fusion v5 work, not from this change.
+
+## Operator console: detection views on real pipeline data (2026-10-29)
+
+The console now shows what the detection pipeline stores, verified in the browser against
+the hosted Supabase project the running Docker pipeline writes to (40,442 events, about
+1,600 fusion results, 7 model versions, 1 threat, no immune memory yet). Additive API
+changes only; no existing response field or route changed.
+
+- **Operator API** (`apps/operator_api`): `/overview` adds detections per level, degraded
+  count, mean detector and final scores, hourly detection trend, top five hosts and the
+  newest event/detection of all time. It is now one SQL statement of scalar subqueries:
+  9–12 s became about 2 s against the hosted pooler, and it holds one connection (a
+  concurrent version hit Supabase's 15-client session-pool cap, `EMAXCONNSESSION`, which
+  the pipeline shares). `/anomalies` gains `level`, `host` and `degraded` filters.
+  New `/memory/aggregates` reads Phase 5 `immune_memory` (metadata omitted). Model
+  measurements now include unlabelled detector statistics (count, score mean/p95,
+  threshold, flagged share).
+- **Console** (`frontend/`): redesigned overview (posture banner, five KPIs, zero-filled
+  hourly event and detection charts, detection-level and detector-score bars, most active
+  hosts, recent detections and threats, health); new **Detections** page (level, host and
+  ensemble-health filters, per-detector scores, detail with reason codes and model
+  versions); immune memory shows Phase 5 aggregates; models show active detectors with
+  their test-split measurements; charts and badges follow the light and dark themes;
+  fixes `[object Object]` model versions on the threat page.
+- **Demo**: `scripts/run_local_dashboard_demo.ps1 -Database configured` runs the read-only
+  viewer demo on the database in `.env`; the launcher's `RESPONSE_AUTOMATIC_ACTIONS=none`,
+  rejected by current settings validation, is now `monitor,alert` (the API never executes).
+- **Observed in the real data (not changed here):** every recent detection is `high` and
+  `degraded` (statistical detector missing, `STATISTICAL_WARMUP`) with an almost constant
+  final score (0.878–0.879) and an autoencoder mean of 0.998, while the active models
+  recorded a 0.0 % flagged share on their 40-sample test split. The live detector is
+  saturated on the CIDDS replay; see the benign-baseline finding in the zero-day
+  evaluation. Event times are the replay's original 2026-10-21 timestamps, so the 24-hour
+  event count is 0 while detections (processing time) are current.
+
+Tests: `tests/unit/operator_api/test_readers.py` (memory projection, unlabelled metrics),
+`tests/integration/response_engine/test_operator_api.py` (detection overview, anomaly
+filters, memory aggregates on PostgreSQL), `frontend/lib/format.test.ts`, and the
+Playwright journey "detections, models and memory read the stored results" (8/8 pass).
 
 ## Phase overview
 
@@ -25,7 +115,7 @@ Phase 7 (both provisional until the owner defines them). Reports written before
 | 3 | Immune learning core: rule policy (3.1), threat model (3.2), threat clustering (3.3), RL environment (3.4), DQN (3.5), policy evaluation (3.6), and the immune engine runtime (final anomaly → threat → persisted recommendation, never executed) | ✅ Complete after the [Phase 3 audit](PHASE_3_AUDIT.md) (2026-09-27: FAIL, not ready) and its [remediation](PHASE_3_REMEDIATION_REPORT.md), verified on 2026-09-27 against real Kafka, PostgreSQL 17, the Supabase Postgres image and the Storage harness. Recommendations are persisted, not executed or published. Detection and response accuracy (no labelled data) remain unverified. Phase 3 ran on the hosted Supabase project on 2026-09-30 as part of the full pipeline ([follow-up report](AUDIT_FOLLOW_UP_REPORT.md)). The reference DQN is rejected by the default acceptance gates and runs, if at all, in shadow only. |
 | 4 | Adaptive response engine: response core and state machine (4.1), safe actions (4.2), high-impact safety gate and lab-only execution (4.3), rollback and recovery (4.4), audit trail (4.5); recommendation hand-off (OD-33) and lab allowlist (OD-6) | ✅ Complete after the [Phase 4 audit](PHASE_4_AUDIT.md) (2026-10-02: PARTIAL, not ready; 0 critical, 2 high, 6 medium, 6 low) and its [fix verification](PHASE_4_FIX_VERIFICATION.md) (all 14 fixed, plus two found while verifying), verified on 2026-10-02 against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image and Redis 7.4, including Phase 4 end-to-end tests with real outages. Only the simulated lab controller exists; nothing outside ADIS's database can change with the default configuration. Not run against the hosted Supabase project. Revalidated with Phase 5 on 2026-10-03 ([report](PHASE_4_5_FULL_SYSTEM_VALIDATION.md)); the database now also enforces the response state machine and freezes finished executions (ADIS-P45-009). |
 | 5 | Immune memory: threat fingerprinting (5.1), persistent memory (5.2), Redis hot memory (5.3), learning from verified outcomes (5.4), known-threat lookup and policy integration (5.5) | ✅ Complete after the [Phase 4 + 5 full system validation](PHASE_4_5_FULL_SYSTEM_VALIDATION.md) (2026-10-03), which also serves as the Phase 5 audit and fix verification: at `e32d29c` PARTIAL (0 critical, 1 high, 4 medium, 5 low), all 10 fixed with regression tests and verified against real Kafka 3.9.1, PostgreSQL 17, the Supabase Postgres image (both pooler modes) and Redis 7.4, including the Phase 0→5 end-to-end tests. Memory is advisory context only; every Phase 4 gate still applies (permanent test). Not run against the hosted Supabase project ([IMMUNE_MEMORY.md](IMMUNE_MEMORY.md)) |
-| 6 | Frontend and security operations dashboard: Next.js operator console, JWT-protected operator API | 🟡 Partial; see [plan](PHASE_6_FRONTEND_PLAN.md), [audit](PHASE_6_AUDIT.md) and [completion report](PHASE_6_COMPLETION_REPORT.md). The dashboard does not yet read Phase 5 immune memory. The browser journeys (sign-in, live stream, approvals, rollback, session expiry) pass in Playwright against the real stack since 2026-10-13 ([remediation report](PHASE_7_REMEDIATION_REPORT.md) §1). |
+| 6 | Frontend and security operations dashboard: Next.js operator console, JWT-protected operator API | 🟡 Partial; see [plan](PHASE_6_FRONTEND_PLAN.md), [audit](PHASE_6_AUDIT.md) and [completion report](PHASE_6_COMPLETION_REPORT.md). Since 2026-10-29 it reads Phase 5 immune memory aggregates and shows fused detections, verified on the hosted project's real pipeline data. It also connects networks, trains models and controls services through an audited control worker, in English or Arabic ([CONTROL_PLANE.md](CONTROL_PLANE.md)). The browser journeys (sign-in, live stream, approvals, rollback, session expiry) pass in Playwright against the real stack since 2026-10-13 ([remediation report](PHASE_7_REMEDIATION_REPORT.md) §1). |
 | 7 | Testing, evaluation, validation and system assurance: evaluation plan (7.0), dataset integrity (7.1), detection evaluation with locked tests (7.2), safe attack simulation (7.3), load, reliability and failure injection (7.4), security and safety assurance (7.5), final end-to-end loop and KPIs (7.6), remediation of the open high findings | 🟡 Partial; see [plan](PHASE_7_EVALUATION_PLAN.md), [audit](PHASE_7_AUDIT.md) (PARTIAL: 0 critical, 3 high, 7 medium, 9 low), [fix verification](PHASE_7_FIX_VERIFICATION.md) and the pre-registered [remediation](PHASE_7_REMEDIATION_REPORT.md). Fixed: ADIS-P7-001 (`cp-fpr-v2`), P7-003 (Playwright browser journeys, 7/7), P7-012, P7-019. Open high: P7-002 — feature set 2.0, ADIS-LAB-v2 and new candidates detect every attack (lab F1 0.991, 8/8 new attack scenarios) but still flag 4 of 5 legitimate operations seen out of their learned context and do not transfer to an unseen network (CSE-CIC-IDS2018 ROC-AUC 0.52). Not ready for Phase 8. |
 
 ## Phase 0: repository foundation ✅
@@ -1171,6 +1261,9 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-10-29 | Control worker resilience: the demo worker exited after about four hours when one hosted pooler connection timed out while claiming a job. The job loop now logs and retries after the poll interval, and a finished job's outcome is recorded with up to five attempts (`apps/control_worker/worker.py`, `tests/unit/control/test_worker_loop.py`). Verification: control unit 19 passed, control integration 4 passed, ruff and mypy clean. Not committed. |
+| 2026-10-29 | Control plane: migration `b3d71c5e9f20` (`control_jobs`, `network_profiles`, `control_workers`, audit types), permission `control:manage`, `apps/operator_api/control.py`, `packages/control`, `apps/control_worker`; console pages Networks (wizard), Training, Operations, model actions; English/Arabic RTL. Migration applied to the hosted project. Verification: unit 5,075 passed; integration 273 passed, 1 pre-existing fusion failure; control tests 57 passed; frontend typecheck, lint, 10 Vitest, build; Playwright 9/9; live network connection on the hosted project. Not committed. |
+| 2026-10-29 | Operator console detection views on real pipeline data (see the section at the top). **API (additive):** `/overview` detection aggregates as one SQL statement, `/anomalies` filters `level`/`host`/`degraded`, new `/memory/aggregates`, unlabelled model measurements. **Console:** redesigned overview, new Detections page, Phase 5 memory aggregates, active-model cards, theme-aware charts. **Demo:** `-Database configured`. Verification: operator unit 34 and integration 2 passed on PostgreSQL 17; frontend typecheck, lint, 7 Vitest tests and production build pass; Playwright 8/8 on the disposable stack; browser check on the hosted project at desktop and 375 px. Not committed. |
 | 2026-10-21 | Phase 2 aligned with pentra.pdf §3 at the owner's request ([report](PHASE2_SPEC_ALIGNMENT_REPORT.md), OD-40). **Added:** `packages/fusion/levels.py` (`adaptive-quantile-v1`), `packages/fusion/history.py`, `ScoreHistoryRepository`, migration `26057945f6eb` (`anomaly_results.detection_level`), `DetectionLevelSettings` (`DETECTION_LEVEL_*`), `FUSION_ALGORITHM`, `RESPONSE_POLICY_ALGORITHM`, `IMMUNE_THREAT_MIN_LEVEL`, metric `adis_fusion_stage_seconds`, `tests/e2e/test_phase2_latency.py`. **Behavior changes:** fusion default `weighted-mean-v3` (new fusion version; `detector.anomaly_fused` v2 with the level; intake accepts v1 and v2); rule policy default `baseline-rules-v2` (one action per level); threat severity is the level and threats open from `medium`; rule inputs `rule-input-v3`; detectors and score history run concurrently. Verification: unit 4,907 passed (2 POSIX-only skips); integration 424 passed (3 Supabase-role skips, Storage deselected) on PostgreSQL 17, Kafka 3.9.1 and Redis 7.4; end-to-end 25 passed (3 Phase 7r skips by its read ledger, MEDIUM and LARGE deselected), including the new latency test (p95 95–110 ms); strict mypy clean (641 files); ruff clean except two pre-existing Phase 1 agent files; frontend typecheck and lint pass. Not committed. |
 | 2026-10-19 | Phase 1 completed per pentra.pdf §2 at the owner's request (OD-39): raw topics renamed `system_logs`, `auth_events`, `network_flows`; muna's collectors (Windows Event Log, PCAP, live capture, NetFlow/IPFIX) merged into the agent on the canonical schema; new syslog receiver, auditd/eBPF call sequences and session vectors; 37 agent settings; `scapy` and `pywin32`; libpcap in the image; real-data lab (`infrastructure/lab`, `scripts/lab_phase1.py`) and [verification](PHASE1_REAL_DATA_VERIFICATION.md) (PASS with listed limits). Fixes found by real data: shared Scapy layer filter, rsyslog leading space, withheld names in all sshd lines, one failure per rejected key, registration re-sent identically after a restart, libpcap on Linux. |
 | 2026-10-13 | Phase 7 remediation at the owner's request ([plan](PHASE_7_REMEDIATION_PLAN.md), pre-registered; [report](PHASE_7_REMEDIATION_REPORT.md)). **Added:** feature set 2.0 (`packages/features`: seven context features, `FeatureVectorV2`, both extractors) with version-aware preprocessing, autoencoder width, registry, training, statistical detector and `behavior/v1` fingerprints; `FEATURE_GENERATOR_FEATURE_SET` (default `1.0`); the lab generator's opt-in operations profile and ADIS-LAB-v2; the CSE-CIC-IDS2018 parser; `ml/evaluation/detection/remediation.py`; the simulation set v2 test; Playwright 1.63.0 browser journeys with `tests/browser/stack.py` and a multi-account loopback Auth fixture. **Results:** P7-003 closed (7/7 journeys); P7-002 open (pre-registered simulation and external bars failed; lab bar met). Defaults unchanged (feature set 1.0, weights 0.4/0.4/0.2, DRY_RUN, lab mode off). Verification: unit 4,618 passed (2 skipped); integration 419 passed (3 skipped); end-to-end and browser in the report; ruff, format and strict mypy clean. Not committed. |

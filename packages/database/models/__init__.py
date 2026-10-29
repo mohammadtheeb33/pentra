@@ -9,6 +9,11 @@ from packages.database.models.clusters import (
     ClusterRecord,
     ClusterRunRecord,
 )
+from packages.database.models.control import (
+    ControlJobRecord,
+    ControlWorkerRecord,
+    NetworkProfileRecord,
+)
 from packages.database.models.feature_vectors import FeatureVectorRecord
 from packages.database.models.immune import (
     ClusterNoiseRecord,
@@ -48,6 +53,8 @@ __all__ = [
     "ClusterNoiseRecord",
     "ClusterRecord",
     "ClusterRunRecord",
+    "ControlJobRecord",
+    "ControlWorkerRecord",
     "DefensiveEventRecord",
     "DetectionCalibrationRecord",
     "EventLabelRecord",
@@ -60,6 +67,7 @@ __all__ = [
     "ModelVersionEventRecord",
     "ModelVersionRecord",
     "MonitoringRequestRecord",
+    "NetworkProfileRecord",
     "OperatorNotificationRecord",
     "OsType",
     "PolicyDecisionRecord",

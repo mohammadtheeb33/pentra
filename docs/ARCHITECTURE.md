@@ -535,6 +535,28 @@ and broker outages are retried within a budget, then the worker stops uncommitte
 Port 9108 serves health, readiness and metrics; the compose `app` profile runs the
 worker as `immune-engine`. Nothing is executed.
 
+### Operator control plane (`apps/operator_api/control.py`, `apps/control_worker`)
+
+The console can connect monitored networks, train detectors and baselines, change the
+active model and start, stop or restart pipeline services. As in Phase 4, *recording* and
+*executing* are separate processes:
+
+```text
+browser (admin) → operator API: validate, require control:manage, record the job and an
+                  audit entry (adis.control_jobs, adis.audit_log) — executes nothing
+control worker  → claims jobs (FOR UPDATE SKIP LOCKED), re-validates them, runs them
+  (on the host)   (training/registry commands in the fusion image; docker compose for an
+                  allowlist of services; agent processes for sensors), streams output
+                  back, records the outcome and audit entries
+```
+
+Request columns of a job are immutable and finished jobs are final (trigger
+`guard_control_jobs`); network profiles hold collector settings only, never a credential;
+the worker keeps its ingest token in its own environment. The worker never starts the
+response engine unless `.env` has `DRY_RUN=true` and lab mode off. Live capture needs an
+explicit authorization confirmation per network and Npcap/libpcap on the sensor host.
+Details: [CONTROL_PLANE.md](CONTROL_PLANE.md).
+
 ### Event transport (`packages/events`, `packages/kafka`)
 
 - **Envelope.** Every event is an immutable `EventEnvelope` (`packages/events`):

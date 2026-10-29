@@ -54,6 +54,15 @@ AuditEventType = Literal[
     "memory.aggregate_updated",
     "memory.best_action_changed",
     "memory.rebuilt",
+    "control.requested",
+    "control.cancel_requested",
+    "control.started",
+    "control.succeeded",
+    "control.failed",
+    "control.cancelled",
+    "network.registered",
+    "network.archived",
+    "network.activated",
 ]
 """Every event the response system and immune memory audit."""
 
@@ -89,9 +98,20 @@ AUDIT_EVENT_TYPES: Final[tuple[AuditEventType, ...]] = (
     "memory.aggregate_updated",
     "memory.best_action_changed",
     "memory.rebuilt",
+    "control.requested",
+    "control.cancel_requested",
+    "control.started",
+    "control.succeeded",
+    "control.failed",
+    "control.cancelled",
+    "network.registered",
+    "network.archived",
+    "network.activated",
 )
 
-AuditResourceType = Literal["response", "approval", "alert", "configuration", "immune_memory"]
+AuditResourceType = Literal[
+    "response", "approval", "alert", "configuration", "immune_memory", "control_job", "network"
+]
 
 MAX_AUDIT_JSON_BYTES: Final = 8_192
 """Upper bound of each JSON part (states, metadata) of one entry."""

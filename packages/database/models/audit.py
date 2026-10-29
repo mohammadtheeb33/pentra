@@ -17,7 +17,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from packages.database.base import Base
 
 RESOURCE_CHECK = (
-    "resource_type IN ('response', 'approval', 'alert', 'configuration', 'immune_memory')"
+    "resource_type IN ('response', 'approval', 'alert', 'configuration', 'immune_memory', "
+    "'control_job', 'network')"
 )
 
 

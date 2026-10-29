@@ -33,6 +33,7 @@ from packages.database.models import (
     AgentRecord,
     AnomalyResultRecord,
     AuditLogRecord,
+    ImmuneMemoryRecord,
     ModelVersionRecord,
     ResponseActionRecord,
     SecurityEventRecord,
@@ -139,10 +140,28 @@ async def events(
 
 @router.get("/anomalies")
 async def anomalies(
-    request: Request, user: User, page: PageNumber = 1, size: PageSize = 50
+    request: Request,
+    user: User,
+    page: PageNumber = 1,
+    size: PageSize = 50,
+    level: Literal["none", "low", "medium", "high", "critical", "unleveled"] | None = None,
+    host: Annotated[str | None, Query(max_length=255)] = None,
+    degraded: bool | None = None,
 ) -> dict[str, Any]:
-    """Paginate final fusion results, preserving component/final score distinction."""
-    statement = select(AnomalyResultRecord).order_by(
+    """Paginate final fusion results, preserving component/final score distinction.
+
+    ``level=unleveled`` selects results stored before dynamic detection levels existed.
+    """
+    statement = select(AnomalyResultRecord)
+    if level == "unleveled":
+        statement = statement.where(AnomalyResultRecord.detection_level.is_(None))
+    elif level:
+        statement = statement.where(AnomalyResultRecord.detection_level == level)
+    if host:
+        statement = statement.where(AnomalyResultRecord.host_id == host)
+    if degraded is not None:
+        statement = statement.where(AnomalyResultRecord.degraded.is_(degraded))
+    statement = statement.order_by(
         AnomalyResultRecord.created_at.desc(), AnomalyResultRecord.id.desc()
     )
     async with _state(request).database.session() as session:
@@ -267,6 +286,20 @@ async def memory(
         )
     result["aggregate_available"] = False
     return result
+
+
+@router.get("/memory/aggregates")
+async def memory_aggregates(
+    request: Request, user: User, page: PageNumber = 1, size: PageSize = 50
+) -> dict[str, Any]:
+    """Phase 5 immune memory per behavior fingerprint: advisory context, never authorization."""
+    statement = select(ImmuneMemoryRecord).order_by(
+        ImmuneMemoryRecord.last_seen.desc(), ImmuneMemoryRecord.id.desc()
+    )
+    async with _state(request).database.session() as session:
+        return await readers.page(
+            session, statement, page_number=page, page_size=size, projector=readers.memory_aggregate
+        )
 
 
 @router.get("/models")
@@ -491,7 +524,12 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Authorization", "Content-Type"],
     )
+    app.state.sensor_server_url = settings.operator_sensor_server_url
     app.include_router(router)
+    # Imported here: the control router reuses this module's dependencies.
+    from apps.operator_api.control import router as control_router
+
+    app.include_router(control_router)
 
     @app.websocket("/api/v1/operator/live/events")
     async def live_events(websocket: WebSocket) -> None:

@@ -132,6 +132,17 @@ export interface Overview {
   response_outcomes: Record<string, number>;
   event_trend: { at: string; count: number }[];
   unavailable_metrics: string[];
+  /** Stored fusion results in the window, including those below any alert level. */
+  anomalies: number;
+  degraded_anomalies: number;
+  /** Count per detection level; "unleveled" marks results stored before dynamic levels. */
+  detection_levels: Partial<Record<DetectionLevel | "unleveled", number>>;
+  detector_means: Record<"isolation_forest" | "autoencoder" | "statistical" | "final", number | null>;
+  anomaly_trend: { at: string; count: number; mean_score: number; max_score: number }[];
+  top_hosts: { host_id: string; anomalies: number; max_score: number; last_at: string }[];
+  /** Newest stored event and fusion result of all time, to explain an empty window. */
+  latest_event_at: string | null;
+  latest_anomaly_at: string | null;
 }
 
 export interface SystemStatus {
@@ -141,6 +152,27 @@ export interface SystemStatus {
   redis: string;
   detector: string;
   response_engine: string;
+}
+
+export type ContainmentAction = "rate_limit" | "deploy_honeypot" | "block" | "isolate";
+
+/** Phase 5 memory for one behavior fingerprint (apps/operator_api/readers.memory_aggregate). */
+export interface MemoryAggregate {
+  id: string;
+  fingerprint_type: string;
+  fingerprint_version: number;
+  fingerprint: string;
+  first_seen: string;
+  last_seen: string;
+  encounter_count: number;
+  verified_threat_count: number;
+  false_positive_count: number;
+  response_sample_count: number;
+  actions: Record<ContainmentAction, { samples: number; successes: number }>;
+  best_action: ContainmentAction | null;
+  best_action_rule: string;
+  revision: number;
+  updated_at: string;
 }
 
 export interface ModelVersion {
@@ -177,4 +209,127 @@ export interface AuditEvent {
   threat_id: string | null;
   response_id: string | null;
   trace_id: string | null;
+}
+
+/* ---- Control plane (apps/operator_api/control.py) ---- */
+
+export type JobKind =
+  | "train_isolation_forest" | "train_autoencoder" | "learn_novelty_baseline" | "check_novelty_drift"
+  | "activate_model" | "retire_model" | "service_action" | "start_sensor" | "stop_sensor";
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+export type SourceKind = "live_capture" | "netflow" | "syslog" | "pcap" | "windows_logs" | "log_files";
+export type PipelineService = "api" | "normalizer" | "feature-generator" | "fusion" | "immune-engine" | "response-engine";
+
+export interface ControlJob {
+  id: string;
+  kind: JobKind;
+  params: Record<string, unknown>;
+  status: JobStatus;
+  requested_by: string;
+  reason: string;
+  worker_id: string | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  cancel_requested_at: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  /** Only on the detail endpoint: the newest 64 KiB of process output. */
+  log?: string;
+}
+
+export interface HostInterface { name: string; description: string; addresses: string[] }
+export interface ServiceState { service: string; controllable: boolean; state: string; health: string | null; status: string }
+export interface SensorState {
+  network_id: string;
+  name: string;
+  source_kind: SourceKind;
+  pid: number;
+  running: boolean;
+  exit_code: number | null;
+  /** Stopped on an operator's request, not crashed. */
+  stopped?: boolean;
+  started_at: string;
+  log_tail: string;
+}
+
+export interface WorkerReport {
+  interfaces?: { available: boolean; capture_available?: boolean; error?: string; interfaces: HostInterface[] };
+  services?: { available: boolean; items: ServiceState[] };
+  sensors?: SensorState[];
+  configuration?: Record<string, string | null>;
+  runtime?: { python: string; platform: string };
+  current_job?: string | null;
+  sensor_token_configured?: boolean;
+  sensor_server_url?: string;
+}
+
+export interface ControlWorker {
+  worker_id: string;
+  hostname: string;
+  started_at: string;
+  heartbeat_at: string;
+  online: boolean;
+  report: WorkerReport;
+}
+
+export interface ControlOverview { now: string; workers: ControlWorker[]; jobs: Partial<Record<JobStatus, number>> }
+
+export interface NetworkProfile {
+  id: string;
+  name: string;
+  description: string;
+  source_kind: SourceKind;
+  cidrs: string[];
+  settings: Record<string, unknown>;
+  deployment: "this_host" | "remote_host";
+  status: "active" | "archived";
+  authorized_by: string;
+  authorization_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NetworkDetail extends NetworkProfile {
+  agent: Agent | null;
+  events: { last_hour?: number; last_day?: number };
+}
+
+export interface DataRange {
+  vectors: number;
+  first_window_end: string | null;
+  last_window_end: string | null;
+  first_received_at: string | null;
+  last_received_at: string | null;
+  hosts: number;
+  feature_schemas: Record<string, number>;
+}
+
+export interface TrainingReadiness {
+  partitions: Record<"train" | "validation" | "test", { rows: number; known_too_late: number }>;
+  bounds: Record<"train" | "validation" | "test", [string, string]>;
+  calendar: { weekdays: number; hours: number; complete: boolean };
+  hosts: number;
+  ready: boolean;
+  problems: string[];
+  warnings: string[];
+}
+
+export interface BaselineReadiness {
+  vectors: number;
+  hosts: number;
+  feature_schemas: Record<string, number>;
+  ready: boolean;
+  problems: string[];
+  warnings: string[];
+}
+
+export interface ModelEvent {
+  id: string;
+  action: string;
+  from_status: string | null;
+  to_status: string;
+  actor: string;
+  reason: string;
+  created_at: string;
 }

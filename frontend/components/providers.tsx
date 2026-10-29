@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { AuthProvider } from "@/components/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { I18nProvider } from "@/lib/i18n";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({
@@ -11,7 +12,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }));
   return (
     <QueryClientProvider client={client}>
-      <ThemeProvider><AuthProvider>{children}</AuthProvider></ThemeProvider>
+      <I18nProvider><ThemeProvider><AuthProvider>{children}</AuthProvider></ThemeProvider></I18nProvider>
     </QueryClientProvider>
   );
 }

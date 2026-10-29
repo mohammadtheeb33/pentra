@@ -7,13 +7,15 @@ from itertools import islice
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, func, literal_column, select
+from sqlalchemy import JSON, ScalarSelect, Select, SQLColumnExpression, func, literal_column, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from packages.database.models import (
     AgentRecord,
     AnomalyResultRecord,
     AuditLogRecord,
+    ImmuneMemoryRecord,
     ModelVersionRecord,
     PolicyDecisionRecord,
     ResponseActionRecord,
@@ -189,6 +191,14 @@ _MEASURE_NAMES = frozenset(
         "mse",
         "mae",
         "loss",
+        # Unlabelled detector measurements recorded at training time (score distribution
+        # on the held-out split and the share the chosen threshold flags).
+        "count",
+        "score_mean",
+        "score_p95",
+        "threshold",
+        "reconstruction_threshold",
+        "predicted_anomaly_ratio",
     }
 )
 
@@ -222,6 +232,34 @@ def measured_metrics(document: dict[str, Any] | None) -> dict[str, float]:
     if isinstance(document, dict):
         visit(document, ())
     return measured
+
+
+def memory_aggregate(row: ImmuneMemoryRecord) -> dict[str, Any]:
+    """Phase 5 memory counts per behavior fingerprint; free-form metadata is omitted."""
+    actions = {
+        name: {
+            "samples": getattr(row, f"{name}_samples"),
+            "successes": getattr(row, f"{name}_successes"),
+        }
+        for name in ("rate_limit", "deploy_honeypot", "block", "isolate")
+    }
+    return {
+        "id": str(row.id),
+        "fingerprint_type": row.fingerprint_type,
+        "fingerprint_version": row.fingerprint_version,
+        "fingerprint": row.fingerprint,
+        "first_seen": iso(row.first_seen),
+        "last_seen": iso(row.last_seen),
+        "encounter_count": row.encounter_count,
+        "verified_threat_count": row.verified_threat_count,
+        "false_positive_count": row.false_positive_count,
+        "response_sample_count": row.response_sample_count,
+        "actions": actions,
+        "best_action": row.best_action,
+        "best_action_rule": row.best_action_rule,
+        "revision": row.revision,
+        "updated_at": iso(row.updated_at),
+    }
 
 
 def agent(row: AgentRecord) -> dict[str, Any]:
@@ -342,55 +380,110 @@ async def threat_detail(session: AsyncSession, threat_id: UUID) -> dict[str, Any
 
 
 async def overview(session: AsyncSession, hours: int) -> dict[str, Any]:
-    """Aggregate a bounded time window in PostgreSQL, never in the browser."""
+    """Aggregate a bounded time window in PostgreSQL, never in the browser.
+
+    Every aggregate is a scalar subquery of one statement: one round trip on one pooled
+    connection. Hosted session poolers cap clients for the whole pipeline, so the console
+    must not fan out over several connections.
+    """
     since = datetime.now(UTC) - timedelta(hours=hours)
-    event_total = await session.scalar(
-        select(func.count())
-        .select_from(SecurityEventRecord)
-        .where(SecurityEventRecord.timestamp >= since)
-    )
-    threat_rows = (
+    in_events = SecurityEventRecord.timestamp >= since
+    in_anomalies = AnomalyResultRecord.created_at >= since
+    detection = AnomalyResultRecord
+    row = (
         await session.execute(
-            select(ThreatRecord.severity, func.count())
-            .where(ThreatRecord.last_seen >= since)
-            .group_by(ThreatRecord.severity)
+            select(
+                _scalar(select(func.count()).select_from(SecurityEventRecord).where(in_events)),
+                _scalar(select(func.max(SecurityEventRecord.timestamp))),
+                _hourly(SecurityEventRecord.timestamp, in_events),
+                _counts(ThreatRecord.severity, ThreatRecord.last_seen >= since),
+                _scalar(
+                    select(func.count())
+                    .select_from(ThreatRecord)
+                    .where(
+                        ThreatRecord.status.in_(["open", "investigating"]),
+                        ThreatRecord.last_seen >= since,
+                    )
+                ),
+                _counts(ResponseActionRecord.status, ResponseActionRecord.created_at >= since),
+                _scalar(select(func.count()).select_from(detection).where(in_anomalies)),
+                _scalar(
+                    select(func.count())
+                    .select_from(detection)
+                    .where(in_anomalies, detection.degraded.is_(True))
+                ),
+                _scalar(select(func.avg(detection.if_score)).where(in_anomalies)),
+                _scalar(select(func.avg(detection.ae_score)).where(in_anomalies)),
+                _scalar(select(func.avg(detection.stat_score)).where(in_anomalies)),
+                _scalar(select(func.avg(detection.final_score)).where(in_anomalies)),
+                _scalar(select(func.max(detection.created_at)).where(in_anomalies)),
+                _counts(detection.detection_level, in_anomalies),
+                _hourly(detection.created_at, in_anomalies, score=detection.final_score),
+                _top_hosts(in_anomalies),
+            )
         )
-    ).all()
-    open_count = await session.scalar(
-        select(func.count())
-        .select_from(ThreatRecord)
-        .where(ThreatRecord.status.in_(["open", "investigating"]), ThreatRecord.last_seen >= since)
-    )
-    mean_score = await session.scalar(
-        select(func.avg(AnomalyResultRecord.final_score)).where(
-            AnomalyResultRecord.created_at >= since
-        )
-    )
-    response_rows = (
-        await session.execute(
-            select(ResponseActionRecord.status, func.count())
-            .where(ResponseActionRecord.created_at >= since)
-            .group_by(ResponseActionRecord.status)
-        )
-    ).all()
-    hour_bucket = func.date_trunc(literal_column("'hour'"), SecurityEventRecord.timestamp)
-    event_buckets = (
-        await session.execute(
-            select(hour_bucket, func.count())
-            .where(SecurityEventRecord.timestamp >= since)
-            .group_by(hour_bucket)
-            .order_by(hour_bucket)
-            .limit(721)
-        )
-    ).all()
+    ).one()
+    (
+        events,
+        latest_event,
+        event_trend,
+        severity,
+        open_threats,
+        responses,
+        anomalies,
+        degraded,
+        if_mean,
+        ae_mean,
+        stat_mean,
+        final_mean,
+        latest_anomaly,
+        levels,
+        anomaly_trend,
+        hosts,
+    ) = row
     return {
         "range_hours": hours,
-        "events": int(event_total or 0),
-        "open_threats": int(open_count or 0),
-        "mean_final_anomaly_score": float(mean_score) if mean_score is not None else None,
-        "severity": {key: int(count) for key, count in threat_rows},
-        "response_outcomes": {key: int(count) for key, count in response_rows},
-        "event_trend": [{"at": iso(at), "count": int(count)} for at, count in event_buckets],
+        "events": int(events or 0),
+        "open_threats": int(open_threats or 0),
+        "mean_final_anomaly_score": _mean(final_mean),
+        "severity": _count_map(severity),
+        "response_outcomes": _count_map(responses),
+        "event_trend": [
+            {"at": _json_instant(item[0]), "count": int(item[1])} for item in event_trend or []
+        ],
+        "anomalies": int(anomalies or 0),
+        "degraded_anomalies": int(degraded or 0),
+        # Results written before dynamic levels (fusion before weighted-mean-v3) have none.
+        "detection_levels": {
+            ("unleveled" if key == _NO_KEY else key): count
+            for key, count in _count_map(levels).items()
+        },
+        "detector_means": {
+            "isolation_forest": _mean(if_mean),
+            "autoencoder": _mean(ae_mean),
+            "statistical": _mean(stat_mean),
+            "final": _mean(final_mean),
+        },
+        "anomaly_trend": [
+            {
+                "at": _json_instant(item[0]),
+                "count": int(item[1]),
+                "mean_score": float(item[2]),
+                "max_score": float(item[3]),
+            }
+            for item in anomaly_trend or []
+        ],
+        "top_hosts": [
+            {
+                "host_id": item[0],
+                "anomalies": int(item[1]),
+                "max_score": float(item[2]),
+                "last_at": _json_instant(item[3]),
+            }
+            for item in hosts or []
+        ],
+        "latest_event_at": iso(latest_event),
+        "latest_anomaly_at": iso(latest_anomaly),
         "unavailable_metrics": [
             "events_per_second",
             "false_positive_ratio",
@@ -401,3 +494,78 @@ async def overview(session: AsyncSession, hours: int) -> dict[str, Any]:
             "detector_health",
         ],
     }
+
+
+_NO_KEY = "(none)"
+"""JSON object keys cannot be NULL; a NULL group (no detection level) is keyed by this."""
+
+
+def _scalar(statement: Select[Any]) -> ScalarSelect[Any]:
+    return statement.scalar_subquery()
+
+
+def _counts(
+    column: SQLColumnExpression[Any], where: SQLColumnExpression[bool]
+) -> ScalarSelect[Any]:
+    """``{group: count}`` for one column in the window, as a JSON object (or NULL)."""
+    groups = (
+        select(func.coalesce(column, _NO_KEY).label("key"), func.count().label("n"))
+        .where(where)
+        .group_by(column)
+        .subquery()
+    )
+    return select(func.json_object_agg(groups.c.key, groups.c.n, type_=JSON)).scalar_subquery()
+
+
+def _hourly(
+    at: SQLColumnExpression[datetime],
+    where: SQLColumnExpression[bool],
+    *,
+    score: SQLColumnExpression[float] | None = None,
+) -> ScalarSelect[Any]:
+    """Ordered ``[[hour, count(, mean, max)]]`` buckets, at most 721 (30 days)."""
+    bucket = func.date_trunc(literal_column("'hour'"), at)
+    columns = [bucket.label("at"), func.count().label("n")]
+    if score is not None:
+        columns += [func.avg(score).label("mean"), func.max(score).label("peak")]
+    buckets = select(*columns).where(where).group_by(bucket).order_by(bucket).limit(721).subquery()
+    values = [buckets.c.at, buckets.c.n]
+    if score is not None:
+        values += [buckets.c.mean, buckets.c.peak]
+    ordered = aggregate_order_by(func.json_build_array(*values), buckets.c.at)
+    return select(func.json_agg(ordered, type_=JSON)).scalar_subquery()
+
+
+def _top_hosts(where: SQLColumnExpression[bool]) -> ScalarSelect[Any]:
+    """The five hosts with the most stored detections in the window."""
+    record = AnomalyResultRecord
+    count = func.count()
+    hosts = (
+        select(
+            record.host_id.label("host"),
+            count.label("n"),
+            func.max(record.final_score).label("peak"),
+            func.max(record.created_at).label("last_at"),
+        )
+        .where(where)
+        .group_by(record.host_id)
+        .order_by(count.desc(), record.host_id)
+        .limit(5)
+        .subquery()
+    )
+    row = func.json_build_array(hosts.c.host, hosts.c.n, hosts.c.peak, hosts.c.last_at)
+    ordered = aggregate_order_by(row, hosts.c.n.desc(), hosts.c.host)
+    return select(func.json_agg(ordered, type_=JSON)).scalar_subquery()
+
+
+def _count_map(document: dict[str, Any] | None) -> dict[str, int]:
+    return {str(key): int(value) for key, value in (document or {}).items()}
+
+
+def _json_instant(value: str) -> str | None:
+    """A PostgreSQL JSON timestamp (in the session time zone) as a UTC ISO string."""
+    return iso(datetime.fromisoformat(value))
+
+
+def _mean(value: float | None) -> float | None:
+    return float(value) if value is not None else None

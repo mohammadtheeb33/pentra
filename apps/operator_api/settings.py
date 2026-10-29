@@ -15,6 +15,11 @@ class OperatorApiSettings(ResponseEngineServiceSettings, AuthSettings):
     operator_api_port: int = Field(default=8001, ge=1, le=65535)
     operator_cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     operator_jwks_cache_seconds: int = Field(default=300, ge=30, le=3600)
+    operator_sensor_server_url: str = Field(
+        default="http://127.0.0.1:8000",
+        pattern=r"^https?://[^\s/]+(:[0-9]{1,5})?/?$",
+        description="Ingestion API origin that generated sensor configurations send to.",
+    )
 
     @field_validator("operator_cors_origins")
     @classmethod

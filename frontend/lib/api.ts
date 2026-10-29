@@ -27,9 +27,22 @@ export function queryString(params: Record<string, string | number | boolean | u
   return search.toString();
 }
 
+/** The server's own explanation of a refused request, when it gives a short one. */
+async function failure(response: Response): Promise<string> {
+  const generic = messages[response.status] ?? "Request failed.";
+  if (![404, 409, 422].includes(response.status)) return generic;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string" && body.detail.length <= 300) return body.detail;
+  } catch {
+    // Not JSON: keep the generic message.
+  }
+  return generic;
+}
+
 export async function api<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: object; signal?: AbortSignal } = {},
+  options: { method?: "GET" | "POST"; body?: object; signal?: AbortSignal; text?: boolean } = {},
 ): Promise<T> {
   const { data } = await supabase().auth.getSession();
   const token = data.session?.access_token;
@@ -49,7 +62,8 @@ export async function api<T>(
       signal: timeout.signal,
       cache: "no-store",
     });
-    if (!response.ok) throw new ApiError(response.status, messages[response.status] ?? "Request failed.");
+    if (!response.ok) throw new ApiError(response.status, await failure(response));
+    if (options.text) return (await response.text()) as T;
     return (await response.json()) as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;

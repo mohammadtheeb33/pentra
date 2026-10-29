@@ -20,6 +20,31 @@ then applies the existing `viewer` role. The API uses the disposable
 5. Open <http://127.0.0.1:3000/> and use the email and password in
    `.verification/demo/credentials.txt`.
 
+## Real pipeline data
+
+To see what the running pipeline has stored, start the demo with
+`powershell -File scripts\run_local_dashboard_demo.ps1 -Database configured`.
+The operator API then reads the database configured in `.env` (`SUPABASE_DB_URL`,
+for example the hosted Supabase project the Docker pipeline writes to) instead of
+`adis_test`, in the `development` environment. Authentication, the read-only
+`viewer` role, dry-run and disabled lab mode are unchanged, so the console cannot
+alter anything there. The disposable test container is not needed in this mode.
+Against a distant hosted region expect a few seconds per page.
+
+## Admin role and the control worker
+
+`-Role admin` maps the local account to `admin` (default `viewer`; `analyst` also exists),
+which unlocks connecting networks, training, model activation and service control.
+`-ControlWorker` also starts `python -m apps.control_worker`, which executes those requests
+on this machine (log: `.verification/demo/worker.log`):
+
+```bash
+powershell -File scripts\run_local_dashboard_demo.ps1 -Database configured -Role admin -ControlWorker
+```
+
+These options act on the configured database and this machine's Docker services, so use
+them deliberately; the default viewer demo stays read-only.
+
 The current local account is `demo.viewer@adis.invalid`. It can read the
 dashboard, events, threats and audit history in the disposable database. It
 cannot approve, reject or execute responses. The browser marks the session

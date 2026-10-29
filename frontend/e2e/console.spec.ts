@@ -96,6 +96,38 @@ test("an operator signs in, sees real data on every page and signs out", async (
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test("detections, models and memory read the stored results", async ({ page }) => {
+  await signIn(page, "viewer");
+  await expect(page.getByRole("region", { name: "Security posture" })).toBeVisible();
+  await page.getByRole("link", { name: "Detections", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Fused detection results" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: stack().lab_host }).first()).toBeVisible();
+  await page.getByLabel("Host filter").fill("no-such-host");
+  await expect(page.getByText("No records found")).toBeVisible();
+  await page.getByRole("link", { name: "Immune memory", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Learned behavior memory" })).toBeVisible();
+  await page.getByRole("link", { name: "Models" }).click();
+  await expect(page.getByRole("heading", { name: "Registry versions" })).toBeVisible();
+});
+
+test("control pages are read-only for a viewer, and Arabic switches the console to right-to-left", async ({ page }) => {
+  await signIn(page, "viewer");
+  await page.getByRole("link", { name: "Networks", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Networks & sensors" })).toBeVisible();
+  await expect(page.getByText("Only an admin can connect networks and control sensors.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect a network" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Training", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Data available for training" })).toBeVisible();
+  await expect(page.getByText("Only an admin can start training.")).toBeVisible();
+  await page.getByRole("link", { name: "Operations", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Detection pipeline" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch language" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "العمليات", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "تبديل اللغة" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
 test("empty and error states render", async ({ page }) => {
   await signIn(page, "viewer");
   await page.goto("/events");

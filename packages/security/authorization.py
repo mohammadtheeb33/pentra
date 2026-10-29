@@ -27,9 +27,12 @@ Permission = Literal[
     "responses:execute",
     "alerts:acknowledge",
     "memory:correct",
+    "control:manage",
 ]
 """The bounded vocabulary of permissions. ``memory:correct``: rewrite an immune memory
-aggregate from its evidence (``memory rebuild --apply``, ADIS-P45-008)."""
+aggregate from its evidence (``memory rebuild --apply``, ADIS-P45-008). ``control:manage``:
+request control-plane jobs (training, model activation, service actions, sensors) and
+register monitored networks; a control worker executes them, never the requester."""
 
 ActorType = Literal["system", "operator"]
 
@@ -45,6 +48,7 @@ _ADMIN: Final[frozenset[Permission]] = _ANALYST | {
     "responses:approve_isolation",
     "responses:emergency_rollback",
     "memory:correct",
+    "control:manage",
 }
 
 ROLE_PERMISSIONS: Final[Mapping[Role, frozenset[Permission]]] = MappingProxyType(

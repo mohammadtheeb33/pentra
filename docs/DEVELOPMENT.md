@@ -1262,12 +1262,43 @@ first WebSocket message. The WebSocket URL is derived from `NEXT_PUBLIC_OPERATOR
 The API allows only configured origins for its WebSocket. Read APIs are paginated;
 live events are capped at 100 per poll, and the browser retains at most 500.
 For a release build run `npm run typecheck`, `npm run lint`, `npm run test` and
-`npm run build` in `frontend/`. The console currently shows stored known-threat
-observations, while encounter aggregates and historical best action remain
-unavailable because Phase 5 memory tables/services are absent. See
-[Phase 6 audit](PHASE_6_AUDIT.md) for other acceptance limits.
+`npm run build` in `frontend/`. See [Phase 6 audit](PHASE_6_AUDIT.md) for other
+acceptance limits.
 For a disposable viewer login without a hosted Auth project, see the
 [local dashboard demo](LOCAL_DASHBOARD_DEMO.md).
+
+Read endpoints under `/api/v1/operator` (all paginated reads take `page` and `size`, at
+most 100):
+
+| Endpoint | Returns |
+|---|---|
+| `GET /overview?range_hours=1\|24\|168\|720` | One-statement aggregate of the window: events (by event time) and their hourly trend; threats by severity and open threats; response outcomes; detections (fusion results by processing time) with counts per detection level (`unleveled` = stored before dynamic levels), degraded count, mean detector and final scores, hourly count/mean/max, the five hosts with most detections; and the newest event and detection of all time |
+| `GET /anomalies` | Fused detection results, newest first. Filters: `level` (`none`, `low`, `medium`, `high`, `critical`, `unleveled`), exact `host`, `degraded` |
+| `GET /memory/aggregates` | Phase 5 immune memory per behavior fingerprint: encounter counts, verified samples and successes per containment action, best action, revision. Free-form metadata is omitted |
+| `GET /memory` | Threats flagged `known_threat` |
+| `GET /models` | Registry versions with bounded numeric measurements only (labelled metrics and, for unlabelled detectors, sample count, score mean and p95, threshold and flagged share) |
+
+Control plane ([CONTROL_PLANE.md](CONTROL_PLANE.md)); mutations need `control:manage`
+(admin) and a reason, and only record a request for the control worker:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /control/overview` | Control workers, their host reports (interfaces, services, sensors, safe switches), job counts |
+| `GET /control/jobs`, `GET /control/jobs/{id}` | Jobs with status, result and output tail |
+| `POST /control/jobs` · `POST /control/jobs/{id}/cancel` | Request or cancel a job |
+| `GET /networks`, `GET /networks/{id}` | Monitored networks, with their sensor agent and event counts |
+| `POST /networks` · `POST /networks/{id}/archive|activate` | Register (with authorization) or change status |
+| `GET /networks/{id}/agent-env` | The agent `.env` for a sensor on another host (no token) |
+| `GET /training/data-range` · `POST /training/readiness` | Stored vectors; readiness of a training or baseline request |
+| `GET /models/{id}/events` | A model version's lifecycle journal |
+
+The console is available in English and Arabic (right to left), switched in the top bar or
+in Settings; `frontend/lib/i18n.test.ts` fails when a visible string lacks an Arabic
+translation.
+
+The overview is a single SQL statement on purpose: Supabase's session pooler caps
+clients for the whole pipeline (15 on the current project), so the console must not
+fan out over several connections per page.
 
 ## Phase 7 evaluation
 
