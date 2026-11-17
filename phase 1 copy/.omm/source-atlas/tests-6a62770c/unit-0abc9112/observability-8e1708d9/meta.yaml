@@ -1,0 +1,17 @@
+created: 2026-10-23T19:09:22.318Z
+updated: 2026-10-23T19:09:40.893Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: observability-8e1708d9
+children:
+  - test-asgi-0b83258e
+  - test-context-741737fe
+  - test-formatter-80db5f70
+  - test-health-server-af4d06c6
+  - test-log-extra-keys-3ed6e334
+  - test-logging-config-b43fbe03
+  - test-redaction-64c2cf91
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

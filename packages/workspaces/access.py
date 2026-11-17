@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -167,10 +167,16 @@ async def _create_once(
     insert does nothing and it reads the winner's row.
     """
     conflict = ["created_by"] if kind == "personal" else ["kind"]
+    # The arbiter's predicate is rendered as a literal: with a bound parameter, PostgreSQL's
+    # generic plan (from the sixth execution of the prepared statement on a connection) can
+    # no longer prove it implies the partial index, and the insert fails.
     created: UUID | None = await session.scalar(
         insert(WorkspaceRecord)
         .values(id=uuid7(), name=name, kind=kind, created_by=actor)
-        .on_conflict_do_nothing(index_elements=conflict, index_where=WorkspaceRecord.kind == kind)
+        .on_conflict_do_nothing(
+            index_elements=conflict,
+            index_where=WorkspaceRecord.kind == literal(kind, literal_execute=True),
+        )
         .returning(WorkspaceRecord.id)
     )
     if created is not None:

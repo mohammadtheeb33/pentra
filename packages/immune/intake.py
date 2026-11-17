@@ -6,8 +6,9 @@ A record is accepted only if all of these hold:
 - its ``event_type`` is ``detector.anomaly_fused``, the final Fusion output. Component
   detector scores (``detector.isolation_forest_scored``, ``detector.autoencoder_scored``,
   ``detector.statistical_scored``) are refused wherever they appear;
-- its ``event_version`` is 1 or 2, and the one its result has (2 for a levelled result,
-  fusion ``weighted-mean-v3``; 1 for earlier algorithms);
+- its ``event_version`` is 1, 2 or 3, and the one its result has (3 for a per-network
+  decision, fusion ``weighted-mean-v6``; 2 for a levelled result, ``weighted-mean-v3`` to
+  ``v5``; 1 for earlier algorithms);
 - its payload is a valid :class:`~packages.fusion.contracts.FusionResult`: every score in
   ``[0, 1]`` and finite, the final score consistent with the stored evidence, the
   degradation consistent with the missing detectors, a detection level consistent with
@@ -30,8 +31,9 @@ from packages.kafka import DeserializationError, deserialize_envelope
 FINAL_EVENT_TYPE: Final = "detector.anomaly_fused"
 FINAL_EVENT_VERSION: Final = 1
 """The version of results without a detection level (fusion v1/v2)."""
-FINAL_EVENT_VERSIONS: Final = frozenset({1, 2})
-"""Every accepted version; 2 carries a detection level (fusion ``weighted-mean-v3``)."""
+FINAL_EVENT_VERSIONS: Final = frozenset({1, 2, 3})
+"""Every accepted version; 2 carries a detection level (fusion ``weighted-mean-v3``), 3 the
+network decision (``weighted-mean-v6``: severity, mode and response eligibility)."""
 COMPONENT_EVENT_TYPES: Final = frozenset(
     {
         "detector.isolation_forest_scored",

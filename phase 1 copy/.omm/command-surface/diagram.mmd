@@ -1,0 +1,20 @@
+graph LR
+    agent-cli-874dd64e["python -m apps.agent\napps/agent/__main__.py"]
+    api-cli-5d9573a5["python -m apps.api\napps/api/__main__.py"]
+    normalizer-cli-95fc0407["python -m apps.normalizer\napps/normalizer/__main__.py"]
+    topics-cli-184ff3f8["إنشاء topics\nscripts/kafka_create_topics.py"]
+    schema-cli-57b15ff5["توليد JSON schema\nscripts/generate_event_schemas.py"]
+    lab-cli-6388200c["مختبر البيانات\nscripts/lab_phase1.py"]
+    tests-cli-551be0de["pytest / e2e runner\ntests/e2e/phase1/__main__.py"]
+    settings-752a47c0["load_settings\npackages/config/loader.py"]
+    makefile-b8effe08["Make / Compose / Alembic\nMakefile"]
+    agent-cli-874dd64e -->|"AgentServiceSettings"| settings-752a47c0
+    api-cli-5d9573a5 -->|"ApiServiceSettings"| settings-752a47c0
+    normalizer-cli-95fc0407 -->|"NormalizerServiceSettings"| settings-752a47c0
+    topics-cli-184ff3f8 -->|"Kafka settings"| settings-752a47c0
+    makefile-b8effe08 -->|"kafka-topics"| topics-cli-184ff3f8
+    makefile-b8effe08 -->|"تجديد العقود"| schema-cli-57b15ff5
+    makefile-b8effe08 -->|"اختبارات"| tests-cli-551be0de
+    lab-cli-6388200c -->|"تشغيل وكيل المختبر"| agent-cli-874dd64e
+    classDef entry fill:#89b4fa,stroke:#89b4fa,color:#1e1e2e
+    class agent-cli-874dd64e,api-cli-5d9573a5,normalizer-cli-95fc0407,topics-cli-184ff3f8,schema-cli-57b15ff5,lab-cli-6388200c entry

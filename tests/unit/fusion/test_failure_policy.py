@@ -13,7 +13,9 @@ from apps.detector.fusion import FusionRuntime
 from apps.detector.fusion_metrics import FusionMetrics
 from apps.detector.fusion_pipeline import FusionPipeline
 from apps.detector.interfaces import DetectorRuntime
+from packages.database.repositories.incidents import IncidentInput
 from packages.features import EventFeatureVector
+from packages.features.window_record import AnyFeatureVector
 from packages.fusion.contracts import Contribution, FusionResult, contribution
 from packages.fusion.engine import fuse
 from packages.fusion.errors import (
@@ -176,7 +178,7 @@ class ScriptedStore(MemoryFusionStore):
         self.save_error: Exception | None = None
         self.results: dict[object, StoredAnomaly] = {}
 
-    async def find(self, vector: EventFeatureVector, version: str) -> StoredAnomaly | None:
+    async def find(self, vector: AnyFeatureVector, version: str) -> StoredAnomaly | None:
         self.operations.append("find")
         if self.find_errors:
             error = self.find_errors[0]
@@ -186,7 +188,13 @@ class ScriptedStore(MemoryFusionStore):
         return self.results.get(vector.id)
 
     async def save(
-        self, vector: EventFeatureVector, result: FusionResult, *, producer: str, trace_id: str
+        self,
+        vector: AnyFeatureVector,
+        result: FusionResult,
+        *,
+        producer: str,
+        trace_id: str,
+        incident: IncidentInput | None = None,
     ) -> StoredAnomaly:
         self.operations.append("save")
         if self.save_error is not None:
@@ -303,7 +311,7 @@ async def test_never_committed_source_is_quarantined_and_the_partition_continues
         # The first record's source never commits; the second is scored normally.
         original_find = store.find
 
-        async def find(vector: EventFeatureVector, version: str) -> StoredAnomaly | None:
+        async def find(vector: AnyFeatureVector, version: str) -> StoredAnomaly | None:
             if vector.id != sample(1).id:
                 store.find_errors = []
             return await original_find(vector, version)

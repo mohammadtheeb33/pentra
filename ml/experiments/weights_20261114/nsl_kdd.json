@@ -1,0 +1,33 @@
+{
+  "dataset": "nsl_kdd",
+  "detectors": [
+    "isolation_forest",
+    "autoencoder"
+  ],
+  "select_a_rows": 12555,
+  "select_b_rows": 12642,
+  "fpr_budget": 0.01,
+  "specification": {
+    "weights": {
+      "isolation_forest": 0.4,
+      "autoencoder": 0.4
+    },
+    "recall_b": 0.8125850340136055
+  },
+  "chosen_on_a": {
+    "weights": {
+      "isolation_forest": 0.6,
+      "autoencoder": 0.4
+    },
+    "recall_a": 0.8305403556771546,
+    "recall_b": 0.8210884353741497
+  },
+  "difference_b": {
+    "point": 0.008503401360544172,
+    "interval": [
+      0.0008503401360544505,
+      0.014455782312925214
+    ]
+  },
+  "justified_change": true
+}

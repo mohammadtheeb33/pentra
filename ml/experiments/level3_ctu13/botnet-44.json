@@ -1,0 +1,36 @@
+{
+  "network": "botnet-44",
+  "flows": 4710638,
+  "stride": 236,
+  "skipped_vectors": 0,
+  "invalid_events": 142,
+  "dropped_details": 0,
+  "incomplete_vectors": 0,
+  "unreadable_rows": 0,
+  "feature_seconds": 1196.4,
+  "periods": {
+    "train": [
+      "2011-08-12T15:24:01.186765+00:00",
+      "2011-08-14T00:48:43.814241+00:00"
+    ],
+    "cal": [
+      "2011-08-14T02:08:55.119340+00:00",
+      "2011-08-14T10:50:08.602484+00:00"
+    ],
+    "test": [
+      "2011-08-14T12:10:19.907583+00:00",
+      "2011-08-15T10:13:27.441716+00:00"
+    ]
+  },
+  "arms": {
+    "label_free": {
+      "arm": "label_free",
+      "error": "CalibrationInfeasibleError: no grid point meets every budget; at the strictest point vector shares {'medium': 0.0012165450121654502, 'high': 0.0006082725060827251, 'critical': 0.0} and incidents/day {'medium': 5.525447843603972, 'high': 2.762723921801986, 'critical': 0.0}"
+    },
+    "benign_only": {
+      "arm": "benign_only",
+      "error": "CalibrationInfeasibleError: no grid point meets every budget; at the strictest point vector shares {'medium': 0.0012165450121654502, 'high': 0.0006082725060827251, 'critical': 0.0} and incidents/day {'medium': 5.525447843603972, 'high': 2.762723921801986, 'critical': 0.0}"
+    }
+  },
+  "seconds": 8209.5
+}

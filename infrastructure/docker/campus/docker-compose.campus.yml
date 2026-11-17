@@ -1,0 +1,50 @@
+# ADIS on a campus server (docs/CAMPUS_DEPLOYMENT.md, Step 2.18).
+#
+# Applied on top of the repository's compose file, from the repository root:
+#
+#   docker compose -f docker-compose.yml -f infrastructure/docker/campus/docker-compose.campus.yml \
+#     --profile app up -d
+#
+# What changes compared with the default file:
+#
+# - every ADIS service runs the pinned campus image (adis-python:campus, built with
+#   infrastructure/docker/campus/constraints.txt), so models trained by the control worker
+#   in that image load in fusion;
+# - settings come from infrastructure/docker/campus/campus.env (copied from
+#   campus.env.example and filled on the server; never committed);
+# - the services also join the network of a self-hosted Supabase stack (database, Auth,
+#   Storage) running on the same server, so no data leaves the campus.
+#
+# Paths are relative to the repository root (the first compose file's directory).
+
+x-campus: &campus
+  image: adis-python:campus
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile
+    args:
+      CONSTRAINTS: infrastructure/docker/campus/constraints.txt
+  env_file:
+    - path: infrastructure/docker/campus/campus.env
+      required: true
+  networks: [default, supabase]
+
+services:
+  api:
+    <<: *campus
+  normalizer:
+    <<: *campus
+  feature-generator:
+    <<: *campus
+  fusion:
+    <<: *campus
+  immune-engine:
+    <<: *campus
+  response-engine:
+    <<: *campus
+
+networks:
+  supabase:
+    external: true
+    # The default network of the self-hosted Supabase compose project.
+    name: ${CAMPUS_SUPABASE_NETWORK:-supabase_default}

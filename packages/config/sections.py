@@ -10,7 +10,7 @@ from enum import StrEnum
 from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from itertools import pairwise
 from pathlib import Path
-from typing import Annotated, Final, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -23,11 +23,13 @@ from pydantic import (
     HttpUrl,
     RedisDsn,
     SecretStr,
+    SerializerFunctionWrapHandler,
     TypeAdapter,
     UrlConstraints,
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_serializer,
     model_validator,
 )
 from pydantic_core import PydanticCustomError, Url
@@ -868,8 +870,60 @@ class FeatureGeneratorSettings(ADISSettings):
         "127.0.0.1"
     )
     feature_generator_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9_103
-    feature_generator_feature_set: Literal["1.0", "2.0", "3.0"] = "1.0"
+    feature_generator_feature_set: Literal["1.0", "2.0", "3.0", "4.0"] = "1.0"
     """Feature set of the vectors produced; the active models must be trained on it."""
+    feature_generator_state_max_records: Annotated[int, Field(ge=1_000, le=10_000_000)] = 200_000
+    """Events one (network, host) state holds at most; beyond it the state overflows."""
+    feature_generator_network_max_records: Annotated[int, Field(ge=1_000, le=100_000_000)] = (
+        2_000_000
+    )
+    """Events all states of one network hold at most (one network cannot starve others)."""
+    feature_generator_global_max_records: Annotated[int, Field(ge=1_000, le=500_000_000)] = (
+        5_000_000
+    )
+    """Events all states of the process hold at most."""
+    feature_generator_max_scopes: Annotated[int, Field(ge=10, le=10_000_000)] = 50_000
+    """(network, host) states kept at most; idle ones are dropped first (rebuilt from history)."""
+    feature_generator_rebuild_fraction: Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)] = (
+        0.5
+    )
+    """An overflowed state with no pending event is rebuilt from history once it holds at
+    most this share of its limit (the load fell)."""
+    feature_generator_entity_cadence: Literal["event", "tick", "both"] = "event"
+    """Entity-scoped networks (Step 2.20): ``event`` (one vector of the configured set per
+    flow, as before), ``tick`` (one feature set 5.0 window vector per active entity per
+    tick, on ``adis.features.windows``) or ``both``."""
+    feature_generator_entity_tick_seconds: Annotated[int, Field(ge=10, le=3_600)] = 60
+    """Spacing of the ticks (aligned on the Unix epoch)."""
+    feature_generator_entity_max_records: Annotated[int, Field(ge=1_000, le=10_000_000)] = 100_000
+    """Records one entity's window state holds (an hour of flows, six hours of beaconing
+    candidates); beyond it the windows are incomplete (``window_state_complete = 0``)."""
+    feature_generator_window_max_records: Annotated[
+        int, Field(ge=10_000, le=500_000_000)
+    ] = 10_000_000
+    """Records every entity window state of the process holds together (Step 2.22): about
+    530 bytes each (ml/experiments/sensor_cost.py), so the default is about 5.3 GB. Beyond
+    it records are dropped and windows are incomplete. Size it to an hour of flow views."""
+    feature_generator_window_max_entities: Annotated[int, Field(ge=10, le=10_000_000)] = 50_000
+    """Entity window states held at most; records of further new entities are refused (their
+    stored events rebuild them once there is room)."""
+    feature_generator_profile_retry_seconds: Annotated[
+        float, Field(ge=10, le=86_400, allow_inf_nan=False)
+    ] = 60.0
+    """How long a profile snapshot found missing is remembered before asking again."""
+
+    @model_validator(mode="after")
+    def _feature_generator_limits_nest(self) -> Self:
+        if not (
+            self.feature_generator_state_max_records
+            <= self.feature_generator_network_max_records
+            <= self.feature_generator_global_max_records
+        ):
+            raise ValueError(
+                "FEATURE_GENERATOR_STATE_MAX_RECORDS <= FEATURE_GENERATOR_NETWORK_MAX_RECORDS "
+                "<= FEATURE_GENERATOR_GLOBAL_MAX_RECORDS"
+            )
+        return self
 
     @field_validator("feature_generator_retry_max_backoff_seconds")
     @classmethod
@@ -883,6 +937,187 @@ class FeatureGeneratorSettings(ADISSettings):
                 "must be greater than or equal to FEATURE_GENERATOR_RETRY_INITIAL_BACKOFF_SECONDS",
             )
         return value
+
+
+class DetectionScopeSettings(ADISSettings):
+    """Which network an event's detection state belongs to (docs/PHASE2_DEVELOPMENT_PLAN.md 2.9).
+
+    Detection state is keyed by ``(network_id, host_id)``. An event whose agent is bound to
+    no registered network has no network: in development and test it is detected in the
+    lab scope; in staging and production it is refused (dead-lettered), so telemetry from
+    an unknown source never shares a baseline or a model with a customer's network.
+    """
+
+    detection_unscoped_policy: Literal["lab", "reject"] | None = None
+    """``None`` resolves by environment: ``lab`` in development and test, else ``reject``."""
+    detection_network_cache_seconds: Annotated[
+        float, Field(ge=0, le=3_600, allow_inf_nan=False)
+    ] = 30.0
+    """How long an agent bound to no network is remembered as unbound. Bindings themselves
+    are immutable (trigger ``guard_network_agent``) and cached for the process lifetime."""
+
+    @model_validator(mode="after")
+    def _lab_scope_only_in_development(self) -> Self:
+        environment = getattr(self, "app_env", None)
+        if (
+            self.detection_unscoped_policy == "lab"
+            and isinstance(environment, Environment)
+            and not environment.allows_development_defaults
+        ):
+            raise ValueError(
+                "DETECTION_UNSCOPED_POLICY=lab is only allowed in development and test: "
+                "in staging and production every event must come from a registered network"
+            )
+        return self
+
+    def unscoped_policy(self) -> Literal["lab", "reject"]:
+        """The effective policy for events that belong to no network."""
+        if self.detection_unscoped_policy is not None:
+            return self.detection_unscoped_policy
+        environment = getattr(self, "app_env", None)
+        if isinstance(environment, Environment) and not environment.allows_development_defaults:
+            return "reject"
+        return "lab"
+
+
+class DetectionLifecycleSettings(ADISSettings):
+    """A network's learning lifecycle (docs/PHASE2_DEVELOPMENT_PLAN.md Step 2.12).
+
+    Durations of the training job's partitions, the stop conditions of the clean-data
+    selection, the alert budgets and gate designs of the pre-registration (§2, §3; the
+    designs are checked against the budgets when a TEST period starts), the calibration
+    targets derived from them, and post-enforcement monitoring. Nothing here promotes a
+    network: ``DETECTION_AUTO_DEMOTE`` only ever returns an enforcing network to shadow.
+    """
+
+    detection_train_days: Annotated[float, Field(ge=7, le=90, allow_inf_nan=False)] = 7.0
+    """TRAIN length: a full week, so every weekday and hour is covered."""
+    detection_validation_days: Annotated[float, Field(gt=0, le=30, allow_inf_nan=False)] = 1.0
+    detection_holdout_days: Annotated[float, Field(gt=0, le=30, allow_inf_nan=False)] = 1.0
+    """The trainers' held-out partition (reported metrics only), one embargo after VAL."""
+    detection_calibration_min_days: Annotated[float, Field(ge=1, le=30, allow_inf_nan=False)] = 2.0
+    detection_embargo_seconds: Annotated[
+        float, Field(ge=300, le=7 * 86_400, allow_inf_nan=False)
+    ] = 86_400.0
+    """Gap between periods: the longest feature look-back (one day)."""
+    detection_max_excluded_share: Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)] = 0.2
+    detection_max_slot_loss: Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)] = 0.5
+    detection_max_host_loss: Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)] = 0.5
+    detection_max_rule_share: Annotated[float, Field(gt=0, lt=1, allow_inf_nan=False)] = 0.05
+    detection_incident_budget_medium: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 5.0
+    """Medium-or-higher false incidents per day on a presumed-clean period."""
+    detection_incident_budget_high: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 1.0
+    detection_incident_budget_critical_per_week: Annotated[
+        float, Field(gt=0, allow_inf_nan=False)
+    ] = 1.0
+    detection_vector_budget_medium: Annotated[float, Field(gt=0, lt=0.05, allow_inf_nan=False)] = (
+        0.01
+    )
+    detection_vector_budget_high: Annotated[float, Field(gt=0, lt=0.05, allow_inf_nan=False)] = (
+        0.001
+    )
+    detection_gate_medium_days: Annotated[int, Field(ge=1, le=365)] = 3
+    detection_gate_medium_max_incidents: Annotated[int, Field(ge=0, le=100)] = 8
+    detection_gate_high_days: Annotated[int, Field(ge=1, le=365)] = 5
+    detection_gate_high_max_incidents: Annotated[int, Field(ge=0, le=100)] = 1
+    detection_gate_critical_days: Annotated[int, Field(ge=1, le=365)] = 21
+    detection_gate_critical_max_incidents: Annotated[int, Field(ge=0, le=100)] = 0
+    detection_calibration_vector_margin: Annotated[
+        float, Field(gt=0, le=1, allow_inf_nan=False)
+    ] = 0.5
+    """Calibration targets this share of the vector budgets, so the TEST bound can pass."""
+    detection_calibration_max_incomplete_share: Annotated[
+        float, Field(ge=0, lt=1, allow_inf_nan=False)
+    ] = 0.01
+    """Calibration refuses a period with more incomplete (overflowed) vectors than this."""
+    detection_test_min_coverage: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 0.9
+    """A gate fails when results cover fewer of its hours (an outage is not zero incidents)."""
+    detection_monitor_interval_seconds: Annotated[
+        float, Field(ge=3_600, le=7 * 86_400, allow_inf_nan=False)
+    ] = 86_400.0
+    detection_monitor_window_days: Annotated[int, Field(ge=1, le=60)] = 14
+    detection_monitor_sustained_days: Annotated[int, Field(ge=1, le=30)] = 3
+    detection_auto_demote: bool = False
+    """Return an enforcing network to shadow after a sustained budget excess (demotion only)."""
+    detection_role_min_entities: Annotated[int, Field(ge=1, le=100_000)] = 10
+    """Feature set 5.0 (Step 2.21-a): a role with fewer clean entities uses the network's models."""
+    detection_role_min_vectors: Annotated[int, Field(ge=100, le=10_000_000)] = 20_000
+    """A role with fewer clean TRAIN windows uses the network's models."""
+
+
+class RetentionSettings(ADISSettings):
+    """Retention of the high-volume detection tables (docs/PHASE2_DEVELOPMENT_PLAN.md 2.18-c).
+
+    A pass deletes, oldest first and in batches, rows of ``anomaly_results``,
+    ``feature_vectors`` and ``security_events`` that are older than their period, that no
+    row of any table refers to (foreign keys are read from the catalog, so a reference
+    added later is honoured without a code change), and that no open detection cycle of
+    their network still needs. Off by default; the scheduled pass is a dry run unless
+    ``RETENTION_DRY_RUN`` is false. Threats, responses and memory are never pruned here.
+    """
+
+    retention_enabled: bool = False
+    """Queue a ``retention_run`` job every ``RETENTION_INTERVAL_SECONDS``."""
+    retention_dry_run: bool = True
+    """The scheduled pass only counts what it would delete."""
+    retention_raw_events_days: Annotated[int, Field(ge=7, le=3_650)] = 30
+    retention_vectors_days: Annotated[int, Field(ge=7, le=3_650)] = 90
+    retention_results_days: Annotated[int, Field(ge=7, le=3_650)] = 365
+    retention_batch_rows: Annotated[int, Field(ge=100, le=100_000)] = 10_000
+    retention_max_seconds: Annotated[float, Field(ge=10, le=86_400, allow_inf_nan=False)] = 1_800.0
+    """A pass stops after this long and resumes at the next one."""
+    retention_interval_seconds: Annotated[
+        float, Field(ge=3_600, le=7 * 86_400, allow_inf_nan=False)
+    ] = 86_400.0
+
+
+class ProfileSettings(ADISSettings):
+    """Daily entity profiles (feature set 5.0 novelty, docs/PHASE2_UNIVERSITY_PLAN.md 2.20-d).
+
+    The control worker queues a ``build_profiles`` job for every entity-scoped network
+    once a day has closed (its receipt grace over). The profile rules themselves (days,
+    caps, cut-over) are part of the feature contract, not settings.
+    """
+
+    profiles_schedule_enabled: bool = True
+    """Queue the closed day's ``build_profiles`` jobs automatically."""
+    profiles_schedule_interval_seconds: Annotated[
+        float, Field(ge=60, le=86_400, allow_inf_nan=False)
+    ] = 600.0
+    """How often the worker checks for days to build."""
+
+
+class SensorHealthSettings(ADISSettings):
+    """Sensor gaps of entity-scoped networks (Step 2.21-f, packages/database/detection_context.py).
+
+    The control worker opens a ``SILENT`` gap when a network's newest event is older than
+    ``sensor_silent_seconds`` and closes it when events arrive again; training, calibration
+    and the test gates leave gaps out.
+    """
+
+    sensor_health_enabled: bool = True
+    sensor_silent_seconds: Annotated[float, Field(ge=60, le=86_400, allow_inf_nan=False)] = 300.0
+    sensor_health_interval_seconds: Annotated[
+        float, Field(ge=10, le=3_600, allow_inf_nan=False)
+    ] = 60.0
+
+
+class KnownThreatSettings(ADISSettings):
+    """The known-threat layer of a network (docs/PHASE2_DEVELOPMENT_PLAN.md Step 2.13).
+
+    Label weights and eligibility thresholds frozen in pre-registration annex F. Below
+    eligibility the known-threat model is shadow evidence: recorded, never raising a level.
+    """
+
+    known_synthetic_label_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.5
+    known_weak_label_weight: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.0
+    """Unreviewed danger-rule hits; 0 keeps them out of training (they are not positives)."""
+    known_presumed_benign_weight: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 1.0
+    known_threat_fpr_max: Annotated[float, Field(gt=0, lt=0.05, allow_inf_nan=False)] = 0.005
+    known_threat_min_confirmed: Annotated[int, Field(ge=1, le=100_000)] = 20
+    known_threat_min_test_confirmed: Annotated[int, Field(ge=1, le=100_000)] = 5
+    known_threat_min_added_share: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = 0.1
+    """Share of TEST confirmed attacks the model finds that no danger rule fires on."""
 
 
 class DetectorSettings(ADISSettings):
@@ -944,6 +1179,41 @@ class StatisticalSettings(StatisticalGroupSettings):
         if isinstance(threshold, float | int) and value <= threshold:
             raise ValueError("must exceed STATISTICAL_Z_THRESHOLD")
         return value
+
+
+class SeasonalSettings(ADISSettings):
+    """``entity-seasonal-v1``, the statistics of feature set 5.0 windows (Step 2.21-b).
+
+    An entity's window is compared with its own complete windows within the margin of the
+    same time in each of the last ``weeks`` weeks (packages/statistical/seasonal.py).
+    Floors are wider than the per-event detector's: one address's minute-to-minute
+    traffic varies more than a host's five-minute totals.
+    """
+
+    statistical_season_weeks: Annotated[int, Field(ge=1, le=12)] = 4
+    statistical_season_margin_minutes: Annotated[int, Field(ge=1, le=180)] = 60
+    statistical_season_min_history: Annotated[int, Field(ge=3, le=2048)] = 30
+    statistical_season_max_samples: Annotated[int, Field(ge=3, le=2048)] = 512
+    statistical_season_z_threshold: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] = 3.0
+    statistical_season_z_saturation: Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)] = (
+        10.0
+    )
+    statistical_season_min_scale: Annotated[float, Field(gt=0, le=1e12, allow_inf_nan=False)] = 3.0
+    statistical_season_min_byte_scale: Annotated[
+        float, Field(gt=0, le=1e12, allow_inf_nan=False)
+    ] = 65_536.0
+    statistical_season_relative_scale: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] = (
+        0.25
+    )
+    statistical_season_top_features: Annotated[int, Field(ge=1, le=12)] = 3
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.statistical_season_max_samples < self.statistical_season_min_history:
+            raise ValueError("STATISTICAL_SEASON_MAX_SAMPLES must be at least the minimum history")
+        if self.statistical_season_z_saturation <= self.statistical_season_z_threshold:
+            raise ValueError("STATISTICAL_SEASON_Z_SATURATION must exceed the threshold")
+        return self
 
 
 class AutoencoderSettings(ADISSettings):
@@ -1041,6 +1311,10 @@ DangerSignal = Literal[
     "PASSWORD_SPRAY",
     "EXFILTRATION",
     "CONNECTION_FLOOD",
+    "BEACONING",
+    "DNS_TUNNEL",
+    "LATERAL_MOVEMENT",
+    "NEW_EXPOSED_SERVICE",
 ]
 
 
@@ -1052,6 +1326,12 @@ class DangerRuleSettings(BaseModel):
     ``medium``). ``max_mean_connection_bytes`` additionally requires the host's average
     bytes per connection (sent + received, 5 minutes) to be at most that value: scans
     and sweeps open many nearly empty connections, ordinary browsing does not.
+
+    Step 2.21-c (feature set 5.0): ``and_feature``/``and_min`` add a second condition (the
+    rule fires only when that feature is at least ``and_min``), and an ``evidence_only``
+    rule is evidence for corroboration and accumulated risk without raising the level by
+    itself (its score does not enter the danger score). Fields left at their defaults are
+    not serialized, so the policies and versions of earlier rules are unchanged.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -1061,12 +1341,27 @@ class DangerRuleSettings(BaseModel):
     high: Annotated[float, Field(gt=0, allow_inf_nan=False)]
     critical: Annotated[float, Field(gt=0, allow_inf_nan=False)]
     max_mean_connection_bytes: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
+    and_feature: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")] | None = None
+    and_min: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None = None
+    evidence_only: bool = False
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if not self.medium < self.high < self.critical:
             raise ValueError("danger rule values must increase: medium < high < critical")
+        if (self.and_feature is None) != (self.and_min is None):
+            raise ValueError("a second danger condition needs both and_feature and and_min")
         return self
+
+    @model_serializer(mode="wrap")
+    def _without_new_defaults(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        for name in ("and_feature", "and_min"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        if not data.get("evidence_only", False):
+            data.pop("evidence_only", None)
+        return data
 
 
 DEFAULT_DANGER_RULES: Final[tuple[DangerRuleSettings, ...]] = (
@@ -1132,6 +1427,110 @@ DEFAULT_DANGER_RULES: Final[tuple[DangerRuleSettings, ...]] = (
 (docs/PHASE2_REMEDIATION_20261027_AR.md); brute force follows pentra.pdf ("detect after
 5 attempts"). Rules whose feature the vector's feature set lacks are skipped."""
 
+DEFAULT_WINDOW_DANGER_RULES: Final[tuple[DangerRuleSettings, ...]] = (
+    # Scan shape of one entity (feature set 5.0): many services on one peer (vertical) or
+    # many peers on one service (horizontal), mostly unanswered; very wide shapes fire
+    # without the failure condition, as the host-level rules' unconditional tiers do.
+    DangerRuleSettings(
+        signal="PORT_SCAN",
+        feature="out_max_ports_per_peer_5m",
+        medium=50,
+        high=150,
+        critical=500,
+        and_feature="out_failed_ratio_5m",
+        and_min=0.5,
+    ),
+    DangerRuleSettings(
+        signal="PORT_SCAN",
+        feature="out_max_ports_per_peer_5m",
+        medium=120,
+        high=300,
+        critical=1_000,
+    ),
+    DangerRuleSettings(
+        signal="HOST_SWEEP",
+        feature="out_max_peers_per_port_5m",
+        medium=50,
+        high=150,
+        critical=400,
+        and_feature="out_failed_ratio_5m",
+        and_min=0.5,
+    ),
+    DangerRuleSettings(
+        signal="HOST_SWEEP", feature="out_max_peers_per_port_5m", medium=150, high=300, critical=600
+    ),
+    DangerRuleSettings(
+        signal="INBOUND_SCAN",
+        feature="in_ports_5m",
+        medium=30,
+        high=100,
+        critical=300,
+        and_feature="in_external_sources_5m",
+        and_min=1,
+    ),
+    DangerRuleSettings(
+        signal="EXFILTRATION",
+        feature="out_external_bytes_5m",
+        medium=100_000_000,
+        high=300_000_000,
+        critical=1_000_000_000,
+    ),
+    DangerRuleSettings(
+        signal="EXFILTRATION",
+        feature="out_external_bytes_1h",
+        medium=1_000_000_000,
+        high=3_000_000_000,
+        critical=10_000_000_000,
+    ),
+    DangerRuleSettings(
+        signal="CONNECTION_FLOOD", feature="out_flows_1m", medium=1_000, high=5_000, critical=20_000
+    ),
+    # Evidence only until a network's calibration validates them (Step 2.21-c): each is
+    # also how ordinary software behaves somewhere (update checks, resolvers, admin hosts).
+    DangerRuleSettings(
+        signal="BEACONING",
+        feature="beacon_score_6h",
+        medium=0.7,
+        high=0.85,
+        critical=0.95,
+        and_feature="beacon_candidates_6h",
+        and_min=1,
+        evidence_only=True,
+    ),
+    DangerRuleSettings(
+        signal="DNS_TUNNEL",
+        feature="dns_bytes_out_1h",
+        medium=10_000_000,
+        high=50_000_000,
+        critical=200_000_000,
+        evidence_only=True,
+    ),
+    DangerRuleSettings(
+        signal="LATERAL_MOVEMENT",
+        feature="out_admin_peers_1h",
+        medium=10,
+        high=30,
+        critical=100,
+        and_feature="new_peers_1h",
+        and_min=5,
+        evidence_only=True,
+    ),
+    DangerRuleSettings(
+        signal="NEW_EXPOSED_SERVICE",
+        feature="new_listening_ports_1h",
+        medium=1,
+        high=3,
+        critical=10,
+        and_feature="in_external_sources_5m",
+        and_min=1,
+        evidence_only=True,
+    ),
+)
+"""Danger rules over feature set 5.0 entity windows (Step 2.21-c, docs/PHASE2_UNIVERSITY_PLAN.md).
+Initial values: the host-level rules' bounds where the feature has the same meaning per
+entity, an hour's external volume ten times the five minutes'. They are settings, to be
+confirmed, raised or lowered per network by its calibration."""
+
 
 class FusionSettings(DetectionLevelSettings):
     """Versioned fusion policy; strict availability is the safe default.
@@ -1145,9 +1544,24 @@ class FusionSettings(DetectionLevelSettings):
     """
 
     fusion_algorithm: Literal[
-        "weighted-mean-v2", "weighted-mean-v3", "weighted-mean-v4", "weighted-mean-v5"
+        "weighted-mean-v2",
+        "weighted-mean-v3",
+        "weighted-mean-v4",
+        "weighted-mean-v5",
+        "weighted-mean-v6",
+        "weighted-mean-v7",
     ] = "weighted-mean-v4"
     fusion_danger_rules: tuple[DangerRuleSettings, ...] = DEFAULT_DANGER_RULES
+    fusion_input: Literal["events", "windows"] = "events"
+    """What the worker decides: per-event vectors (``adis.features``, as before) or the
+    feature set 5.0 entity windows (``adis.features.windows``, Step 2.21; ``weighted-mean-v7``
+    only). A deployment runs one fusion worker per input, each with its own consumer group."""
+    fusion_window_danger_rules: tuple[DangerRuleSettings, ...] = DEFAULT_WINDOW_DANGER_RULES
+    """``FUSION_INPUT=windows``: the danger rules over feature set 5.0."""
+    fusion_context_refresh_seconds: Annotated[float, Field(ge=1, le=3_600, allow_inf_nan=False)] = (
+        30.0
+    )
+    """``weighted-mean-v7``: how often a network's detection context entries are re-read."""
     fusion_novelty_baseline_path: Annotated[Path, BeforeValidator(_blank_to_none)] | None = None
     """``weighted-mean-v5`` only: the clean baseline JSON (``ml/training/novelty_baseline``)."""
     fusion_novelty_baseline_sha256: (
@@ -1162,6 +1576,38 @@ class FusionSettings(DetectionLevelSettings):
     fusion_mode: Literal["strict", "degraded"] = "strict"
     fusion_policy_revision: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "v1"
     fusion_high_score: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)] = 0.7
+    fusion_critical_gate: Literal["staged", "required"] = "staged"
+    """``weighted-mean-v6``: before a network's critical gate passed, ``staged`` enforces with
+    critical results published as critical but restricted; ``required`` stays in shadow."""
+    fusion_surge_max_level: Literal["low", "medium"] = "low"
+    """``weighted-mean-v6``: the highest level ingest-surge evidence alone can reach."""
+    fusion_corroboration_k: Annotated[int, Field(ge=1, le=64)] = 3
+    """``weighted-mean-v7``: a class alerting alone needs ``k`` of the entity's last ``n``
+    windows at medium or above (packages/fusion/corroboration.py)."""
+    fusion_corroboration_n: Annotated[int, Field(ge=1, le=64)] = 5
+    fusion_risk_half_life_hours: Annotated[float, Field(gt=0, le=24, allow_inf_nan=False)] = 6.0
+    """``weighted-mean-v7``: half life of accumulated risk."""
+    fusion_risk_class_cap: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)] = 2.0
+    """``weighted-mean-v7``: the most one evidence class adds to an entity's risk in a day."""
+    fusion_risk_medium: Annotated[float, Field(gt=0, le=1_000, allow_inf_nan=False)] = 3.0
+    fusion_risk_high: Annotated[float, Field(gt=0, le=1_000, allow_inf_nan=False)] = 6.0
+    """``weighted-mean-v7``: accumulated risk raising a decision to medium and to high (at
+    calibration scale 0; scale 1 multiplies them by ``FUSION_RISK_SCALE_MAX``)."""
+    fusion_risk_scale_max: Annotated[float, Field(ge=1, le=100, allow_inf_nan=False)] = 3.0
+    fusion_corroboration_history: Annotated[int, Field(ge=1, le=2_048)] = 512
+    """``weighted-mean-v7``: earlier windows of the entity read per decision (within a day)."""
+    fusion_model_refresh_seconds: Annotated[float, Field(ge=1, le=3_600, allow_inf_nan=False)] = (
+        30.0
+    )
+    """``weighted-mean-v6``: how often a network's active bundle and mode are re-read."""
+    fusion_network_cache_size: Annotated[int, Field(ge=1, le=10_000)] = 64
+    fusion_incident_merge_gap_seconds: Annotated[int, Field(ge=60, le=86_400)] = 900
+    """``weighted-mean-v6``: a result this long after an incident's last one starts another."""
+    fusion_activity_merge_gap_seconds: Annotated[int, Field(ge=60, le=86_400)] = 600
+    """``weighted-mean-v6``: the same for one behavior class within an incident."""
+    fusion_incident_max_duration_seconds: Annotated[int, Field(ge=3_600, le=7 * 86_400)] = 86_400
+    """``weighted-mean-v6``: an incident or activity longer than this continues in a new one."""
+    """``weighted-mean-v6``: networks whose detector bundles stay loaded."""
     fusion_consumer_group: Annotated[str, Field(pattern=_IDENTIFIER_PATTERN)] = "adis-fusion"
     fusion_health_port: Annotated[int, Field(ge=0, le=65_535)] = 9107
     fusion_max_transient_attempts: Annotated[int, Field(ge=1, le=10_000)] = 30
@@ -1199,6 +1645,12 @@ class FusionSettings(DetectionLevelSettings):
                 )
         elif pinned != (None, None):
             raise ValueError("a novelty baseline is only used by weighted-mean-v5")
+        if self.fusion_corroboration_k > self.fusion_corroboration_n:
+            raise ValueError("FUSION_CORROBORATION_K must not exceed FUSION_CORROBORATION_N")
+        if self.fusion_risk_medium >= self.fusion_risk_high:
+            raise ValueError("FUSION_RISK_MEDIUM must be below FUSION_RISK_HIGH")
+        if self.fusion_input == "windows" and self.fusion_algorithm != "weighted-mean-v7":
+            raise ValueError("FUSION_INPUT=windows needs FUSION_ALGORITHM=weighted-mean-v7")
         return self
 
 
@@ -1604,8 +2056,10 @@ SETTINGS_SECTIONS: Final[tuple[type[ADISSettings], ...]] = (
     AgentSettings,
     NormalizerSettings,
     FeatureGeneratorSettings,
+    DetectionScopeSettings,
     DetectorSettings,
     StatisticalSettings,
+    SeasonalSettings,
     AutoencoderSettings,
     DetectionLevelSettings,
     FusionSettings,

@@ -12,10 +12,10 @@ from apps.detector.metrics import DetectorMetrics
 from packages.autoencoder.artifacts import deserialize_model
 from packages.autoencoder.model import AutoencoderModel
 from packages.autoencoder.result import AEInferenceResult
-from packages.detection.preprocessing import validate_record
-from packages.features import EventFeatureVector
+from packages.detection.preprocessing import model_input, validate_any
+from packages.features.window_record import AnyFeatureVector
 from packages.model_registry.domain import ModelVersion
-from packages.model_registry.service import ModelRegistry
+from packages.model_registry.service import ModelRegistry, ResolvedArtifact
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +70,21 @@ class AutoencoderRuntime:
         resolved = await registry.resolve_active_artifact(
             "autoencoder", model_name=model_name, expected_version=expected_version
         )
+        return await cls.load_resolved(
+            resolved, device=device, batch_size=batch_size, metrics=metrics, log_events=log_events
+        )
+
+    @classmethod
+    async def load_resolved(
+        cls,
+        resolved: ResolvedArtifact,
+        *,
+        device: str = "cpu",
+        batch_size: int = 256,
+        metrics: AutoencoderMetrics | None = None,
+        log_events: bool = True,
+    ) -> Self:
+        """Cache the model of an artifact the registry already verified (a bundle member)."""
         model = await asyncio.to_thread(
             deserialize_model,
             resolved.data,
@@ -82,7 +97,7 @@ class AutoencoderRuntime:
             extra={
                 "action": "autoencoder_registry_model_loaded",
                 "model_type": "autoencoder",
-                "model_name": model_name,
+                "model_name": resolved.entry.model_name,
                 "model_version": resolved.entry.version,
                 "registry_version_id": str(resolved.entry.id),
                 "device": device,
@@ -90,12 +105,15 @@ class AutoencoderRuntime:
         )
         return cls(model, metrics=metrics, registry_entry=resolved.entry, log_events=log_events)
 
-    def detect(self, record: EventFeatureVector) -> AEInferenceResult:
-        """Validate canonical input, score with cached state and record value-free telemetry."""
+    def detect(self, record: AnyFeatureVector) -> AEInferenceResult:
+        """Validate canonical input, score with cached state and record value-free telemetry.
+
+        An entity window (feature set 5.0) needs a model trained on windows.
+        """
         started = time.perf_counter()
         try:
-            current = validate_record(record)
-            score = self._model.score(current.to_vector())
+            current = validate_any(record)
+            score = self._model.score(model_input(current))
             result = AEInferenceResult(
                 feature_vector_id=current.id,
                 event_id=current.event_id,
@@ -137,7 +155,7 @@ class AutoencoderRuntime:
             )
         return result
 
-    async def detect_async(self, record: EventFeatureVector) -> AEInferenceResult:
+    async def detect_async(self, record: AnyFeatureVector) -> AEInferenceResult:
         """Keep CPU/device execution off the Kafka event loop."""
         return await asyncio.to_thread(self.detect, record)
 

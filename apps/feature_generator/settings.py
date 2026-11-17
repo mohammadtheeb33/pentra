@@ -1,10 +1,16 @@
 """Configuration of the feature generator service."""
 
-from packages.config import AppSettings, DatabaseSettings, FeatureGeneratorSettings, KafkaSettings
+from packages.config import (
+    AppSettings,
+    DatabaseSettings,
+    DetectionScopeSettings,
+    FeatureGeneratorSettings,
+    KafkaSettings,
+)
 
 
 class FeatureGeneratorServiceSettings(
-    AppSettings, KafkaSettings, DatabaseSettings, FeatureGeneratorSettings
+    AppSettings, KafkaSettings, DatabaseSettings, FeatureGeneratorSettings, DetectionScopeSettings
 ):
     """Settings the feature generator loads: application, Kafka, database and its own.
 

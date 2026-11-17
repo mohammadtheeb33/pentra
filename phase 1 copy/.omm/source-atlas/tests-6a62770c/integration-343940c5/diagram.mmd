@@ -1,0 +1,9 @@
+graph LR
+    api-bb0ac375["api\ntests/integration/api/"]
+    database-2841bd76["database\ntests/integration/database/"]
+    kafka-6a7e753c["kafka\ntests/integration/kafka/"]
+    normalizer-9d20743d["normalizer\ntests/integration/normalizer/"]
+    redis-3036b35d["redis\ntests/integration/redis/"]
+    api-bb0ac375 -->|"import"| kafka-6a7e753c
+    normalizer-9d20743d -->|"import"| database-2841bd76
+    normalizer-9d20743d -->|"import"| kafka-6a7e753c

@@ -5,7 +5,9 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from packages.features import EventFeatureVector
+from packages.features.window_record import EntityWindowVector
 from packages.kafka import FEATURE_VECTORS_TOPIC, KafkaProducer
+from packages.kafka.topics import FEATURE_WINDOWS_TOPIC
 
 
 class FeatureVectorPublisher(Protocol):
@@ -43,6 +45,42 @@ class KafkaFeatureVectorPublisher:
                     self._producer.publish(
                         FEATURE_VECTORS_TOPIC,
                         vector.to_envelope(producer=self._producer_name, trace_id=trace_id),
+                        key=vector.host_id,
+                    )
+                )
+
+
+class WindowVectorPublisher(Protocol):
+    """Durably publishes entity window vectors, or raises."""
+
+    async def publish(self, vectors: Sequence[EntityWindowVector]) -> None:
+        """Publish ``vectors`` and wait for the broker acknowledgements."""
+        ...
+
+
+class KafkaWindowVectorPublisher:
+    """Publishes entity window vectors to ``adis.features.windows``, keyed by entity.
+
+    Each vector starts its own trace (its id): a window summarizes many events.
+    """
+
+    def __init__(
+        self, producer: KafkaProducer, *, producer_name: str, timeout_seconds: float
+    ) -> None:
+        self._producer = producer
+        self._producer_name = producer_name
+        self._timeout_seconds = timeout_seconds
+
+    async def publish(self, vectors: Sequence[EntityWindowVector]) -> None:
+        """Publish ``vectors`` concurrently so the producer can batch them."""
+        if not vectors:
+            return
+        async with asyncio.timeout(self._timeout_seconds), asyncio.TaskGroup() as group:
+            for vector in vectors:
+                group.create_task(
+                    self._producer.publish(
+                        FEATURE_WINDOWS_TOPIC,
+                        vector.to_envelope(producer=self._producer_name, trace_id=vector.id.hex),
                         key=vector.host_id,
                     )
                 )

@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:31.071Z
+updated: 2026-10-23T19:08:33.803Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: apps-2e22f74c
+children:
+  - agent-a9744724
+  - api-19055a76
+  - normalizer-ddfffb32
+  - package-init-73bc9938
+parentPath: []

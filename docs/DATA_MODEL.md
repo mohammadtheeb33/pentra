@@ -33,12 +33,13 @@ Supabase PostgreSQL is the ADIS source of truth. All ADIS tables live in the pri
 |---|---|
 | `id` | UUIDv7 application primary key |
 | `model_type`, `model_name`, `version` | Validated names; unique tuple; immutable identity |
+| `network_id` | The network the version is trained for (NULL: the lab); part of the immutable identity (migration `4d7e2a9c1b58`) |
 | `artifact_bucket`, `artifact_path`, `artifact_checksum` | Nullable before artifact registration; all present together afterward; SHA-256 is 64 lowercase hex characters |
 | `feature_schema_version`, `preprocessing_version` | Required compatibility identities |
 | `training_dataset`, `hyperparameters`, `metadata`, `metrics` | Required JSONB objects |
 | `training_started_at`, `training_completed_at` | Aware UTC timestamps; completion is nullable until artifact registration and cannot precede start |
 | `status` | CHECK: training, candidate, active, retired, failed |
-| `is_active` | Must equal `(status = 'active')`; partial unique index on active `model_type` |
+| `is_active` | Must equal `(status = 'active')`; partial unique index `uq_model_versions_active_scope` on active `(model_type, network)`, the lab counting as one network |
 | `validated_at`, `activated_at` | Validation required for candidate/active/retired; activation time records latest promotion |
 | `created_at`, `updated_at` | Server timestamps; trigger updates `updated_at` on mutation |
 
@@ -52,6 +53,72 @@ index. No cascading history deletion or implicit newest-version selection is per
 in the same transaction as changes; a trigger rejects updates/deletes. Both tables have
 RLS with no Data API policies. Artifact objects live in private Supabase Storage, not in
 PostgreSQL. The Storage bucket/policy migration is separate from Alembic.
+
+### Network scope and detector bundles (Step 2.9, migration `4d7e2a9c1b58`)
+
+Detection state is keyed by `(network_id, host_id)`; NULL is the lab.
+
+| Table / column | Rule |
+|---|---|
+| `feature_vectors.network_id` | The network of the vector's event, written by the feature generator; index `(network_id, host_id, window_end)` |
+| `anomaly_results.network_id` | Copied from the result's feature vector on insert (trigger `assign_anomaly_network`); index `(network_id, host_id, created_at)` |
+| `network_profiles.agent_id` | Immutable once set (trigger `guard_network_agent`) |
+| `network_profiles.detection_mode` | `learning` (default), `shadow`, `enforcing` |
+| `detector_bundles` | Immutable set of one network's versions: Isolation Forest and Autoencoder (required), novelty baseline, known-threat model, fusion calibration (optional). Id derived from the content. Trigger `guard_detector_bundle` refuses updates, deletes, and members that are not validated versions of their family and of the bundle's network |
+| `network_active_bundles` | At most one row per network; composite foreign key `(bundle_id, network_id)` → `detector_bundles (id, network_id)`, so a network can only decide with one of its own bundles |
+| `network_detection_events` | Append-only journal of bundle activations and mode changes (actor, reason, details) |
+
+The migration backfills `feature_vectors.network_id` from the events and
+`anomaly_results.network_id` from the vectors (the immutability trigger is disabled for
+that update only, inside the migration's transaction).
+
+### Entity scope (Step 2.19, migration `b5d2e8f1c637`)
+
+| Table / column | Rule |
+|---|---|
+| `network_profiles.scope_mode` | `host` (default; every network created before) or `entity`: detection keyed by each internal address of `cidrs` (OD-50). In entity scope the vectors' and results' `host_id` is `ip:<address>`; the stored events keep the exporter as their host |
+| `ix_security_events_network_id_src_ip_received_at`, `..._dst_ip_...` | `(network_id, src_ip|dst_ip, received_at) WHERE network_id IS NOT NULL AND … IS NOT NULL`: an entity's history |
+
+Downgrading refuses while a network uses `entity`.
+
+### Entity windows and profiles (Step 2.20, migration `c7e4a9d2f851`)
+
+| Table / column | Rule |
+|---|---|
+| `feature_vectors.window_trigger` | NULL for a per-event vector; `tick` (or, reserved, `burst`) for a feature set 5.0 window vector. Window rows: `event_id` is the anchor (it may repeat), `host_id` the entity, `window_end − window_start = 6 h`, id derived from the window; `(window_trigger IS NOT NULL) = (feature_schema_version = '5.0')` (CHECK). An incomplete window stores `ingest = {"window_state_complete": 0}` |
+| `uq_feature_vectors_event_id` | now a unique index on `(event_id, feature_schema_version) WHERE window_trigger IS NULL` (per-event vectors only) |
+| `entity_daily_profiles` | PK `(network_id, entity, day)`; `profile` jsonb (`DailyProfile.to_json`: peers, services, listening ports, saturated, counts); index `(network_id, day)`; RLS on |
+| `profile_snapshots` | PK `(network_id, day)`: the day is built; `built_at` (ready from), `entities`, `days_covered` (processed days of the 14, 1–14), `checksum` (SHA-256 of the day's profiles); RLS on |
+| `control_jobs.kind` | also `build_profiles` |
+
+A built day is never rebuilt (vectors computed since read it). Downgrading refuses while
+window vectors, profiles or profile jobs exist. Retention prunes window rows of
+`feature_vectors` like the others; profiles are not pruned (one row per entity and day).
+
+### Detection context and sensor gaps (Step 2.21, migration `e4b8d1f6a372`)
+
+| Table / column | Rule |
+|---|---|
+| `detection_context_entries` | One reviewed exception: `network_id`, `entity` (`ip:<address>`, CHECK), `evidence_class` (`scan_sweep`, `credential`, `exfil_volume`, `flood_burst`, `beaconing`, `anomaly_other`), `target_scope` (`internal_only`, `any`), `owner`, `reason` (10–1000 characters: the request's reason), `created_by`, `created_at`, `expires_at` (CHECK: after creation, at most 180 days), `revoked_at`/`revoked_by`. Index `(network_id, entity)`; RLS on. Written only by the `manage_context_entry` job, never deleted |
+| `sensor_gaps` | A period of reduced detection capability: `network_id`, `reason` (`SILENT`, `SAMPLING_CHANGED`, `CLOCK_SKEW`, `TEMPLATE_LOSS`), `started_at`, `ended_at` (NULL while open), `details`. At most one open gap per network and reason (partial unique index); index `(network_id, started_at)`; RLS on. Only `SILENT` is produced yet |
+| `detection_activities.behavior_class` | also `beaconing` and `slow_burn` |
+| `control_jobs.kind` | also `manage_context_entry` |
+
+Downgrading refuses while entries, gaps, activities of the new classes or context jobs
+exist.
+
+### Role models (Step 2.21-a, migration `f2c9a4e6b183`)
+
+| Table / column | Rule |
+|---|---|
+| `network_profiles.range_roles` | JSONB array of `{cidr, role}` (CHECK: an array; `[]` for every existing network). Each range lies inside `cidrs`, at most once; roles `servers`, `lab`, `staff`, `wifi`, `infrastructure` (packages/features/roles.py). Written only by the `set_range_roles` job |
+| `model_versions.scope_role` | The role of a network's role model (CHECK: needs `network_id`, name pattern); NULL is the whole network. Part of the immutable identity (`guard_model_version`). `uq_model_versions_active_scope` is now `(model_type, network, COALESCE(scope_role, ''))` where active |
+| `detector_bundles.feature_set`, `scope`, `scope_fingerprint` | The members' feature set (NULL in earlier bundles); the ranges and roles role models were trained for, and their SHA-256 (CHECK: both or neither). `guard_detector_bundle` now also requires network-level members without a role |
+| `detector_bundle_roles` | One role model of a bundle: `bundle_id`, `role`, `family` (`isolation_forest`, `autoencoder`), `network_id`, `model_version_id`. Primary key `(bundle_id, role, family)`; foreign key `(bundle_id, network_id)` to its bundle; index on `model_version_id`; RLS on. Insert-only; `guard_detector_bundle_role` checks a validated version of that family, network and role |
+| `control_jobs.kind` | also `set_range_roles` |
+
+Downgrading refuses while role models, role assignments, bundles with a scope or
+range-roles jobs exist.
 
 ## `adis.agents`
 
@@ -214,6 +281,18 @@ extremely selective while staying a few pages in size.
   and page overhead included) and up to about 20 KB on a 40-event sample, so roughly
   1.1–1.7 GB per day at one event per second. There is no retention job yet (OD-15), and
   the hosted retention pass was not timed.
+
+  **The retention job (Step 2.18-c, migration `a3f9c2e7b415`).** `retention_run`
+  (`packages/database/retention.py`) prunes steps 7, 8 and 10 only: published
+  `anomaly_results`, then `feature_vectors`, then `security_events`, each older than
+  `RETENTION_RESULTS_DAYS`, `RETENTION_VECTORS_DAYS`, `RETENTION_RAW_EVENTS_DAYS` and not
+  referenced by any foreign key (read from the catalog at each pass). It also keeps every row
+  of a network's open cycle (since it last entered `learning`, while in `learning` or
+  `shadow`; since the latest TEST start while the critical gate is unverified). Steps 1–6 are
+  not run, so everything a threat, response or memory encounter refers to stays. Batches of
+  `RETENTION_BATCH_ROWS` rows, one transaction each, `FOR UPDATE SKIP LOCKED`, at most
+  `RETENTION_MAX_SECONDS` per pass. With one vector per event, every event is referenced by
+  its result, so raw events go no sooner than their results.
 
 ## Ingestion semantics
 
@@ -523,3 +602,17 @@ The same revision lets `audit_log` record `immune_memory` resources (memory even
 4. With `TEST_DATABASE_URL` set, run `make test-integration`. It applies the migrations,
    runs `alembic check` for drift, and exercises the repositories.
 5. Update this document.
+
+### Lifecycle job kinds (migration `c4a8e2f61d97`, Step 2.12)
+
+`control_jobs.kind` also accepts `train_network_detectors`, `calibrate_network_fusion`,
+`activate_detector_bundle`, `start_detection_test`, `evaluate_detection_gates`,
+`set_detection_mode` and `monitor_detection`. Lifecycle events are journaled in
+`network_detection_events` (`test_started`, `gates_evaluated`, `test_failed`,
+`critical_gate_passed`, `recalibration_recommended`, `bundle_activated`, `mode_changed`).
+Downgrading refuses while a job of a new kind exists: jobs are history.
+
+### Known-threat class and job (migration `d81f3b6a2c45`, Step 2.13)
+
+`detection_activities.behavior_class` also accepts `known_threat` and `control_jobs.kind`
+`train_known_threat`; downgrading refuses while either is in use.

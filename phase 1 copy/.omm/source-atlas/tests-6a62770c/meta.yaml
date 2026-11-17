@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:31.831Z
+updated: 2026-10-23T19:09:11.245Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: tests-6a62770c
+children:
+  - e2e-b69b3b31
+  - integration-343940c5
+  - services-ffeea8e0
+  - unit-0abc9112
+parentPath: []

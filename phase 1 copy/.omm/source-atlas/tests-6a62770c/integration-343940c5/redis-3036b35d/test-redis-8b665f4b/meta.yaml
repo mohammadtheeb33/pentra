@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:20.068Z
+updated: 2026-10-23T19:09:20.069Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-redis-8b665f4b
+children: []
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5
+  - redis-3036b35d

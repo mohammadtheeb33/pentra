@@ -1,0 +1,8 @@
+graph LR
+    package-init-4ff30c1c["__init__.py\npackages/events/canonical/__init__.py"]
+    codec-26634548["codec.py\npackages/events/canonical/codec.py"]
+    v1-815e2d15["v1.py\npackages/events/canonical/v1.py"]
+    codec-26634548 -->|"import"| package-init-4ff30c1c
+    codec-26634548 -->|"import"| v1-815e2d15
+    package-init-4ff30c1c -->|"import"| codec-26634548
+    package-init-4ff30c1c -->|"import"| v1-815e2d15

@@ -1,0 +1,11 @@
+created: 2026-10-23T19:08:51.272Z
+updated: 2026-10-23T19:09:08.972Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: redis-05a10ae7
+children:
+  - client-5457bef5
+  - package-init-059654ce
+parentPath:
+  - packages-067ef08c

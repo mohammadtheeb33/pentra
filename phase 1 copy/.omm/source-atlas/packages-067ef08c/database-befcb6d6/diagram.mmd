@@ -1,0 +1,30 @@
+graph LR
+    package-init-d9a2825b["__init__.py\npackages/database/__init__.py"]
+    base-d68a6e8a["base.py\npackages/database/base.py"]
+    database-f8ed9e78["database.py\npackages/database/database.py"]
+    engine-aaa776a8["engine.py\npackages/database/engine.py"]
+    errors-a917e614["errors.py\npackages/database/errors.py"]
+    health-cef2a5f9["health.py\npackages/database/health.py"]
+    ids-b6b6a93c["ids.py\npackages/database/ids.py"]
+    migrations-f642a2e0["migrations\npackages/database/migrations/"]
+    models-489781bb["models\npackages/database/models/"]
+    repositories-896e48b5["repositories\npackages/database/repositories/"]
+    repository-383e4161["repository.py\npackages/database/repository.py"]
+    session-53d1cfaf["session.py\npackages/database/session.py"]
+    database-f8ed9e78 -->|"import"| engine-aaa776a8
+    database-f8ed9e78 -->|"import"| health-cef2a5f9
+    database-f8ed9e78 -->|"import"| session-53d1cfaf
+    migrations-f642a2e0 -->|"import"| models-489781bb
+    migrations-f642a2e0 -->|"import"| package-init-d9a2825b
+    models-489781bb -->|"import"| base-d68a6e8a
+    models-489781bb -->|"import"| ids-b6b6a93c
+    package-init-d9a2825b -->|"import"| base-d68a6e8a
+    package-init-d9a2825b -->|"import"| database-f8ed9e78
+    package-init-d9a2825b -->|"import"| engine-aaa776a8
+    package-init-d9a2825b -->|"import"| health-cef2a5f9
+    package-init-d9a2825b -->|"import"| ids-b6b6a93c
+    package-init-d9a2825b -->|"import"| repository-383e4161
+    package-init-d9a2825b -->|"import"| session-53d1cfaf
+    repositories-896e48b5 -->|"import"| ids-b6b6a93c
+    repositories-896e48b5 -->|"import"| models-489781bb
+    repositories-896e48b5 -->|"import"| repository-383e4161

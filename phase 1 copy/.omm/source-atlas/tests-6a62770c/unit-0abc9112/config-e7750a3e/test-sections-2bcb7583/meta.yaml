@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:30.740Z
+updated: 2026-10-23T19:09:30.741Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-sections-2bcb7583
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - config-e7750a3e

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:03.869Z
+updated: 2026-10-23T19:08:03.872Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: syscalls-da25bd6c
+children: []
+parentPath:
+  - agent-3f192796
+  - collectors-f7d3850f

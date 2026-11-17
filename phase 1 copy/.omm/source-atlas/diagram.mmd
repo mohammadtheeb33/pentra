@@ -1,0 +1,9 @@
+graph LR
+    apps-2e22f74c["apps\napps/"]
+    packages-067ef08c["packages\npackages/"]
+    scripts-4590d965["scripts\nscripts/"]
+    tests-6a62770c["tests\ntests/"]
+    apps-2e22f74c -->|"import"| packages-067ef08c
+    scripts-4590d965 -->|"import"| packages-067ef08c
+    tests-6a62770c -->|"import"| apps-2e22f74c
+    tests-6a62770c -->|"import"| packages-067ef08c

@@ -39,6 +39,11 @@ class FusionMetrics(DetectorMetrics):
         self.degraded = Counter(
             "adis_fusion_degraded_total", "Degraded fusion computations.", registry=self.registry
         )
+        self.bundle_load_failures = Counter(
+            "adis_fusion_network_bundle_load_failures",
+            "Network detector bundles that could not be loaded (the working set is kept).",
+            registry=self.registry,
+        )
         self.failures = Counter(
             "adis_fusion_detector_failures_total",
             "Detector unavailability or invalid result.",
@@ -69,6 +74,12 @@ class FusionMetrics(DetectorMetrics):
         self.database_retries = Counter(
             "adis_fusion_database_retries_total",
             "Durable storage/provenance retries.",
+            registry=self.registry,
+        )
+        self.context_suppressed = Counter(
+            "adis_fusion_context_suppressed_total",
+            "weighted-mean-v7 decisions in which a detection context entry muted an evidence "
+            "class (each is stored with the result; a rising share is reviewed).",
             registry=self.registry,
         )
         self.warmups = Counter(

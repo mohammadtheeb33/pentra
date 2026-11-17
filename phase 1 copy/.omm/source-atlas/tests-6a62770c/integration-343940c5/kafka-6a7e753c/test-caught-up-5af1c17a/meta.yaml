@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:18.753Z
+updated: 2026-10-23T19:13:49.390Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: test-caught-up-5af1c17a
+children: []
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5
+  - kafka-6a7e753c

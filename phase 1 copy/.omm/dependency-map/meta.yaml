@@ -1,0 +1,18 @@
+created: 2026-10-23T19:09:41.731Z
+updated: 2026-10-23T19:09:56.199Z
+update_count: 7
+last_field: note
+git_commit: 65d56f8
+git_branch: main
+children:
+  - apps-agent-bc77ec5d
+  - apps-api-ca63224b
+  - apps-normalizer-6b807d3f
+  - packages-config-61c0bd4c
+  - packages-database-33b1589b
+  - packages-events-4887c7fe
+  - packages-kafka-0d3d97c5
+  - packages-observability-1a14e264
+  - packages-redis-1600ca5a
+  - scripts-1746d33c
+  - tests-940cc84a

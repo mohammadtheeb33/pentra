@@ -9,11 +9,11 @@ from typing import Self
 from apps.detector.metrics import DetectorMetrics
 from packages.detection.artifacts import ArtifactStore, deserialize_model, load_model
 from packages.detection.model import IsolationForestModel
-from packages.detection.preprocessing import validate_record
+from packages.detection.preprocessing import model_input, validate_any
 from packages.detection.result import InferenceResult
-from packages.features import EventFeatureVector
+from packages.features.window_record import AnyFeatureVector
 from packages.model_registry.domain import ModelVersion
-from packages.model_registry.service import ModelRegistry
+from packages.model_registry.service import ModelRegistry, ResolvedArtifact
 from packages.observability import log_context
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,17 @@ class RuntimeDetector:
             model_name=model_name,
             expected_version=expected_version,
         )
+        return await cls.load_resolved(resolved, metrics=metrics, log_events=log_events)
+
+    @classmethod
+    async def load_resolved(
+        cls,
+        resolved: ResolvedArtifact,
+        *,
+        metrics: DetectorMetrics | None = None,
+        log_events: bool = True,
+    ) -> Self:
+        """Cache the model of an artifact the registry already verified (a bundle member)."""
         model = await asyncio.to_thread(
             deserialize_model,
             resolved.data,
@@ -93,12 +104,16 @@ class RuntimeDetector:
         )
         return cls(model, metrics=metrics, log_events=log_events)
 
-    def detect(self, record: EventFeatureVector) -> InferenceResult:
-        """Return a normalized score from the existing streamed feature contract."""
+    def detect(self, record: AnyFeatureVector) -> InferenceResult:
+        """Return a normalized score from the streamed feature contract.
+
+        An entity window (feature set 5.0) is scored by a model trained on windows; any
+        other model refuses it (:class:`SchemaMismatchError`).
+        """
         started = time.perf_counter()
         try:
-            checked = validate_record(record)
-            score = self._model.score(checked.to_vector())
+            checked = validate_any(record)
+            score = self._model.score(model_input(checked))
             result = InferenceResult(
                 feature_vector_id=checked.id,
                 event_id=checked.event_id,
@@ -138,7 +153,7 @@ class RuntimeDetector:
                 )
         return result
 
-    async def detect_async(self, record: EventFeatureVector) -> InferenceResult:
+    async def detect_async(self, record: AnyFeatureVector) -> InferenceResult:
         """Use the shared worker contract while preserving the synchronous public API."""
         return await asyncio.to_thread(self.detect, record)
 

@@ -27,6 +27,14 @@ class VectorPersistenceError(Exception):
         return cls(f"feature vector could not be stored: {type(error).__name__}{details}")
 
 
+class NetworkIdentityMissingError(Exception):
+    """The event's agent belongs to no registered network and unscoped events are refused.
+
+    ``DETECTION_UNSCOPED_POLICY=reject`` (the default outside development and test):
+    telemetry from an unknown source never shares detection state with a network.
+    """
+
+
 def is_transient_error(error: BaseException) -> bool:
     """Whether ``error`` is an outage worth retrying until it recovers."""
     if isinstance(error, BaseExceptionGroup):

@@ -1,0 +1,17 @@
+created: 2026-10-23T19:09:23.113Z
+updated: 2026-10-23T19:09:27.409Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: part-2-8d43fc15
+children:
+  - test-spool-47943cee
+  - test-spool-crypto-be8b169c
+  - test-syscall-collectors-ed44d89e
+  - test-syslog-collector-bb6abd98
+  - test-tail-34dc1683
+  - test-windows-collectors-d728d3b8
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0

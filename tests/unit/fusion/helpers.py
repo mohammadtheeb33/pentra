@@ -7,13 +7,15 @@ from uuid import UUID, uuid4
 
 from packages.autoencoder.result import AEInferenceResult
 from packages.config import Environment, FusionSettings, StatisticalSettings
+from packages.database.repositories.incidents import IncidentInput
 from packages.detection.result import InferenceResult
 from packages.features import EventFeatureVector
+from packages.features.window_record import AnyFeatureVector
 from packages.fusion.contracts import Contribution, DetectorResult, FusionResult, contribution
 from packages.fusion.errors import FusionPersistenceError
 from packages.fusion.levels import LevelPolicy, ScoreSample
 from packages.fusion.policy import DetectorName, FusionPolicy
-from packages.fusion.storage import StoredAnomaly
+from packages.fusion.storage import StoredAnomaly, VectorScope
 from packages.statistical.result import StatisticalPolicy, StatisticalResult
 from tests.unit.detection.samples import sample
 
@@ -145,22 +147,36 @@ class MemoryFusionStore:
     """First-write storage fake with controllable crash boundaries and original envelope."""
 
     def __init__(self) -> None:
+        self.incidents: list[IncidentInput] = []
+        self.scopes: dict[UUID, VectorScope] = {}
         self.saved: StoredAnomaly | None = None
         self.operations: list[str] = []
         self.fail_find: Exception | None = None
         self.fail_mark: Exception | None = None
 
-    async def find(self, vector: EventFeatureVector, version: str) -> StoredAnomaly | None:
+    async def find(self, vector: AnyFeatureVector, version: str) -> StoredAnomaly | None:
         self.operations.append("find")
         if self.fail_find:
             error, self.fail_find = self.fail_find, None
             raise error
         return self.saved
 
+    async def scope(self, vector: AnyFeatureVector) -> VectorScope:
+        self.operations.append("scope")
+        return self.scopes.get(vector.id, VectorScope(network_id=None))
+
     async def save(
-        self, vector: EventFeatureVector, result: FusionResult, *, producer: str, trace_id: str
+        self,
+        vector: AnyFeatureVector,
+        result: FusionResult,
+        *,
+        producer: str,
+        trace_id: str,
+        incident: IncidentInput | None = None,
     ) -> StoredAnomaly:
         self.operations.append("save")
+        if incident is not None:
+            self.incidents.append(incident)
         if self.saved is None:
             self.saved = StoredAnomaly(
                 result, result.to_envelope(producer=producer, trace_id=trace_id), False
@@ -175,6 +191,19 @@ class MemoryFusionStore:
         if self.saved is None:
             raise FusionPersistenceError("no saved result")
         self.saved = replace(self.saved, published=True)
+
+    async def find_many(
+        self, vectors: Sequence[AnyFeatureVector], version: str
+    ) -> dict[UUID, StoredAnomaly | None]:
+        """Leaves every vector to the per-vector ``find`` (scripted failures stay per call).
+
+        ``tests/unit/fusion/test_batch.py`` covers the batch lookup with a store that answers.
+        """
+        return {}
+
+    async def mark_published_many(self, result_ids: Sequence[UUID]) -> None:
+        for result_id in result_ids:
+            await self.mark_published(result_id)
 
     async def healthy(self) -> bool:
         return self.fail_find is None

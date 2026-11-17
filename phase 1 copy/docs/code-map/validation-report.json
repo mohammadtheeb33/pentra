@@ -1,0 +1,221 @@
+{
+  "checked_at": "2026-10-23T19:14:09.682Z",
+  "diagrams": 79,
+  "nodes": 408,
+  "python_files": 212,
+  "resource_files": 32,
+  "errors": [],
+  "warnings": [
+    {
+      "file": ".omm/command-surface/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "17 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/data-flow/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "19 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/data-flow/pipeline-da9b8b9e/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "17 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/dependency-map/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "27 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/overall-architecture/agent-3f192796/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "17 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/overall-architecture/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "24 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/request-lifecycle/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "21 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    },
+    {
+      "file": ".omm/resource-atlas/database-eb10a308/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/auditd-d93e62cb/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/docker-61ce72ae/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/ebpf-dde7606e/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/goflow2-d6c33535/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/grafana-34e45d0c/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/grafana-34e45d0c/provisioning-0a2f3976/dashboards-b556bbcf/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/grafana-34e45d0c/provisioning-0a2f3976/dashboards-b556bbcf/json-c3d44390/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/grafana-34e45d0c/provisioning-0a2f3976/datasources-04b8de3f/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/grafana-34e45d0c/provisioning-0a2f3976/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/kafka-6517170d/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/lab-b845cc81/scripts-1a0e19cd/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/infrastructure-7fde840c/prometheus-798f64fc/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/database-fbf18393/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/database-fbf18393/migrations-e9a8c9de/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/events-2bcd8f9b/canonical-ae2eee94/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/events-2bcd8f9b/canonical-ae2eee94/schemas-4baa448e/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/packages-3bd51173/events-2bcd8f9b/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "1 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/resource-atlas/scripts-ada86876/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/apps-2e22f74c/agent-a9744724/collectors-a8ebb2e6/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/packages-067ef08c/database-befcb6d6/migrations-f642a2e0/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/packages-067ef08c/database-befcb6d6/migrations-f642a2e0/versions-75191722/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/tests-6a62770c/integration-343940c5/normalizer-9d20743d/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/tests-6a62770c/integration-343940c5/redis-3036b35d/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/tests-6a62770c/unit-0abc9112/agent-64fbc4d0/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/source-atlas/tests-6a62770c/unit-0abc9112/events-eff6a9f6/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "2 nodes (recommended: 5-15). Diagram may be too simple."
+    },
+    {
+      "file": ".omm/state-transitions/diagram.mmd",
+      "level": "warning",
+      "rule": "node-count",
+      "message": "18 nodes (recommended: 5-15). Consider splitting into sub-diagrams."
+    }
+  ],
+  "passed": true
+}

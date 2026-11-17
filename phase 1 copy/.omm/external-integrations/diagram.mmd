@@ -1,0 +1,19 @@
+graph LR
+    services-56493f4d["API + Normalizer\ndocker-compose.yml"]
+    agent-1a2e1bc4["Endpoint Agent\napps/agent/__main__.py"]
+    kafka-c0743e7d["Kafka KRaft\ndocker-compose.yml"]
+    postgres-c42f98da["Supabase PostgreSQL\npackages/database/engine.py"]
+    redis-e9f45b19["Redis\ndocker-compose.yml"]
+    monitoring-578bf642["Prometheus + Grafana\ninfrastructure/prometheus/prometheus.yml"]
+    capture-bf89ee4d["Scapy / GoFlow2 / OS\napps/agent/collectors/"]
+    lab-7a08ab2f["مختبر منفصل\ninfrastructure/lab/compose.yaml"]
+    agent-1a2e1bc4 -->|"HTTP :8000 افتراضياً"| services-56493f4d
+    services-56493f4d -->|"aiokafka / :29092 داخل compose"| kafka-c0743e7d
+    services-56493f4d -->|"SQLAlchemy asyncpg / TLS بحسب الإعدادات"| postgres-c42f98da
+    services-56493f4d -->|"backend اختياري"| redis-e9f45b19
+    monitoring-578bf642 -->|"scrape /metrics :8000 و:9102"| services-56493f4d
+    capture-bf89ee4d -->|"مصادر جمع مفعلة بالإعدادات"| agent-1a2e1bc4
+    lab-7a08ab2f -->|"نسخ خدمات ومعزولة عن بيئة التشغيل"| services-56493f4d
+    lab-7a08ab2f -->|"مصادر قياس حقيقية ضمن المختبر"| capture-bf89ee4d
+    classDef external fill:#585b70,stroke:#585b70,color:#cdd6f4
+    class kafka-c0743e7d,postgres-c42f98da,redis-e9f45b19,monitoring-578bf642,capture-bf89ee4d external

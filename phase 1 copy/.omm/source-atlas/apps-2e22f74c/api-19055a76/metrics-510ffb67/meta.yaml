@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:43.900Z
+updated: 2026-10-23T19:13:36.180Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: metrics-510ffb67
+children: []
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76

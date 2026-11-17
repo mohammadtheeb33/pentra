@@ -1,6 +1,7 @@
 """Dynamic detection levels against real PostgreSQL: causal, bounded score history."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ from packages.features import EventFeatureVector, ObservationPoint, extract_feat
 from packages.fusion.contracts import FusionResult, contribution
 from packages.fusion.engine import fuse
 from packages.fusion.history import DatabaseScoreHistorySource
-from packages.fusion.levels import LevelPolicy, adapt
+from packages.fusion.levels import LevelPolicy, ScoreSample, adapt
 from packages.fusion.policy import FusionPolicy
 from tests.unit.detection.samples import START
 from tests.unit.events.canonical.samples import authentication
@@ -162,3 +163,83 @@ async def test_the_stored_result_keeps_its_level_queryable(migrated_database: Da
     assert row.detection_level == "high"
     assert row.payload["detection_level"] == "high"
     assert FusionResult.model_validate(row.payload).detection_level == "high"
+
+
+async def _reference(
+    database: Database, vector: EventFeatureVector, fusion_version: str, levels: LevelPolicy
+) -> list[ScoreSample]:
+    """The history read as it was before Step 2.14: nine freshly built range queries."""
+    from sqlalchemy import select, union_all
+
+    from packages.database.models import FeatureVectorRecord, SecurityEventRecord
+    from packages.database.repositories.network_scope import same_network_as_vector
+
+    def ranged(start: datetime, end: datetime, limit: int) -> Any:  # noqa: ANN401 - a select
+        return (
+            select(
+                AnomalyResultRecord.id,
+                FeatureVectorRecord.window_end,
+                AnomalyResultRecord.final_score,
+            )
+            .join(
+                FeatureVectorRecord, FeatureVectorRecord.id == AnomalyResultRecord.feature_vector_id
+            )
+            .join(SecurityEventRecord, SecurityEventRecord.event_id == FeatureVectorRecord.event_id)
+            .where(
+                FeatureVectorRecord.host_id == vector.host_id,
+                same_network_as_vector(vector.id, FeatureVectorRecord.network_id),
+                FeatureVectorRecord.window_end >= start,
+                FeatureVectorRecord.window_end < min(end, vector.window_end),
+                AnomalyResultRecord.host_id == vector.host_id,
+                AnomalyResultRecord.fusion_version == fusion_version,
+                SecurityEventRecord.received_at < vector.known_at,
+            )
+            .order_by(FeatureVectorRecord.window_end.desc(), AnomalyResultRecord.id.desc())
+            .limit(limit)
+        )
+
+    observed = vector.window_end
+    days = levels.host_hour_days + 1
+    per_day = max(1, levels.max_samples // (2 * days))
+    ranges = [
+        ranged(observed - timedelta(hours=levels.host_hours), observed, levels.max_samples // 2)
+    ]
+    for day in range(days):
+        start = observed.replace(minute=0, second=0, microsecond=0) - timedelta(days=day)
+        ranges.append(ranged(start, start + timedelta(hours=1), per_day))
+    query = union_all(*(item.subquery().select() for item in ranges))
+    unique: dict[object, ScoreSample] = {}
+    async with database.session() as session:
+        for row in (await session.execute(query)).all():
+            unique.setdefault(
+                row[0], ScoreSample(anomaly_id=row[0], observed_at=row[1], score=row[2])
+            )
+    return sorted(unique.values(), key=lambda item: (item.observed_at, str(item.anomaly_id)))
+
+
+async def test_the_prepared_read_returns_exactly_the_reference_samples(
+    migrated_database: Database,
+) -> None:
+    fusion_policy = policy()
+    events = []
+    start = START + timedelta(days=8)
+    for minute in range(0, 9 * 24 * 60, 7):  # nine days, one event every seven minutes
+        at = START + timedelta(minutes=minute)
+        events.append(
+            parse_canonical_event(
+                authentication(
+                    timestamp=at.isoformat(), received_at=at.isoformat(), host_id="host-r"
+                )
+            )
+        )
+    stored = await _store(migrated_database, events, 0.25, fusion_policy)
+    bounded = LEVELS.model_copy(update={"max_samples": 200})
+    source = DatabaseScoreHistorySource(migrated_database)
+    for vector in [v for v in stored if v.window_end >= start][::97]:
+        for levels in (LEVELS, bounded):
+            prepared = await source.load(
+                vector, fusion_version=fusion_policy.version, policy=levels
+            )
+            reference = await _reference(migrated_database, vector, fusion_policy.version, levels)
+            assert prepared == reference
+            assert prepared

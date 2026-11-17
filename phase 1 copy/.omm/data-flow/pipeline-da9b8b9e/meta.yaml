@@ -1,0 +1,16 @@
+created: 2026-10-23T19:08:10.880Z
+updated: 2026-10-23T19:08:15.572Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: pipeline-da9b8b9e
+children:
+  - decode-6fac6459
+  - dedupe-8a08aad1
+  - dlq-13afe1f6
+  - metrics-80f52539
+  - normalize-83f94d55
+  - publish-fdae1450
+  - retry-9b99ccb4
+  - write-24b569e9
+parentPath: []

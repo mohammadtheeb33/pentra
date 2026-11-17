@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:34.815Z
+updated: 2026-10-23T19:13:31.762Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: backoff-57b9a88f
+children: []
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724

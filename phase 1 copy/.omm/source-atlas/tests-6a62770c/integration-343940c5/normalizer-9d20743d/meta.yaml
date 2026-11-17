@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:15.137Z
+updated: 2026-10-23T19:09:19.679Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: normalizer-9d20743d
+children:
+  - conftest-f5801a0a
+  - test-normalizer-07e37a5c
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5

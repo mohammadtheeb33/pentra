@@ -94,10 +94,12 @@ export function JobDetail({ id, onClose }: { id: string; onClose: () => void }) 
 }
 
 /** Jobs of some kinds, newest first, with live status and a detail view. */
-export function JobsPanel({ title, kinds, emptyHint }: { title: string; kinds?: JobKind[]; emptyHint?: string }) {
+export function JobsPanel({ title, kinds, emptyHint, networkId }: { title: string; kinds?: JobKind[]; emptyHint?: string; networkId?: string }) {
   const { t } = useI18n();
   const [status, setStatus] = useState("");
-  const jobs = useJobs({ status, kinds });
+  const listed = useJobs({ status, kinds });
+  // Optionally only one network's jobs (filtered on this page of results).
+  const jobs = networkId ? { ...listed, items: listed.items.filter(job => job.params.network_id === networkId) } : listed;
   const [selected, setSelected] = useState<string | null>(null);
   const columns: Column<ControlJob>[] = [
     { key: "id", label: t("Job"), render: row => <button className="link-button mono" onClick={() => setSelected(row.id)}>{shortId(row.id)}</button> },

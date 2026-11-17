@@ -1,0 +1,13 @@
+created: 2026-10-23T19:09:00.691Z
+updated: 2026-10-23T19:09:02.785Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: canonical-31b3e266
+children:
+  - codec-26634548
+  - package-init-4ff30c1c
+  - v1-815e2d15
+parentPath:
+  - packages-067ef08c
+  - events-0cd81619

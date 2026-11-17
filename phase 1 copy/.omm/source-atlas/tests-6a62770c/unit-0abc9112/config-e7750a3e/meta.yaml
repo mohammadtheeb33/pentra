@@ -1,0 +1,16 @@
+created: 2026-10-23T19:09:20.852Z
+updated: 2026-10-23T19:09:30.949Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: config-e7750a3e
+children:
+  - conftest-e818b281
+  - test-documentation-a1aee982
+  - test-environments-71519679
+  - test-ingest-client-hosts-937e329e
+  - test-secret-safety-e2bcb06b
+  - test-sections-2bcb7583
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

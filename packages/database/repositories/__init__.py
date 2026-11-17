@@ -12,7 +12,9 @@ from packages.database.repositories.calibration import (
 )
 from packages.database.repositories.clusters import ClusterRepository
 from packages.database.repositories.feature_vectors import (
+    FeatureStateGapRepository,
     FeatureVectorRepository,
+    StateGap,
     VectorStoreResult,
     feature_vector_row,
 )
@@ -39,6 +41,7 @@ from packages.database.repositories.immune_memory import (
     fingerprint_row_id,
     memory_row_id,
 )
+from packages.database.repositories.network_scope import LAB_SCOPE, NetworkScope
 from packages.database.repositories.responses import (
     LIVE_CONTROL_STATUSES,
     PendingDecision,
@@ -61,6 +64,7 @@ from packages.database.repositories.threats import (
 
 __all__ = [
     "DEFAULT_QUERY_LIMIT",
+    "LAB_SCOPE",
     "LIVE_CONTROL_STATUSES",
     "MAX_QUERY_LIMIT",
     "AgentRegistration",
@@ -74,6 +78,7 @@ __all__ = [
     "DecisionRow",
     "EncounterRow",
     "EventCursor",
+    "FeatureStateGapRepository",
     "FeatureVectorRepository",
     "ImmuneMemoryRepository",
     "ImmuneRepository",
@@ -85,6 +90,7 @@ __all__ = [
     "LearningState",
     "MemoryConflictError",
     "MemoryHeader",
+    "NetworkScope",
     "NewEncounter",
     "OpeningEvidence",
     "PendingDecision",
@@ -92,6 +98,7 @@ __all__ = [
     "ResponseRepository",
     "SecurityEventRepository",
     "SourceCount",
+    "StateGap",
     "StoredAnomaly",
     "StoredFingerprint",
     "ThreatEventsAdded",

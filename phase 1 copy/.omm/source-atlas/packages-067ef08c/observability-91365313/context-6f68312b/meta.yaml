@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:06.938Z
+updated: 2026-10-23T19:09:06.940Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: context-6f68312b
+children: []
+parentPath:
+  - packages-067ef08c
+  - observability-91365313

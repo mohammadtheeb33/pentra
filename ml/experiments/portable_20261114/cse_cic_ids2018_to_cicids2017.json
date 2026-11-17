@@ -1,0 +1,209 @@
+{
+  "at": "2026-11-14T13:13:56.402841+00:00",
+  "experiment": "cse_cic_ids2018_to_cicids2017",
+  "features": [
+    "Destination Port",
+    "Total Length of Fwd Packets",
+    "Total Length of Bwd Packets"
+  ],
+  "fit_families": [
+    "Benign",
+    "Bot",
+    "Brute Force -Web",
+    "Brute Force -XSS",
+    "DDOS attack-HOIC",
+    "DDOS attack-LOIC-UDP",
+    "DoS attacks-GoldenEye",
+    "DoS attacks-Hulk",
+    "DoS attacks-SlowHTTPTest",
+    "DoS attacks-Slowloris",
+    "FTP-BruteForce",
+    "Infilteration",
+    "SQL Injection",
+    "SSH-Bruteforce"
+  ],
+  "fit_rows_sampled": 992929,
+  "passed": false,
+  "seconds": 57.8,
+  "select": {
+    "metrics": {
+      "accuracy": 0.8610062181332142,
+      "confusion": {
+        "fn": 225670,
+        "fp": 1548,
+        "tn": 1229603,
+        "tp": 177914
+      },
+      "f1": 0.6102914692837272,
+      "families": {
+        "Benign": {
+          "rows": 1231151,
+          "share_flagged": 0.0012573599826503816
+        },
+        "Bot": {
+          "rows": 52884,
+          "share_flagged": 0.9987708947885939
+        },
+        "Brute Force -Web": {
+          "rows": 116,
+          "share_flagged": 0.16379310344827586
+        },
+        "Brute Force -XSS": {
+          "rows": 40,
+          "share_flagged": 0.0
+        },
+        "DDOS attack-HOIC": {
+          "rows": 135171,
+          "share_flagged": 0.24050277056469213
+        },
+        "DDOS attack-LOIC-UDP": {
+          "rows": 365,
+          "share_flagged": 1.0
+        },
+        "DoS attacks-GoldenEye": {
+          "rows": 8206,
+          "share_flagged": 0.6506214964660005
+        },
+        "DoS attacks-Hulk": {
+          "rows": 92952,
+          "share_flagged": 0.05452276443755917
+        },
+        "DoS attacks-SlowHTTPTest": {
+          "rows": 53008,
+          "share_flagged": 1.0
+        },
+        "DoS attacks-Slowloris": {
+          "rows": 2347,
+          "share_flagged": 0.7865360034086067
+        },
+        "FTP-BruteForce": {
+          "rows": 5136,
+          "share_flagged": 1.0
+        },
+        "Infilteration": {
+          "rows": 32106,
+          "share_flagged": 0.017722544072758986
+        },
+        "SQL Injection": {
+          "rows": 15,
+          "share_flagged": 0.0
+        },
+        "SSH-Bruteforce": {
+          "rows": 21238,
+          "share_flagged": 0.9999058291741219
+        }
+      },
+      "fpr": 0.0012573599826503816,
+      "pr_auc": 0.878703356741905,
+      "precision": 0.9913742184975092,
+      "recall": 0.4408351173485569,
+      "roc_auc": 0.9625166758104821,
+      "rows": 1634735,
+      "targets_met": false,
+      "threshold": 0.8149332404136658
+    },
+    "operating_point": {
+      "f1": 0.6102914692837272,
+      "feasible": true,
+      "fpr": 0.0012573599826503816,
+      "recall": 0.4408351173485569,
+      "threshold": 0.8149332404136658
+    },
+    "rows": 1634735
+  },
+  "success_criterion": {
+    "f1_min": 0.85,
+    "fpr_max": 0.05
+  },
+  "test": {
+    "accuracy": 0.8147980936453786,
+    "confusion": {
+      "fn": 511245,
+      "fp": 13014,
+      "tn": 2260083,
+      "tp": 46401
+    },
+    "f1": 0.15039355914569225,
+    "families": {
+      "benign": {
+        "rows": 2273097,
+        "share_flagged": 0.00572522861980813
+      },
+      "bot": {
+        "rows": 1966,
+        "share_flagged": 0.6414038657171923
+      },
+      "brute_force": {
+        "rows": 13835,
+        "share_flagged": 0.9932779183230936
+      },
+      "ddos": {
+        "rows": 128027,
+        "share_flagged": 0.18009482374811564
+      },
+      "dos": {
+        "rows": 252661,
+        "share_flagged": 0.02829087195886979
+      },
+      "heartbleed": {
+        "rows": 11,
+        "share_flagged": 0.0
+      },
+      "infiltration": {
+        "rows": 36,
+        "share_flagged": 0.0
+      },
+      "portscan": {
+        "rows": 158930,
+        "share_flagged": 0.00728622664065941
+      },
+      "web_attack": {
+        "rows": 2180,
+        "share_flagged": 0.016055045871559634
+      }
+    },
+    "fpr": 0.00572522861980813,
+    "pr_auc": 0.3174219328945709,
+    "precision": 0.7809644029285534,
+    "recall": 0.08320870229500436,
+    "roc_auc": 0.4809885565735922,
+    "rows": 2830743,
+    "targets_met": false,
+    "threshold": 0.8149332404136658
+  },
+  "test_sources": [
+    "Monday-WorkingHours.pcap_ISCX.csv",
+    "Tuesday-WorkingHours.pcap_ISCX.csv",
+    "Wednesday-workingHours.pcap_ISCX.csv",
+    "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+    "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+    "Friday-WorkingHours-Morning.pcap_ISCX.csv",
+    "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+    "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv"
+  ],
+  "top_features": [
+    [
+      "Destination Port",
+      1751894.0
+    ],
+    [
+      "Total Length of Fwd Packets",
+      1701773.0
+    ],
+    [
+      "Total Length of Bwd Packets",
+      370016.96875
+    ]
+  ],
+  "train_sources": [
+    "Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+    "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+    "Friday-02-03-2018_TrafficForML_CICFlowMeter.csv"
+  ]
+}

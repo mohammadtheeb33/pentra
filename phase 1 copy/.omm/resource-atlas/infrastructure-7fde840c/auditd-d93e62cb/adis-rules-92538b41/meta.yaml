@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:42.409Z
+updated: 2026-10-23T19:10:42.410Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: adis-rules-92538b41
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - auditd-d93e62cb

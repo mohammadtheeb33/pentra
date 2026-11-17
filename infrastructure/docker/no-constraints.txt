@@ -1,0 +1,1 @@
+# No constraints: the default image resolves versions within pyproject.toml ranges.

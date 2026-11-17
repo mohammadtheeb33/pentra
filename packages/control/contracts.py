@@ -6,7 +6,7 @@ the database). Parameters are closed models (``extra="forbid"``): an unknown key
 error, never silently ignored.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from ipaddress import ip_network
 from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
@@ -21,6 +21,10 @@ from pydantic import (
     model_validator,
 )
 
+from packages.features import FEATURE_SET_VERSIONS
+from packages.features.roles import MAX_ASSIGNMENTS, RoleName
+from packages.features.windows import FEATURE_SET_V5
+
 JobKind = Literal[
     "train_isolation_forest",
     "train_autoencoder",
@@ -31,10 +35,42 @@ JobKind = Literal[
     "service_action",
     "start_sensor",
     "stop_sensor",
+    "train_network_detectors",
+    "calibrate_network_fusion",
+    "activate_detector_bundle",
+    "start_detection_test",
+    "evaluate_detection_gates",
+    "set_detection_mode",
+    "monitor_detection",
+    "train_known_threat",
+    "retention_run",
+    "build_profiles",
+    "manage_context_entry",
+    "set_range_roles",
 ]
+NETWORK_JOBS: Final[frozenset[str]] = frozenset(
+    {
+        "start_sensor",
+        "stop_sensor",
+        "train_network_detectors",
+        "calibrate_network_fusion",
+        "activate_detector_bundle",
+        "start_detection_test",
+        "evaluate_detection_gates",
+        "set_detection_mode",
+        "monitor_detection",
+        "train_known_threat",
+        "build_profiles",
+        "manage_context_entry",
+        "set_range_roles",
+    }
+)
+"""Jobs on one network: requested by an administrator of its workspace."""
 JobStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 FINISHED: Final[frozenset[str]] = frozenset({"succeeded", "failed", "cancelled"})
 SourceKind = Literal["live_capture", "netflow", "syslog", "pcap", "windows_logs", "log_files"]
+ENTITY_SOURCES: Final[frozenset[str]] = frozenset({"live_capture", "netflow", "pcap"})
+"""Sources reporting flows of many machines under one host: detected per entity by default."""
 
 SERVICES: Final[tuple[str, ...]] = (
     "api",
@@ -153,6 +189,151 @@ class NoveltyCheckParams(_Closed):
         return self
 
 
+HostName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._:-]{0,254}$")]
+
+
+def _known_feature_set(value: str) -> str:
+    if value not in FEATURE_SET_VERSIONS:
+        raise ValueError(f"feature set must be one of {', '.join(FEATURE_SET_VERSIONS)}")
+    return value
+
+
+def _trainable_feature_set(value: str) -> str:
+    if value not in (*FEATURE_SET_VERSIONS, FEATURE_SET_V5):
+        raise ValueError(
+            f"feature set must be one of {', '.join((*FEATURE_SET_VERSIONS, FEATURE_SET_V5))}"
+        )
+    return value
+
+
+class PeriodParam(_Closed):
+    """``[since, until)`` of one host, or of every host when ``host_id`` is omitted."""
+
+    since: AwareDatetime
+    until: AwareDatetime
+    host_id: HostName | None = None
+    label: Annotated[str, Field(max_length=200)] = ""
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        if not self.since < self.until:
+            raise ValueError("since must be before until")
+        return self
+
+
+class NetworkTrainParams(_Closed):
+    """Train a network's novelty baseline, Isolation Forest and Autoencoder (Step 2.12-b).
+
+    The split is planned from the network's own data (``DETECTION_*_DAYS``); ``since``
+    starts TRAIN earlier. ``clean_periods`` declare the clean periods (without them, the
+    job's range is declared clean by the request's reason), ``exclusions`` mark unclean
+    ones; ``normal_hosts`` are the hosts the operator vouches for (the Autoencoder's
+    cohort). ``override_reason`` continues past a stop condition, in writing.
+
+    ``feature_set`` 5.0 trains on the network's entity windows (Step 2.21-a): an Isolation
+    Forest and an Autoencoder for the network and for each role of its ranges with
+    enough data; ``normal_hosts`` are then addresses (``ip:<address>``).
+    """
+
+    network_id: UUID
+    model_version: LabelName
+    normal_hosts: Annotated[list[HostName], Field(min_length=1, max_length=100)]
+    feature_set: Annotated[str, AfterValidator(_trainable_feature_set)] = "4.0"
+    since: AwareDatetime | None = None
+    clean_periods: Annotated[list[PeriodParam], Field(max_length=64)] = []
+    exclusions: Annotated[list[PeriodParam], Field(max_length=256)] = []
+    novelty_budgets: tuple[
+        Annotated[float, Field(gt=0, lt=0.5)],
+        Annotated[float, Field(gt=0, lt=0.5)],
+        Annotated[float, Field(gt=0, lt=0.5)],
+    ] = (0.01, 0.001, 0.0001)
+    max_vectors: Annotated[int, Field(ge=1_000, le=2_000_000)] = 500_000
+    override_reason: Annotated[str, Field(min_length=10, max_length=500)] | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if len(set(self.normal_hosts)) != len(self.normal_hosts):
+            raise ValueError("duplicate normal-cohort hosts")
+        if not self.novelty_budgets[0] > self.novelty_budgets[1] > self.novelty_budgets[2]:
+            raise ValueError("budgets must decrease: medium > high > critical")
+        return self
+
+
+class NetworkCalibrateParams(_Closed):
+    """Jointly calibrate the network's active bundle on its shadow results of ``[since, until)``."""
+
+    network_id: UUID
+    model_version: LabelName
+    since: AwareDatetime
+    until: AwareDatetime
+    pick: Literal["most_sensitive", "strictest"] = "most_sensitive"
+    exclusions: Annotated[list[PeriodParam], Field(max_length=256)] = []
+    demoted_rules: Annotated[
+        list[Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,63}$")]], Field(max_length=32)
+    ] = []
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        if not self.since < self.until:
+            raise ValueError("since must be before until")
+        return self
+
+
+class KnownTrainParams(_Closed):
+    """Train the network's known-threat classifier on its labelled ``[since, until)`` (2.13).
+
+    ``clean_periods`` bound the presumed-benign vectors (without them, the whole period);
+    ``exclusions`` are left out like confirmed threats.
+    """
+
+    network_id: UUID
+    model_version: LabelName
+    since: AwareDatetime
+    until: AwareDatetime
+    feature_set: Annotated[str, AfterValidator(_known_feature_set)] = "4.0"
+    clean_periods: Annotated[list[PeriodParam], Field(max_length=64)] = []
+    exclusions: Annotated[list[PeriodParam], Field(max_length=256)] = []
+    max_vectors: Annotated[int, Field(ge=1_000, le=2_000_000)] = 1_000_000
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        if not self.since < self.until:
+            raise ValueError("since must be before until")
+        return self
+
+
+class BundleActivationParams(_Closed):
+    """Make one of the network's detector bundles the one it decides with."""
+
+    network_id: UUID
+    bundle_id: UUID
+
+
+class DetectionTestParams(_Closed):
+    """Start a TEST attempt of the network's active calibrated bundle now."""
+
+    network_id: UUID
+
+
+class DetectionGateParams(_Closed):
+    """Evaluate the gates of the network's current TEST attempt."""
+
+    network_id: UUID
+
+
+class DetectionModeParams(_Closed):
+    """Move the network to a detection mode (``enforcing`` only through its gates)."""
+
+    network_id: UUID
+    mode: Literal["learning", "shadow", "enforcing"]
+
+
+class DetectionMonitorParams(_Closed):
+    """Compare an enforcing network's recent days with its alert budgets."""
+
+    network_id: UUID
+
+
 def _allowlisted(value: str) -> str:
     if value not in SERVICES:
         raise ValueError(f"service must be one of {', '.join(SERVICES)}")
@@ -179,6 +360,78 @@ class SensorParams(_Closed):
     network_id: UUID
 
 
+class RetentionParams(_Closed):
+    """One retention pass (packages/database/retention.py); a dry run only counts."""
+
+    dry_run: bool = True
+
+
+class BuildProfilesParams(_Closed):
+    """Build one closed day's entity profiles of a network (packages/database/profiles.py)."""
+
+    network_id: UUID
+    day: date
+
+
+ContextClass = Literal[
+    "scan_sweep", "credential", "exfil_volume", "flood_burst", "beaconing", "anomaly_other"
+]
+ContextEntity = Annotated[str, Field(pattern=r"^ip:[0-9A-Fa-f:.]{2,45}$")]
+
+
+class ContextEntryParams(_Closed):
+    """Create, extend or revoke one detection context entry (packages/fusion/context.py).
+
+    ``create`` names the entity (an address inside the network's ranges), the one evidence
+    class it mutes, its scope, owner and expiry (within 180 days); ``extend`` moves an
+    entry's expiry (still within 180 days of its creation); ``revoke`` ends it now. The
+    job's reason is the written justification kept with the request.
+    """
+
+    network_id: UUID
+    action: Literal["create", "extend", "revoke"]
+    entry_id: UUID | None = None
+    entity: ContextEntity | None = None
+    evidence_class: ContextClass | None = None
+    target_scope: Literal["internal_only", "any"] = "internal_only"
+    owner: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    expires_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        if self.action == "create":
+            if None in (self.entity, self.evidence_class, self.owner, self.expires_at):
+                raise ValueError("create needs entity, evidence_class, owner and expires_at")
+            if self.entry_id is not None:
+                raise ValueError("create assigns the entry id itself")
+        elif self.entry_id is None:
+            raise ValueError(f"{self.action} needs entry_id")
+        elif self.action == "extend" and self.expires_at is None:
+            raise ValueError("extend needs expires_at")
+        elif self.action == "revoke" and self.expires_at is not None:
+            raise ValueError("revoke takes no expires_at")
+        return self
+
+
+class RangeRoleParam(_Closed):
+    """One address range of the network and its role."""
+
+    cidr: Annotated[str, Field(min_length=3, max_length=49)]
+    role: RoleName
+
+
+class RangeRolesParams(_Closed):
+    """Replace the roles of a network's address ranges (packages/features/roles.py).
+
+    Every range lies inside the network's ranges, at most once; an empty list removes
+    every role. The models of an active bundle trained with other roles keep the network
+    out of ``enforcing`` until it is trained again (``SCOPE_DEFINITION_CHANGED``).
+    """
+
+    network_id: UUID
+    ranges: Annotated[list[RangeRoleParam], Field(max_length=MAX_ASSIGNMENTS)]
+
+
 PARAMS: Final[dict[str, type[_Closed]]] = {
     "train_isolation_forest": TrainParams,
     "train_autoencoder": AutoencoderTrainParams,
@@ -189,6 +442,18 @@ PARAMS: Final[dict[str, type[_Closed]]] = {
     "service_action": ServiceActionParams,
     "start_sensor": SensorParams,
     "stop_sensor": SensorParams,
+    "train_network_detectors": NetworkTrainParams,
+    "calibrate_network_fusion": NetworkCalibrateParams,
+    "activate_detector_bundle": BundleActivationParams,
+    "start_detection_test": DetectionTestParams,
+    "evaluate_detection_gates": DetectionGateParams,
+    "set_detection_mode": DetectionModeParams,
+    "monitor_detection": DetectionMonitorParams,
+    "train_known_threat": KnownTrainParams,
+    "retention_run": RetentionParams,
+    "build_profiles": BuildProfilesParams,
+    "manage_context_entry": ContextEntryParams,
+    "set_range_roles": RangeRolesParams,
 }
 
 
@@ -320,10 +585,23 @@ class NetworkProfileInput(_Closed):
     authorized: Literal[True]
     """The administrator confirms the organization owns, or is authorized to monitor,
     every listed network. ``False`` is not a valid value."""
+    scope_mode: Literal["host", "entity"] | None = None
+    """What detection is keyed by (Step 2.19): ``entity``, each internal address in
+    ``cidrs``, or ``host``, the reporting host. Omitted: ``entity`` for the sensors that
+    see a whole network (:data:`ENTITY_SOURCES`) when ``cidrs`` are listed, else ``host``."""
+
+    @property
+    def effective_scope_mode(self) -> Literal["host", "entity"]:
+        """The scope mode to store (the default applied)."""
+        if self.scope_mode is not None:
+            return self.scope_mode
+        return "entity" if self.source_kind in ENTITY_SOURCES and self.cidrs else "host"
 
     @model_validator(mode="after")
     def _source(self) -> Self:
         SOURCE_SETTINGS[self.source_kind].model_validate(self.settings)
+        if self.scope_mode == "entity" and not self.cidrs:
+            raise ValueError("entity scope needs the network's address ranges (cidrs)")
         if self.source_kind == "live_capture":
             capture = LiveCaptureSettings.model_validate(self.settings)
             if capture.promiscuous and not self.cidrs:

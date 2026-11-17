@@ -428,6 +428,7 @@ class ImmuneProcessor:
         evidence: dict[str, Any] = {
             "anomaly_score": stored.final_score,
             "degraded": stored.degraded,
+            "detection_restricted": stored.restricted,
             "calibration_environment": environment,
         }
         if decision in ACTIVE_RESPONSES:
@@ -448,6 +449,7 @@ class ImmuneProcessor:
             degraded=stored.degraded,
             sources=sources,
             calibration=calibration,
+            restricted=stored.restricted,
         )
         evidence["tier"] = verdict.tier
         evidence["threshold"] = verdict.threshold

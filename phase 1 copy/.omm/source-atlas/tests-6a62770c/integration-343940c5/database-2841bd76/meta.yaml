@@ -1,0 +1,17 @@
+created: 2026-10-23T19:09:14.688Z
+updated: 2026-10-23T19:09:18.200Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: database-2841bd76
+children:
+  - conftest-3ab29976
+  - test-agent-registry-03e98a07
+  - test-connectivity-08e38680
+  - test-event-pagination-aece641d
+  - test-migrations-abefe0df
+  - test-security-events-2b3430ab
+  - test-supabase-roles-baaae0be
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5

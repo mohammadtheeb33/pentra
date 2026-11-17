@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:16.095Z
+updated: 2026-10-23T19:09:16.097Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: helpers-af00fac6
+children: []
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5
+  - api-bb0ac375

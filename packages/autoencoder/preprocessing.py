@@ -11,18 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from packages.detection.errors import InvalidFeatureError, SchemaMismatchError
 from packages.detection.preprocessing import (
     MATRIX_FEATURE_NAMES,
+    MODEL_FEATURE_SETS,
     FeaturePreprocessor,
+    ModelInput,
     PreprocessingMetadata,
     matrix_feature_names,
+    model_feature_names,
     windowed_feature_names,
 )
-from packages.features import (
-    FEATURE_NAMES,
-    FEATURE_SET_VERSION,
-    SUPPORTED_FEATURE_SCHEMA_VERSIONS,
-    FeatureVector,
-    feature_names,
-)
+from packages.features import FEATURE_NAMES, FEATURE_SET_VERSION
+from packages.features.window_record import EntityWindowVector
 
 PREPROCESSING_VERSION = "autoencoder-1.0"
 
@@ -62,7 +60,7 @@ class ScalerMetadata(BaseModel):
         log_max = math.log1p(float(np.finfo(np.float32).max))
         logged = (
             set(log_indices(self.feature_schema_version))
-            if self.feature_schema_version in SUPPORTED_FEATURE_SCHEMA_VERSIONS
+            if self.feature_schema_version in MODEL_FEATURE_SETS
             else set(LOG_INDICES)
         )
         for index, (mean, stddev) in enumerate(zip(self.means, self.stddevs, strict=True)):
@@ -75,15 +73,21 @@ class ScalerMetadata(BaseModel):
         """Reject unknown schemas/order instead of silently rearranging learned inputs."""
         version = self.feature_schema_version
         if (
-            version not in SUPPORTED_FEATURE_SCHEMA_VERSIONS
-            or self.feature_names != feature_names(version)
+            version not in MODEL_FEATURE_SETS
+            or self.feature_names != model_feature_names(version)
             or self.matrix_feature_names != matrix_feature_names(version)
         ):
             raise SchemaMismatchError("unsupported Autoencoder feature schema or ordering")
 
 
+def _version(vector: ModelInput) -> str:
+    if isinstance(vector, EntityWindowVector):
+        return vector.feature_schema_version
+    return vector.feature_set_version
+
+
 def encoded_features(
-    vectors: Sequence[FeatureVector], *, version: str = FEATURE_SET_VERSION
+    vectors: Sequence[ModelInput], *, version: str = FEATURE_SET_VERSION
 ) -> NDArray[np.float64]:
     """Reuse strict canonical/calendar encoding, then log1p nonnegative window features."""
     metadata = PreprocessingMetadata.for_version(version)
@@ -101,11 +105,11 @@ class AEPreprocessor:
         self.metadata.validate_compatibility()
 
     @classmethod
-    def fit(cls, training: Sequence[FeatureVector], *, scale_floor: float = 0.1) -> Self:
+    def fit(cls, training: Sequence[ModelInput], *, scale_floor: float = 0.1) -> Self:
         """Fit population mean/stddev on explicitly selected normal training vectors only."""
         if len(training) < 2:
             raise ValueError("scaler needs at least two normal training vectors")
-        versions = {vector.feature_set_version for vector in training}
+        versions = {_version(vector) for vector in training}
         if len(versions) != 1:
             raise ValueError("training vectors must share one feature set")
         version = versions.pop()
@@ -113,7 +117,7 @@ class AEPreprocessor:
         return cls(
             ScalerMetadata(
                 feature_schema_version=version,
-                feature_names=feature_names(version),
+                feature_names=model_feature_names(version),
                 matrix_feature_names=matrix_feature_names(version),
                 means=tuple(float(value) for value in matrix.mean(axis=0)),
                 stddevs=tuple(float(value) for value in matrix.std(axis=0)),
@@ -122,7 +126,7 @@ class AEPreprocessor:
             )
         )
 
-    def transform(self, vectors: Sequence[FeatureVector]) -> NDArray[np.float32]:
+    def transform(self, vectors: Sequence[ModelInput]) -> NDArray[np.float32]:
         """Apply the persisted transform without clipping away out-of-distribution values."""
         matrix = encoded_features(vectors, version=self.metadata.feature_schema_version)
         means = np.asarray(self.metadata.means, dtype=np.float64)

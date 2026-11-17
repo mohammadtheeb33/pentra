@@ -8,10 +8,10 @@ from uuid import UUID
 
 from ml.training.split import FeatureSplits, SplitPlan, check_calendar_coverage, split_vectors
 from packages.autoencoder.metadata import NormalDataPolicy
-from packages.features import EventFeatureVector
+from packages.features.window_record import AnyFeatureVector
 
 
-def fingerprint(records: Sequence[EventFeatureVector]) -> str:
+def fingerprint(records: Sequence[AnyFeatureVector]) -> str:
     """Hash canonical content in chronological split order, without storing telemetry copies."""
     digest = hashlib.sha256()
     for record in records:
@@ -28,14 +28,14 @@ def fingerprint(records: Sequence[EventFeatureVector]) -> str:
 class NormalSelection:
     """Normal optimization/calibration cohorts plus untouched chronological evaluation splits."""
 
-    splits: FeatureSplits
-    training: tuple[EventFeatureVector, ...]
-    validation: tuple[EventFeatureVector, ...]
+    splits: FeatureSplits[AnyFeatureVector]
+    training: tuple[AnyFeatureVector, ...]
+    validation: tuple[AnyFeatureVector, ...]
     labels_sha256: str | None
 
 
 def select_normal(
-    records: Sequence[EventFeatureVector],
+    records: Sequence[AnyFeatureVector],
     plan: SplitPlan,
     policy: NormalDataPolicy,
     labels: Mapping[UUID, int] | None,

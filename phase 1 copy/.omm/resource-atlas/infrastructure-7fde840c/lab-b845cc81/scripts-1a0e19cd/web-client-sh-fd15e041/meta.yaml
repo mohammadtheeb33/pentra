@@ -1,0 +1,11 @@
+created: 2026-10-23T19:10:49.478Z
+updated: 2026-10-23T19:10:49.479Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: web-client-sh-fd15e041
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81
+  - scripts-1a0e19cd

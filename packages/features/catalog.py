@@ -337,11 +337,87 @@ FEATURES_BY_NAME_V3: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
     {spec.name: spec for spec in FEATURE_CATALOG_V3}
 )
 
+FEATURE_SET_V4: Final = "4.0"
+"""Feature set 4.0: the features of 3.0, in their order, then six one-minute entity features.
+
+Each counts the host's events in the last minute sharing an entity with the observed event
+itself (docs/PHASE2_DEVELOPMENT_PLAN.md Step 2.10): the window is ``(t - 60 s, t]`` of
+event time at the observed event's time ``t``, sliding with it (not the calendar minute),
+over events received by the observed event's receipt, each ``event_id`` once.
+"""
+
+ENTITY_FEATURES: Final[tuple[FeatureSpec, ...]] = (
+    _windowed(
+        "signature_count_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="connections",
+        sources=_NETWORK,
+        description=f"The host's {_CONNECTIONS} in the last minute with the observed "
+        "connection's signature (dominant_signature_connections_1m's signature). 0 when the "
+        "observed event is not a connection.",
+    ),
+    _windowed(
+        "service_count_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="connections",
+        sources=_NETWORK,
+        description="The host's connections in the last minute to the observed connection's "
+        "(protocol, dst_port). 0 when the observed event is not a connection with ports.",
+    ),
+    _windowed(
+        "source_rate_1m",
+        FeatureType.COUNT,
+        ONE_MINUTE,
+        unit="events",
+        sources=_LOGIN_AND_NETWORK,
+        description="Login attempts and connections of the host in the last minute from the "
+        "observed event's src_ip. 0 when it has no source.",
+    ),
+    _windowed(
+        "source_ports_1m",
+        FeatureType.DISTINCT_COUNT,
+        ONE_MINUTE,
+        unit="ports",
+        sources=_NETWORK,
+        description="Distinct (protocol, dst_port) of the host's connections in the last minute "
+        "from the observed event's src_ip (a port scan fans out here).",
+    ),
+    _windowed(
+        "source_hosts_1m",
+        FeatureType.DISTINCT_COUNT,
+        ONE_MINUTE,
+        unit="IP addresses",
+        sources=_NETWORK,
+        description="Distinct dst_ip of the host's connections in the last minute from the "
+        "observed event's src_ip (a host sweep fans out here).",
+    ),
+    _windowed(
+        "destination_sources_1m",
+        FeatureType.DISTINCT_COUNT,
+        ONE_MINUTE,
+        unit="IP addresses",
+        sources=_NETWORK,
+        description="Distinct src_ip of the host's connections in the last minute to the "
+        "observed connection's dst_ip (a distributed attack converges here).",
+    ),
+)
+"""The features feature set 4.0 adds after those of 3.0."""
+
+FEATURE_CATALOG_V4: Final[tuple[FeatureSpec, ...]] = (*FEATURE_CATALOG_V3, *ENTITY_FEATURES)
+"""Every feature of set 4.0, in vector order."""
+
+FEATURES_BY_NAME_V4: Final[Mapping[str, FeatureSpec]] = MappingProxyType(
+    {spec.name: spec for spec in FEATURE_CATALOG_V4}
+)
+
 FEATURE_CATALOGS: Final[Mapping[str, tuple[FeatureSpec, ...]]] = MappingProxyType(
     {
         FEATURE_SET_VERSION: FEATURE_CATALOG,
         FEATURE_SET_V2: FEATURE_CATALOG_V2,
         FEATURE_SET_V3: FEATURE_CATALOG_V3,
+        FEATURE_SET_V4: FEATURE_CATALOG_V4,
     }
 )
 """Every supported feature set by version."""

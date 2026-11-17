@@ -130,12 +130,14 @@ class ModelRegistry:
         """Reserve an immutable identity/version before fitting; duplicates fail explicitly."""
         run = TrainingRun.model_validate(run.model_dump())
         async with self._unit() as repo:
-            await repo.lock_family(run.key.model_type)
+            await repo.lock_family(run.key.model_type, run.network_id)
             if await repo.find_version(run.key) is not None:
                 raise RegistryConflictError("model version already exists; choose a new version")
             row = repo.add(
                 ModelVersionRecord(
                     **run.key.model_dump(),
+                    network_id=run.network_id,
+                    scope_role=run.scope_role,
                     feature_schema_version=run.feature_schema_version,
                     preprocessing_version=run.preprocessing_version,
                     training_dataset=run.training_dataset,
@@ -154,11 +156,14 @@ class ModelRegistry:
             return snapshot(await self._required(repo, key))
 
     async def get_active_version(
-        self, model_type: str, *, model_name: str | None = None
+        self, model_type: str, *, model_name: str | None = None, network_id: UUID | None = None
     ) -> ModelVersion:
-        """Select the active family version, optionally requiring a specific model name."""
+        """Select the active family version of one network (None: the lab).
+
+        Optionally require a specific model name. A network never falls back to the lab.
+        """
         async with self._unit() as repo:
-            row = await repo.active(model_type)
+            row = await repo.active(model_type, network_id)
             if row is None or (model_name is not None and row.model_name != model_name):
                 raise NoActiveModelError(
                     "no active model matches the requested family and identity"
@@ -245,7 +250,7 @@ class ModelRegistry:
             if not hmac.compare_digest(hashlib.sha256(existing).hexdigest(), digest):
                 raise IntegrityError("existing immutable object has different content") from None
         async with self._unit() as repo:
-            await repo.lock_family(key.model_type)
+            await repo.lock_family(key.model_type, prepared.network_id)
             row = await self._required(repo, key, lock=True)
             current = snapshot(row)
             if current.artifact_checksum is not None:
@@ -318,14 +323,23 @@ class ModelRegistry:
         return ResolvedArtifact(entry, data)
 
     async def resolve_active_artifact(
-        self, model_type: str, *, model_name: str | None = None, expected_version: str | None = None
+        self,
+        model_type: str,
+        *,
+        model_name: str | None = None,
+        expected_version: str | None = None,
+        network_id: UUID | None = None,
     ) -> ResolvedArtifact:
         """Resolve one explicitly active snapshot; fail if deployment changes while loading."""
-        active = await self.get_active_version(model_type, model_name=model_name)
+        active = await self.get_active_version(
+            model_type, model_name=model_name, network_id=network_id
+        )
         if expected_version is not None and active.version != expected_version:
             raise NoActiveModelError("active model does not match the configured version pin")
         resolved = await self.resolve_artifact(active.key)
-        latest = await self.get_active_version(model_type, model_name=model_name)
+        latest = await self.get_active_version(
+            model_type, model_name=model_name, network_id=network_id
+        )
         if latest.id != active.id or resolved.entry.status != ModelStatus.ACTIVE:
             raise RegistryConflictError(
                 "active model changed during loading; restart to resolve again"
@@ -339,7 +353,7 @@ class ModelRegistry:
             raise InvalidTransitionError("only completed training can become a candidate")
         await self.resolve_artifact(key)
         async with self._unit() as repo:
-            await repo.lock_family(key.model_type)
+            await repo.lock_family(key.model_type, before.network_id)
             row = await self._required(repo, key, lock=True)
             if row.status == ModelStatus.CANDIDATE:
                 return snapshot(row)
@@ -360,6 +374,10 @@ class ModelRegistry:
         active row and promoting the target commit together; failures roll back both.
         """
         before = await self.get_version(key)
+        if before.network_id is not None:
+            raise InvalidTransitionError(
+                "a network's model versions are activated through its detector bundle"
+            )
         if before.status not in (ModelStatus.CANDIDATE, ModelStatus.RETIRED, ModelStatus.ACTIVE):
             raise InvalidTransitionError(
                 "activation requires a candidate or previously active version"
@@ -392,7 +410,15 @@ class ModelRegistry:
         return entry
 
     async def retire_version(self, key: ModelKey, *, audit: AuditContext) -> ModelVersion:
-        """Retire an active version explicitly; no automatic fallback is selected."""
+        """Retire an active version explicitly; no automatic fallback is selected.
+
+        A network's versions are retired by activating another bundle, never one by one:
+        the active bundle must always describe what fusion loads.
+        """
+        if (await self.get_version(key)).network_id is not None:
+            raise InvalidTransitionError(
+                "a network's model versions are retired through its detector bundle"
+            )
         return await self._transition(
             key, ModelStatus.ACTIVE, ModelStatus.RETIRED, "model_retired", audit
         )
@@ -414,8 +440,9 @@ class ModelRegistry:
         action: str,
         audit: AuditContext,
     ) -> ModelVersion:
+        network_id = (await self.get_version(key)).network_id
         async with self._unit() as repo:
-            await repo.lock_family(key.model_type)
+            await repo.lock_family(key.model_type, network_id)
             row = await self._required(repo, key, lock=True)
             if row.status != expected:
                 raise InvalidTransitionError(
@@ -441,8 +468,9 @@ class ModelRegistry:
     async def _store_json(
         self, key: ModelKey, value: JsonObject, field: str, audit: AuditContext
     ) -> ModelVersion:
+        network_id = (await self.get_version(key)).network_id
         async with self._unit() as repo:
-            await repo.lock_family(key.model_type)
+            await repo.lock_family(key.model_type, network_id)
             row = await self._required(repo, key, lock=True)
             if row.status != ModelStatus.TRAINING or (
                 field == "hyperparameters" and row.artifact_checksum is not None

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:45.114Z
+updated: 2026-10-23T19:08:45.115Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: settings-d36ff470
+children: []
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76

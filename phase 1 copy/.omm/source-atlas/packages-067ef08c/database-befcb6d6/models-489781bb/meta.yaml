@@ -1,0 +1,13 @@
+created: 2026-10-23T19:08:55.121Z
+updated: 2026-10-23T19:08:58.719Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: models-489781bb
+children:
+  - agents-82d5872f
+  - package-init-30c3be42
+  - security-events-0d481023
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6

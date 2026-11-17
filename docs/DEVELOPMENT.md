@@ -168,6 +168,7 @@ all local Kafka data**, and Prometheus and Grafana data too. Then repeat steps 2
 | `network_flows` | Accepted network telemetry, not yet normalized | ingestion API, connectors → normalizer |
 | `adis.security.events` | Normalized, deduplicated, stored canonical events of every category ([NORMALIZER.md](NORMALIZER.md)) | normalizer → feature generator |
 | `adis.features` | One feature vector per event and feature schema version ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)) | feature generator → detectors |
+| `adis.features.windows` | Feature set 5.0 window vectors, one per active entity of an entity-scoped network per tick (`features.entity_window`, Step 2.20) | feature generator → (fusion, Step 2.21) |
 | `adis.detector.scores` | Independent per-detector component scores (`detector.*_scored`); diagnostic only, never final anomalies | standalone IF/AE/statistical workers → operators |
 | `adis.anomalies` | Final fused anomaly results only (`detector.anomaly_fused`, [FUSION.md](FUSION.md)) | fusion worker → immune engine, API |
 | `adis.threats` | Threat assessments and recognitions (reserved: the immune engine persists threats and decisions in PostgreSQL and publishes nothing yet, OD-33) | immune engine → response engine, API |
@@ -730,7 +731,56 @@ All configuration is read through `packages/config`, built on Pydantic Settings.
 | `FEATURE_GENERATOR_MAX_ATTEMPTS` | integer 1–20 | no | `3` | Optional (`3`) | Attempts per vector for failures other than outages before its event is dead-lettered. |
 | `FEATURE_GENERATOR_HEALTH_HOST` | IP address or hostname | no | `127.0.0.1` | **Required** | Listen address of the feature generator's `/health`, `/ready` and `/metrics`. |
 | `FEATURE_GENERATOR_HEALTH_PORT` | integer 0–65535 | no | `9103` | Optional (`9103`) | Port of that listener; `0` disables it. |
-| `FEATURE_GENERATOR_FEATURE_SET` | `1.0` or `2.0` | no | `1.0` | Optional (`1.0`) | Feature set of the produced vectors ([FEATURES.md](FEATURES.md)); the active Isolation Forest and Autoencoder must be trained on the same set. |
+| `FEATURE_GENERATOR_FEATURE_SET` | `1.0`, `2.0`, `3.0` or `4.0` | no | `1.0` | Optional (`1.0`) | Feature set of the produced vectors ([FEATURES.md](FEATURES.md)); the active Isolation Forest and Autoencoder must be trained on the same set. |
+| `FEATURE_GENERATOR_STATE_MAX_RECORDS` | integer 1000–10000000 | no | `200000` | Optional | Events one `(network, host)` rolling state holds. Beyond it new events' details are dropped (overflow): vectors whose windows may miss one are stored incomplete (`feature_vectors.state_complete = false`, with exact ingest counters) and the period is journaled in `feature_state_gaps`. Must not exceed the network limit. |
+| `FEATURE_GENERATOR_NETWORK_MAX_RECORDS` | integer 1000–100000000 | no | `2000000` | Optional | Events all states of one network hold, so one network cannot starve the others. Over it, idle states are dropped first (rebuilt from history), then the largest states are frozen (they overflow). Must not exceed the global limit. |
+| `FEATURE_GENERATOR_GLOBAL_MAX_RECORDS` | integer 1000–500000000 | no | `5000000` | Optional | Events all states of the process hold; the same response. |
+| `FEATURE_GENERATOR_MAX_SCOPES` | integer 10–10000000 | no | `50000` | Optional | `(network, host)` states kept; beyond it idle states are dropped first. |
+| `FEATURE_GENERATOR_REBUILD_FRACTION` | number in (0, 1) | no | `0.5` | Optional | An overflowed state with no pending event is dropped and rebuilt exactly from `security_events` once it holds at most this share of its limit. |
+| `FEATURE_GENERATOR_ENTITY_CADENCE` | `event`, `tick` or `both` | no | `event` | Optional | Entity-scoped networks (Step 2.20): per-flow vectors of the configured set, feature set 5.0 window vectors per active entity per tick (`adis.features.windows`), or both. |
+| `FEATURE_GENERATOR_ENTITY_TICK_SECONDS` | integer 10–3600 | no | `60` | Optional | Spacing of the ticks, aligned on the Unix epoch. |
+| `FEATURE_GENERATOR_ENTITY_MAX_RECORDS` | integer 1000–10000000 | no | `100000` | Optional | Records one entity's window state holds (an hour of flows, six hours of beaconing candidates); beyond it vectors report `window_state_complete = 0`. |
+| `FEATURE_GENERATOR_WINDOW_MAX_RECORDS` | integer 10000–500000000 | no | `10000000` | Optional | Records every entity window state of the process holds together (about 530 bytes each, so about 5.3 GB by default); beyond it records are dropped and the windows that may read them are incomplete. Size it to an hour of flow views (a flow between two internal addresses counts twice). |
+| `FEATURE_GENERATOR_WINDOW_MAX_ENTITIES` | integer 10–10000000 | no | `50000` | Optional | Entity window states held at most; records of further new entities are refused (counted), and their stored events rebuild them once there is room. |
+| `FEATURE_GENERATOR_PROFILE_RETRY_SECONDS` | number 10–86400 | no | `60` | Optional | How long a profile snapshot found missing is remembered before it is read again. |
+| `DETECTION_UNSCOPED_POLICY` | `lab`, `reject` or empty | no | empty | Optional (`reject`; `lab` is refused) | Detection state is keyed by `(network_id, host_id)`. An event whose agent is bound to no registered network is detected in the lab scope (`lab`) or dead-lettered as `NetworkIdentityMissingError` (`reject`). Empty means `lab` in development and test and `reject` in staging and production. |
+| `DETECTION_NETWORK_CACHE_SECONDS` | number 0–3600 | no | `30` | Optional (`30`) | How long the feature generator remembers that an agent is bound to no network. Bindings are immutable (trigger `guard_network_agent`), so they are cached for the process lifetime. |
+| `DETECTION_TRAIN_DAYS` | number 7–90 | no | `7` | Optional (`7`) | TRAIN length of `train_network_detectors` (a full week, every weekday and hour). |
+| `DETECTION_VALIDATION_DAYS` | number in (0, 30] | no | `1` | Optional (`1`) | VAL length (thresholds, early stopping). |
+| `DETECTION_HOLDOUT_DAYS` | number in (0, 30] | no | `1` | Optional (`1`) | The trainers' held-out partition, one embargo after VAL (reported metrics only). |
+| `DETECTION_CALIBRATION_MIN_DAYS` | number 1–30 | no | `2` | Optional (`2`) | Shortest `CAL` period of `calibrate_network_fusion`. |
+| `DETECTION_EMBARGO_SECONDS` | number 300–604800 | no | `86400` | Optional (`86400`) | Gap between TRAIN, VAL, CAL and TEST (the longest feature look-back). |
+| `DETECTION_MAX_EXCLUDED_SHARE` | number in (0, 1) | no | `0.2` | Optional (`0.2`) | Training stops (`BASELINE_NOT_REPRESENTATIVE`) when more of TRAIN is excluded. |
+| `DETECTION_MAX_SLOT_LOSS` | number in (0, 1) | no | `0.5` | Optional (`0.5`) | …or a weekday-hour slot loses more than this share (or is empty). |
+| `DETECTION_MAX_HOST_LOSS` | number in (0, 1) | no | `0.5` | Optional (`0.5`) | …or a vouched host loses more than this share. |
+| `DETECTION_MAX_RULE_SHARE` | number in (0, 1) | no | `0.05` | Optional (`0.05`) | …or one safety rule excludes more than this share (review its value for the network). |
+| `DETECTION_INCIDENT_BUDGET_MEDIUM` | number > 0 | no | `5` | Optional (`5`) | Medium-or-higher false incidents per day on a presumed-clean period (pre-registration §2). |
+| `DETECTION_INCIDENT_BUDGET_HIGH` | number > 0 | no | `1` | Optional (`1`) | High-or-higher per day. |
+| `DETECTION_INCIDENT_BUDGET_CRITICAL_PER_WEEK` | number > 0 | no | `1` | Optional (`1`) | Critical per week. |
+| `DETECTION_VECTOR_BUDGET_MEDIUM` | number in (0, 0.05) | no | `0.01` | Optional (`0.01`) | Alerting share of vectors at medium or above. |
+| `DETECTION_VECTOR_BUDGET_HIGH` | number in (0, 0.05) | no | `0.001` | Optional (`0.001`) | At high or above. |
+| `DETECTION_GATE_MEDIUM_DAYS` | integer | no | `3` | Optional (`3`) | Medium gate design (days); with `DETECTION_GATE_MEDIUM_MAX_INCIDENTS` (`8`) it must be a pre-registered design bounding the budget. |
+| `DETECTION_GATE_MEDIUM_MAX_INCIDENTS` | integer | no | `8` | Optional (`8`) | Most medium incidents the design accepts. |
+| `DETECTION_GATE_HIGH_DAYS` | integer | no | `5` | Optional (`5`) | High gate design; designs `(3, 0)`, `(5, 1)`, `(7, 2)`. |
+| `DETECTION_GATE_HIGH_MAX_INCIDENTS` | integer | no | `1` | Optional (`1`) | Most high incidents the design accepts. |
+| `DETECTION_GATE_CRITICAL_DAYS` | integer | no | `21` | Optional (`21`) | Critical gate design; designs `(21, 0)`, `(34, 1)`, `(45, 2)`. |
+| `DETECTION_GATE_CRITICAL_MAX_INCIDENTS` | integer | no | `0` | Optional (`0`) | Most critical incidents the design accepts. |
+| `DETECTION_CALIBRATION_VECTOR_MARGIN` | number in (0, 1] | no | `0.5` | Optional (`0.5`) | Calibration targets this share of the vector budgets. |
+| `DETECTION_CALIBRATION_MAX_INCOMPLETE_SHARE` | number in [0, 1) | no | `0.01` | Optional (`0.01`) | Calibration refuses a period with more incomplete vectors. |
+| `DETECTION_TEST_MIN_COVERAGE` | number in (0, 1] | no | `0.9` | Optional (`0.9`) | A gate fails when results cover fewer of its hours (an outage is not zero incidents). |
+| `DETECTION_MONITOR_INTERVAL_SECONDS` | number 3600–604800 | no | `86400` | Optional (`86400`) | How often the control worker queues `monitor_detection` for enforcing networks. |
+| `DETECTION_MONITOR_WINDOW_DAYS` | integer 1–60 | no | `14` | Optional (`14`) | Complete days each monitoring run reads. |
+| `DETECTION_MONITOR_SUSTAINED_DAYS` | integer 1–30 | no | `3` | Optional (`3`) | Consecutive days over budget that recommend recalibration. |
+| `KNOWN_SYNTHETIC_LABEL_WEIGHT` | number 0–1 | no | `0.5` | Optional (`0.5`) | Training weight of lab-injection labels (annex F-a). |
+| `KNOWN_WEAK_LABEL_WEIGHT` | number 0–1 | no | `0` | Optional (`0`) | Training weight of unreviewed danger-rule hits; 0 keeps them out (never positives). |
+| `KNOWN_PRESUMED_BENIGN_WEIGHT` | number in (0, 1] | no | `1` | Optional (`1`) | Training weight of unlabelled vectors of the declared clean period. |
+| `KNOWN_THREAT_FPR_MAX` | number in (0, 0.05) | no | `0.005` | Optional (`0.005`) | False-positive bound of the SELECT operating point and of the TEST eligibility check. |
+| `KNOWN_THREAT_MIN_CONFIRMED` | integer ≥ 1 | no | `20` | Optional (`20`) | Distinct confirmed threats in FIT and SELECT a model needs to be eligible. |
+| `KNOWN_THREAT_MIN_TEST_CONFIRMED` | integer ≥ 1 | no | `5` | Optional (`5`) | Confirmed threats in TEST needed for eligibility. |
+| `KNOWN_THREAT_MIN_ADDED_SHARE` | number 0–1 | no | `0.1` | Optional (`0.1`) | Share of TEST's confirmed attacks found that no danger rule fires on. |
+| `DETECTION_AUTO_DEMOTE` | boolean | no | `false` | Optional (`false`) | Return a network to shadow after a sustained excess (demotion only). |
+| `DETECTION_ROLE_MIN_ENTITIES` | integer 1–100000 | no | `10` | Optional (`10`) | Feature set 5.0 (Step 2.21-a): a role with fewer clean addresses in TRAIN uses the network's models. |
+| `DETECTION_ROLE_MIN_VECTORS` | integer 100–10000000 | no | `20000` | Optional (`20000`) | A role with fewer clean TRAIN windows uses the network's models. |
 
 ### Variable reference: local infrastructure only
 
@@ -972,6 +1022,16 @@ See [STATISTICAL_DETECTOR.md](STATISTICAL_DETECTOR.md) for baseline and failure 
 | `STATISTICAL_MIN_BYTE_SCALE` | `1024` | Positive absolute scale floor for byte totals, ≤1e12 bytes. |
 | `STATISTICAL_RELATIVE_SCALE` | `0.05` | Additional scale floor as a fraction of the mean, 0–1. |
 | `STATISTICAL_TOP_FEATURES` | `3` | Number of highest contributing feature names, 1–12. |
+| `STATISTICAL_SEASON_WEEKS` | `4` | `entity-seasonal-v1` (feature set 5.0 windows, Step 2.21-b): earlier weeks compared at the same time of week, 1–12. |
+| `STATISTICAL_SEASON_MARGIN_MINUTES` | `60` | Half-width of each week's reference slot around the same time of week. |
+| `STATISTICAL_SEASON_MIN_HISTORY` | `30` | Complete reference windows needed; fewer is warm-up (an expected abstention). |
+| `STATISTICAL_SEASON_MAX_SAMPLES` | `512` | Reference windows kept at most (each week keeps its newest share). |
+| `STATISTICAL_SEASON_Z_THRESHOLD` | `3` | Robust z (median, 1.4826·MAD) where a rise starts to score. |
+| `STATISTICAL_SEASON_Z_SATURATION` | `10` | Robust z at which a feature scores 1; above the threshold. |
+| `STATISTICAL_SEASON_MIN_SCALE` | `3` | Floor of the scale of counts. |
+| `STATISTICAL_SEASON_MIN_BYTE_SCALE` | `65536` | Floor of the scale of byte sums. |
+| `STATISTICAL_SEASON_RELATIVE_SCALE` | `0.25` | Floor of the scale as a share of the median. |
+| `STATISTICAL_SEASON_TOP_FEATURES` | `3` | Highest contributing feature names kept, 1–12. |
 | `STATISTICAL_CONSUMER_GROUP` | `adis-statistical-detector` | Must differ from `DETECTOR_CONSUMER_GROUP` so both workers receive all features. |
 | `STATISTICAL_HEALTH_PORT` | `9105` | `/health`, `/ready`, `/metrics`; 0 disables listener. |
 
@@ -1033,6 +1093,24 @@ fusion overrides only its own group and health port. Readiness requires PostgreS
 | `FUSION_DANGER_RULES` | seven rules (see `.env.example`) | JSON list of danger rules for `v4`: `signal` (`PORT_SCAN`, `HOST_SWEEP`, `INBOUND_SCAN`, `BRUTE_FORCE`, `PASSWORD_SPRAY`, `EXFILTRATION`, `CONNECTION_FLOOD`), host `feature`, increasing `medium`/`high`/`critical` values mapped onto the level starts, and optional `max_mean_connection_bytes` (scans: many nearly empty connections). Rules on features the vector's feature set lacks are skipped; unknown features are refused. |
 | `FUSION_NOVELTY_BASELINE_PATH` | _(unset)_ | `weighted-mean-v5` only: path to the clean novelty baseline JSON learned offline by `python -m ml.training.novelty_baseline learn`. Unset for `v2`/`v3`/`v4`. |
 | `FUSION_NOVELTY_BASELINE_SHA256` | _(unset)_ | `weighted-mean-v5` only: the SHA-256 of the baseline the operator approved. The file must hash to exactly this, so replacing it never silently changes behavior. Unset for `v2`/`v3`/`v4`. |
+| `FUSION_CRITICAL_GATE` | `staged` | `weighted-mean-v6`: before a network's critical gate passed for its active bundle, `staged` enforces with critical results published as critical and restricted for automated response; `required` decides as shadow. |
+| `FUSION_SURGE_MAX_LEVEL` | `low` | `weighted-mean-v6`: the highest level ingest-surge evidence (incomplete vectors only) may reach alone (`low` or `medium`). |
+| `FUSION_CORROBORATION_K` | `3` | `weighted-mean-v7`: a class alerting alone stands only if it reached medium in `K` of the entity's last `N` windows (this one included). |
+| `FUSION_CORROBORATION_N` | `5` | `weighted-mean-v7`: the windows that corroboration counts. |
+| `FUSION_RISK_HALF_LIFE_HOURS` | `6` | `weighted-mean-v7`: half life of an entity's accumulated risk. |
+| `FUSION_RISK_CLASS_CAP` | `2` | `weighted-mean-v7`: the most one evidence class adds to an entity's risk in a day. |
+| `FUSION_RISK_MEDIUM` | `3` | `weighted-mean-v7`: accumulated risk raising a decision to medium (calibration scale 0). |
+| `FUSION_RISK_HIGH` | `6` | `weighted-mean-v7`: accumulated risk raising a decision to high (calibration scale 0). |
+| `FUSION_RISK_SCALE_MAX` | `3` | `weighted-mean-v7`: at calibration scale 1 the risk thresholds are multiplied by this. |
+| `FUSION_CORROBORATION_HISTORY` | `512` | `weighted-mean-v7`: earlier windows of the entity read per decision (within a day). |
+| `FUSION_INPUT` | `events` | `events`: per-event vectors of `adis.features` (as before); `windows`: feature set 5.0 entity windows of `adis.features.windows` (`weighted-mean-v7` only, its own `FUSION_CONSUMER_GROUP`). Window decisions use the network's feature set 5.0 bundle (its role models, Step 2.21-a) outside `learning`, and are model-free without one. |
+| `FUSION_WINDOW_DANGER_RULES` | 12 rules (JSON) | Danger rules over feature set 5.0 for `FUSION_INPUT=windows`; `and_feature`/`and_min` add a second condition, `evidence_only` rules count for corroboration and risk but never raise a level alone. |
+| `FUSION_CONTEXT_REFRESH_SECONDS` | `30` | `weighted-mean-v7`: how often a network's detection context entries are re-read. |
+| `FUSION_MODEL_REFRESH_SECONDS` | `30` | `weighted-mean-v6`: seconds between re-reads of a network's active bundle, mode and critical gate (a new bundle is loaded and swapped live). |
+| `FUSION_NETWORK_CACHE_SIZE` | `64` | `weighted-mean-v6`: networks whose bundles stay loaded (least recently used first out). |
+| `FUSION_INCIDENT_MERGE_GAP_SECONDS` | `900` | `weighted-mean-v6`: an alerting result this long after an incident's last one starts a new incident. |
+| `FUSION_ACTIVITY_MERGE_GAP_SECONDS` | `600` | `weighted-mean-v6`: the same for one behavior class within an incident. |
+| `FUSION_INCIDENT_MAX_DURATION_SECONDS` | `86400` | `weighted-mean-v6`: an incident or activity longer than this closes and continues in a new one linked to it. |
 | `FUSION_IF_WEIGHT` | `0.4` | Nonnegative finite IF weight, at most 1. |
 | `FUSION_AE_WEIGHT` | `0.4` | Nonnegative finite AE weight, at most 1. |
 | `FUSION_STAT_WEIGHT` | `0.2` | Nonnegative finite statistical weight, at most 1. All three must sum to 1 within absolute tolerance 1e-9. |
@@ -1277,6 +1355,31 @@ reads the database settings plus:
 | `CONTROL_HEARTBEAT_SECONDS` | `15` | Host report interval. |
 | `CONTROL_TRAINING_TIMEOUT_SECONDS` | `7200` | Limit of a training job. |
 | `CONTROL_COMMAND_TIMEOUT_SECONDS` | `600` | Limit of other commands. |
+
+Retention of the detection tables (`retention_run`, `packages/database/retention.py`,
+[DATA_MODEL.md](DATA_MODEL.md#retention)) is run by the control worker:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RETENTION_ENABLED` | `false` | Queue a `retention_run` every `RETENTION_INTERVAL_SECONDS`. |
+| `RETENTION_DRY_RUN` | `true` | The scheduled pass only counts what it would delete. |
+| `RETENTION_RAW_EVENTS_DAYS` | `30` | Age of deletable `security_events` (by `received_at`; at least 7). |
+| `RETENTION_VECTORS_DAYS` | `90` | Age of deletable `feature_vectors` (at least 7). |
+| `RETENTION_RESULTS_DAYS` | `365` | Age of deletable published `anomaly_results` (at least 7). |
+| `RETENTION_BATCH_ROWS` | `10000` | Rows per delete transaction. |
+| `RETENTION_MAX_SECONDS` | `1800` | A pass stops after this long and resumes at the next. |
+| `RETENTION_INTERVAL_SECONDS` | `86400` | Interval between scheduled passes. |
+
+Daily entity profiles (`build_profiles`, `packages/database/profiles.py`,
+[FEATURES.md](FEATURES.md#feature-set-50-entity-windows)) are scheduled by the control worker:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PROFILES_SCHEDULE_ENABLED` | `true` | Queue `build_profiles` of the closed day for every entity-scoped network. |
+| `PROFILES_SCHEDULE_INTERVAL_SECONDS` | `600` | How often the worker checks for days to build. |
+| `SENSOR_HEALTH_ENABLED` | `true` | Control worker: open and close `SILENT` sensor gaps of entity-scoped networks (Step 2.21-f). |
+| `SENSOR_SILENT_SECONDS` | `300` | A network whose newest event is older than this is silent. |
+| `SENSOR_HEALTH_INTERVAL_SECONDS` | `60` | How often the worker checks. |
 
 The browser sends the access token in each REST `Authorization` header and as the
 first WebSocket message. The WebSocket URL is derived from `NEXT_PUBLIC_OPERATOR_API_URL`.

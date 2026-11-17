@@ -1,0 +1,15 @@
+created: 2026-10-23T19:10:41.418Z
+updated: 2026-10-23T19:10:49.062Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: lab-b845cc81
+children:
+  - compose-yaml-4daed40e
+  - ebpf-dockerfile-e65c2e94
+  - scripts-1a0e19cd
+  - sshd-541e4c2e
+  - sshd-dockerfile-c2bfa2a5
+  - tools-dockerfile-3deb65af
+parentPath:
+  - infrastructure-7fde840c

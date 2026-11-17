@@ -1,0 +1,8 @@
+graph LR
+    syscalls-0bb69ec1["syscalls.py\napps/agent/collectors/syscalls.py"]
+    syslog-a3f53217["syslog.py\napps/agent/collectors/syslog.py"]
+    tail-f53a8d59["tail.py\napps/agent/collectors/tail.py"]
+    windows-auth-730da24c["windows_auth.py\napps/agent/collectors/windows_auth.py"]
+    windows-events-d52f421a["windows_events.py\napps/agent/collectors/windows_events.py"]
+    syscalls-0bb69ec1 -->|"import"| tail-f53a8d59
+    windows-auth-730da24c -->|"import"| windows-events-d52f421a

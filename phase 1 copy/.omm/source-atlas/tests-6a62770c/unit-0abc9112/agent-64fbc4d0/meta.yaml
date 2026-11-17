@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:20.442Z
+updated: 2026-10-23T19:09:23.339Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: agent-64fbc4d0
+children:
+  - part-1-7ac550d4
+  - part-2-8d43fc15
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

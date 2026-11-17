@@ -1,0 +1,32 @@
+graph LR
+    sources-bdf4f19c["مصادر القياس\napps/agent/collectors/"]
+    agent-3f192796["Agent\napps/agent/"]
+    api-e1ef15e8["Ingestion API\napps/api/"]
+    raw-topics-ffe2862c["Kafka raw topics\npackages/kafka/topics.py"]
+    normalizer-b492939c["Normalizer\napps/normalizer/"]
+    postgres-2bc49286["PostgreSQL\npackages/database/"]
+    output-topics-2e233c1b["Normalized + DLQ\npackages/kafka/topics.py"]
+    redis-a7c49ef4["Redis / memory\napps/api/rate_limit.py"]
+    shared-91f2b8b1["العقود والإعدادات\npackages/"]
+    monitoring-23041390["Prometheus / Grafana\ninfrastructure/"]
+    verification-b856ecd4["الاختبارات والمختبر\ntests/"]
+    sources-bdf4f19c -->|"جمع وتحويل إلى canonical events"| agent-3f192796
+    agent-3f192796 -->|"HTTP bearer / event أو batch"| api-e1ef15e8
+    api-e1ef15e8 -->|"acks=all وتصنيف حسب category"| raw-topics-ffe2862c
+    api-e1ef15e8 -->|"ميزانية إدخال لكل عميل"| redis-a7c49ef4
+    raw-topics-ffe2862c -->|"KafkaBatchConsumer"| normalizer-b492939c
+    normalizer-b492939c -->|"معاملة وتفرّد event_id"| postgres-2bc49286
+    normalizer-b492939c -->|"نشر الجديد أو dead-letter"| output-topics-2e233c1b
+    shared-91f2b8b1 -->|"إعدادات وعقود وسياق"| agent-3f192796
+    shared-91f2b8b1 -->|"عقود ونقل ومراقبة"| api-e1ef15e8
+    shared-91f2b8b1 -->|"نقل وتخزين ومراقبة"| normalizer-b492939c
+    api-e1ef15e8 -->|"health / ready / metrics"| monitoring-23041390
+    normalizer-b492939c -->|"مستمع صحة ومقاييس مستقل"| monitoring-23041390
+    verification-b856ecd4 -->|"تحقق من الإدخال"| api-e1ef15e8
+    verification-b856ecd4 -->|"تحقق من التخزين والتسليم وإعادة التشغيل"| normalizer-b492939c
+    classDef entry fill:#89b4fa,stroke:#89b4fa,color:#1e1e2e
+    class agent-3f192796,api-e1ef15e8 entry
+    classDef external fill:#585b70,stroke:#585b70,color:#cdd6f4
+    class sources-bdf4f19c,redis-a7c49ef4,monitoring-23041390 external
+    classDef store fill:#a6e3a1,stroke:#a6e3a1,color:#1e1e2e
+    class raw-topics-ffe2862c,postgres-2bc49286,output-topics-2e233c1b store

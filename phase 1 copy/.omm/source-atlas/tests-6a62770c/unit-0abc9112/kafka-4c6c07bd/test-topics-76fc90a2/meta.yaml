@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:37.098Z
+updated: 2026-10-23T19:09:37.099Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-topics-76fc90a2
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - kafka-4c6c07bd

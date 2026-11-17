@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:47.741Z
+updated: 2026-10-23T19:10:47.743Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: compose-yaml-4daed40e
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81

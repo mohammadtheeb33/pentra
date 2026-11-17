@@ -1,0 +1,11 @@
+created: 2026-10-23T19:10:50.083Z
+updated: 2026-10-23T19:10:50.084Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: entrypoint-sh-67cdf16e
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81
+  - sshd-541e4c2e

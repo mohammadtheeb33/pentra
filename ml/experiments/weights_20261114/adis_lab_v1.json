@@ -1,0 +1,36 @@
+{
+  "dataset": "adis_lab_v1",
+  "detectors": [
+    "isolation_forest",
+    "autoencoder",
+    "statistical"
+  ],
+  "select_a_rows": 16027,
+  "select_b_rows": 16024,
+  "fpr_budget": 0.01,
+  "specification": {
+    "weights": {
+      "isolation_forest": 0.4,
+      "autoencoder": 0.4,
+      "statistical": 0.2
+    },
+    "recall_b": 0.97467018469657
+  },
+  "chosen_on_a": {
+    "weights": {
+      "isolation_forest": 0.1,
+      "autoencoder": 0.8,
+      "statistical": 0.1
+    },
+    "recall_a": 0.9789203084832905,
+    "recall_b": 0.9762532981530343
+  },
+  "difference_b": {
+    "point": 0.0015831134564643357,
+    "interval": [
+      -0.003166226912928674,
+      0.006332453825857565
+    ]
+  },
+  "justified_change": false
+}

@@ -19,14 +19,21 @@ values computed online.
 
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
+from ipaddress import IPv4Address, IPv6Address
 from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from packages.events.canonical import CanonicalEvent
+from packages.events.canonical import CanonicalEvent, NetworkProtocol
 from packages.events.canonical.v1 import Identifier, UtcDatetime
+from packages.features.classify import (
+    ConnectionSignature,
+    connection_signature,
+    is_connection,
+    is_login_attempt,
+)
 
 
 def event_time(event: CanonicalEvent) -> datetime:
@@ -48,6 +55,36 @@ def ensure_observable(as_of: datetime, known_at: datetime) -> None:
         raise PydanticCustomError("as_of_after_known_at", "as_of must not be later than known_at")
 
 
+class ObservationSubject(BaseModel):
+    """The observed event's own entities, read by the features of set 4.0.
+
+    Classified with the same predicates as the feature functions: a login attempt has a
+    source; a connection has a source, a destination address, a signature and, with ports,
+    a service.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    source_ip: IPv4Address | IPv6Address | None = None
+    destination_ip: IPv4Address | IPv6Address | None = None
+    service: tuple[NetworkProtocol, int] | None = None
+    signature: ConnectionSignature | None = None
+
+    @classmethod
+    def of(cls, event: CanonicalEvent) -> Self:
+        """The entities of ``event`` (all None for events that have none)."""
+        if is_login_attempt(event):
+            return cls(source_ip=event.src_ip)
+        if is_connection(event):
+            return cls(
+                source_ip=event.src_ip,
+                destination_ip=event.dst_ip,
+                service=None if event.dst_port is None else (event.protocol, event.dst_port),
+                signature=connection_signature(event),
+            )
+        return cls()
+
+
 class ObservationPoint(BaseModel):
     """The host and the point in time that features are computed for."""
 
@@ -57,6 +94,10 @@ class ObservationPoint(BaseModel):
     as_of: UtcDatetime = Field(description="Windows end here (inclusive); later events are future.")
     known_at: UtcDatetime = Field(
         description="Only events received at or before this time are known; >= as_of."
+    )
+    subject: ObservationSubject | None = Field(
+        default=None,
+        description="The observed event's entities (feature set 4.0); None: no event observed.",
     )
 
     @model_validator(mode="after")
@@ -77,7 +118,12 @@ class ObservationPoint(BaseModel):
         """
         if event.host_id is None:
             raise ValueError("the event has no host_id; host features need an attributed host")
-        return cls(host_id=event.host_id, as_of=event_time(event), known_at=event.received_at)
+        return cls(
+            host_id=event.host_id,
+            as_of=event_time(event),
+            known_at=event.received_at,
+            subject=ObservationSubject.of(event),
+        )
 
 
 def is_visible(event: CanonicalEvent, at: ObservationPoint) -> bool:

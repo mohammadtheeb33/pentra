@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:02.000Z
+updated: 2026-10-23T19:09:02.001Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: package-init-4ff30c1c
+children: []
+parentPath:
+  - packages-067ef08c
+  - events-0cd81619
+  - canonical-31b3e266

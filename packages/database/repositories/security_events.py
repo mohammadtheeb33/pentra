@@ -8,11 +8,12 @@ from ipaddress import IPv4Address, IPv6Address
 from typing import Final, Self
 from uuid import UUID
 
-from sqlalchemy import Tuple, literal, select, tuple_
+from sqlalchemy import Tuple, literal, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.ids import uuid7
 from packages.database.models import AgentRecord, SecurityEventRecord
+from packages.database.repositories.network_scope import NetworkScope
 from packages.database.repository import Repository
 from packages.events.canonical import AnyCanonicalEvent
 
@@ -180,8 +181,12 @@ class SecurityEventRepository(Repository[SecurityEventRecord]):
         received_until: datetime,
         limit: int = MAX_QUERY_LIMIT,
         after: EventCursor | None = None,
+        scope: NetworkScope | None = None,
     ) -> list[SecurityEventRecord]:
         """Events of ``host_id`` with ``timestamp > since`` and ``received_at <= received_until``.
+
+        With ``scope``, only the host's events in that network (or the lab): detection
+        state is per ``(network_id, host_id)``. Without it, the host's events everywhere.
 
         Oldest first, keyset-paginated on ``(timestamp, id)``: pass
         ``after=EventCursor.after_record(page[-1])`` for the next page. Selecting on
@@ -192,6 +197,37 @@ class SecurityEventRepository(Repository[SecurityEventRecord]):
         _check_limit(limit)
         statement = select(SecurityEventRecord).where(
             SecurityEventRecord.host_id == host_id,
+            SecurityEventRecord.timestamp > _aware(since, "since"),
+            SecurityEventRecord.received_at <= _aware(received_until, "received_until"),
+        )
+        if scope is not None:
+            statement = statement.where(scope.condition(SecurityEventRecord.network_id))
+        if after is not None:
+            statement = statement.where(_position() > _cursor(after))
+        statement = statement.order_by(
+            SecurityEventRecord.timestamp.asc(), SecurityEventRecord.id.asc()
+        ).limit(limit)
+        return list((await self.session.execute(statement)).scalars())
+
+    async def find_address_history(
+        self,
+        address: str,
+        *,
+        network_id: UUID,
+        since: datetime,
+        received_until: datetime,
+        limit: int = MAX_QUERY_LIMIT,
+        after: EventCursor | None = None,
+    ) -> list[SecurityEventRecord]:
+        """Events of one network with ``address`` as source or destination (an entity's history).
+
+        The same window, order and keyset pagination as :meth:`find_host_history`; the
+        entity scope of Step 2.19 reads it instead of a host's events.
+        """
+        _check_limit(limit)
+        statement = select(SecurityEventRecord).where(
+            SecurityEventRecord.network_id == network_id,
+            or_(SecurityEventRecord.src_ip == address, SecurityEventRecord.dst_ip == address),
             SecurityEventRecord.timestamp > _aware(since, "since"),
             SecurityEventRecord.received_at <= _aware(received_until, "received_until"),
         )

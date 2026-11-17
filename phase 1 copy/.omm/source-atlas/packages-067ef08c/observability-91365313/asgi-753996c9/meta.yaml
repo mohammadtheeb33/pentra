@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:06.672Z
+updated: 2026-10-23T19:13:45.193Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: asgi-753996c9
+children: []
+parentPath:
+  - packages-067ef08c
+  - observability-91365313

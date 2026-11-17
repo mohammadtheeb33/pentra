@@ -1,0 +1,17 @@
+created: 2026-10-23T19:09:22.076Z
+updated: 2026-10-23T19:09:39.150Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: normalizer-c9a27128
+children:
+  - fakes-426e04da
+  - test-components-e4d18b4e
+  - test-host-scope-d7dc2aa4
+  - test-normalization-1b837837
+  - test-pipeline-83961e3b
+  - test-remediation-cb0bef97
+  - test-service-e6d1b098
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

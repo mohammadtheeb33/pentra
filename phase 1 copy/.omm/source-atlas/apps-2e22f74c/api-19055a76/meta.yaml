@@ -1,0 +1,22 @@
+created: 2026-10-23T19:08:33.279Z
+updated: 2026-10-23T19:08:45.374Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: api-19055a76
+children:
+  - app-d3e7ce67
+  - auth-2189316b
+  - dependencies-4d25bc1e
+  - errors-18cf07b5
+  - metrics-510ffb67
+  - module-main-b53287ba
+  - package-init-296bdda3
+  - publisher-31b77290
+  - rate-limit-856e335f
+  - routes-d6b9d192
+  - schemas-00458bd4
+  - services-8051e7c9
+  - settings-d36ff470
+parentPath:
+  - apps-2e22f74c

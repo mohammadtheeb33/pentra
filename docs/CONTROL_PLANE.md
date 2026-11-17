@@ -21,7 +21,7 @@ All of it goes through one audited path, built like the Phase 4 response engine:
 | Readiness | `packages/control/readiness.py` | Split rules applied in SQL before training is queued |
 | Storage | `packages/control/repository.py`, migration `b3d71c5e9f20` | `control_jobs`, `network_profiles`, `control_workers`, audit entries |
 | Control worker | `apps/control_worker` | Heartbeat and host report, job execution, sensor supervision |
-| Console pages | `frontend/app/(console)/networks`, `training`, `operations`, `models` | Wizard, readiness, jobs with live output, service control |
+| Console pages | `frontend/app/(console)/networks`, `networks/[id]`, `setup`, `training`, `operations`, `models` | Setup, each network's page (Journey, Sensors, Incidents, Activity, Settings), readiness, jobs with live output, service control |
 
 ## Workspaces: each account sees only its own networks
 
@@ -83,6 +83,24 @@ with the reason shown in the console.
 | `activate_model` / `retire_model` | `python -m packages.model_registry activate|retire` with the requester and reason | Registry change (revalidated) |
 | `service_action` | `docker compose start|stop|restart` (`up -d` to create) | Container state after the action |
 | `start_sensor` / `stop_sensor` | `python -m apps.agent run` with the profile's collectors | Process id, log |
+| `train_network_detectors` | `python -m ml.training.network_lifecycle` (all lifecycle kinds): split from the network's data, clean selection, novelty baseline, Isolation Forest, Autoencoder. With `feature_set` 5.0: the network's entity windows, the network's pair and one pair per role with enough data (no novelty baseline; `ml/training/role_detectors.py`) | Network **candidates**, one bundle (not active), the exclusion report; for 5.0 also each role's models or the reason it uses the network's |
+| `calibrate_network_fusion` | Joint calibration on the active bundle's shadow results of a period | `fusion_calibration` candidate, a calibrated bundle, the grid |
+| `activate_detector_bundle` | The network decides with the bundle (an enforcing network returns to shadow first) | Members, mode |
+| `start_detection_test` | A TEST attempt starts now with the pre-registered designs | Attempt, plan, earliest start |
+| `evaluate_detection_gates` | The single-look gates of the current attempt; a passed critical gate is recorded | Verdicts, bounds, coverage |
+| `set_detection_mode` | `learning`, `shadow`, or `enforcing` (only through passed gates) | From, to |
+| `monitor_detection` | Budgets of an enforcing network's last days, novelty drift, optional demotion | Days, exceedances, recommendation |
+| `train_known_threat` | The network's known-threat classifier from its graded labels (annex F) | Candidate, label card, confirmed and synthetic TEST results, eligibility, a new bundle |
+| `retention_run` | One retention pass in the worker's process (`packages/database/retention.py`); `dry_run` (default true) only counts | Per table: cut-off, rows deleted or counted, batches, the foreign keys that protected rows; the protected networks |
+| `build_profiles` | One closed day's entity profiles of an entity-scoped network (`packages/database/profiles.py`); refused for a day already built. Queued automatically for the day just closed (`PROFILES_SCHEDULE_ENABLED`) | Entities, records read, skipped rows, days covered, checksum |
+| `set_range_roles` | Replace the roles of an entity-scoped network's address ranges (`packages/database/range_roles.py`, [MODEL_REGISTRY.md](MODEL_REGISTRY.md#role-models-step-221-a)): each range inside the network's, at most once, an empty list removes every role. An active bundle trained for other roles keeps the network out of `enforcing` (`SCOPE_DEFINITION_CHANGED`) until it is trained again | The assignments, the roles in use, the new and previous scope fingerprints |
+| `manage_context_entry` | Create, extend or revoke one detection context entry of an entity-scoped network (`packages/database/detection_context.py`, [FUSION.md](FUSION.md#detection-context-entries-step-221-e)). `create` needs the entity (an address inside the network's ranges), the evidence class, the owner and an expiry within 180 days; `extend` moves an expiry (within 180 days of creation); `revoke` ends an entry now. The job's reason is stored with a new entry | The entry id and what changed |
+
+The control worker also checks sensor health every `SENSOR_HEALTH_INTERVAL_SECONDS`
+(Step 2.21-f). When an active entity-scoped network's newest event is older than
+`SENSOR_SILENT_SECONDS`, it opens a `SILENT` gap in `sensor_gaps` and logs
+`detection_capability_reduced`; when events arrive again, it closes the gap. A network
+whose sensor never delivered gets no gap.
 
 Training and registry commands run in the **fusion image** (`docker compose run --rm
 --no-deps fusion …` with the checkout mounted): the detector rejects artifacts trained with
@@ -96,6 +114,53 @@ finished jobs are final (trigger `guard_control_jobs`); jobs are never deleted, 
 table is also the journal of what was asked. The shared audit log records
 `control.requested`, `control.started`, `control.succeeded|failed|cancelled`,
 `control.cancel_requested`, `network.registered|archived|activated`.
+
+### The detection lifecycle (Step 2.12)
+
+A network goes `learning → shadow → enforcing`, each step an administrator's job with a
+written reason, requested by an administrator of the network's workspace
+(`packages/detection_lifecycle`, [PHASE2_DEVELOPMENT_PLAN.md](PHASE2_DEVELOPMENT_PLAN.md)
+2.12):
+
+1. `train_network_detectors` once TRAIN, VAL and the held-out day exist (about 11 days of
+   data). It stops with `BASELINE_NOT_REPRESENTATIVE` and the exclusion report when the
+   clean TRAIN data would not represent the network (too much excluded, a weekday-hour
+   slot lost, a vouched host losing most of its data, one rule excluding a large share),
+   unless the request carries a written `override_reason`. Earlier detectors' scores only
+   order the report's review list; they exclude nothing.
+2. `activate_detector_bundle`, then `set_detection_mode shadow`: the bundle scores every
+   vector, the published levels stay model-free.
+3. After at least two days of shadow results (`CAL`, one embargo after the training
+   data): `calibrate_network_fusion`, then `activate_detector_bundle` with the calibrated
+   bundle.
+4. One embargo after `CAL`: `start_detection_test`. The designs are the pre-registered
+   ones (`DETECTION_GATE_*`); after a failure the failed level's next longer design is
+   forced, and no second attempt starts while one is running or passed.
+5. `evaluate_detection_gates` any time (verdicts are `pending` until each look);
+   `set_detection_mode enforcing` succeeds only when the medium and high gates passed (and
+   critical under `FUSION_CRITICAL_GATE=required`).
+6. The worker queues `monitor_detection` for every enforcing network once per
+   `DETECTION_MONITOR_INTERVAL_SECONDS`; with `DETECTION_AUTO_DEMOTE=true` a sustained
+   budget excess returns the network to shadow. Nothing is ever promoted, trained or
+   activated automatically.
+
+A refused lifecycle job keeps its report (the reason and what was measured) as its result.
+
+The **Journey** tab of each network's page (`frontend/app/(console)/networks/[id]`; the
+old `/lifecycle` address opens the current network there, UX milestone 1 in
+[CONSOLE_UX.md](CONSOLE_UX.md)) shows the network's mode, the next step and every condition met or not, its weekday-hour
+data coverage, the active bundle (with the known-threat model's role), the current TEST
+attempt and its gates, and the journal; administrators request each job above from it,
+with a written reason. Its incidents list opens an incident with its activities and member
+results; an analyst's verdict labels the incident's events for the known-threat layer.
+Read through (`apps/operator_api/detection.py`, one read-only session per request):
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /networks/{id}/detection` | workspace members | Mode, bundle and members, TEST attempt and gates, data and coverage, journal, steps |
+| `GET /networks/{id}/incidents` | workspace members | Incidents with activities, newest first (`status`, `page`, `size`) |
+| `GET /incidents/{id}` | workspace members | Incident, activities and the first 500 member results with their labels |
+| `POST /incidents/{id}/verdict` | `detections:label` (analyst, admin) | `malicious` or `benign` with a reason: `event_labels` of source `analyst`; an event already labelled keeps its label; audited `network.incident_labelled` |
 
 ## Connecting a network
 

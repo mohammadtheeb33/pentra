@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:04.152Z
+updated: 2026-10-23T19:08:04.153Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: sessions-d3c4e3c1
+children: []
+parentPath:
+  - agent-3f192796
+  - collectors-f7d3850f

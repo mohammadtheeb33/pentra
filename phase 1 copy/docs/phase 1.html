@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ملفات مشروع ADIS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --ink: #1c2333;
+    --muted: #5d6679;
+    --line: #e3e7ef;
+    --blue: #2f5bea;
+    --blue-soft: #eaf0ff;
+    --agent: #0f9d6e;
+    --agent-soft: #e5f6ef;
+    --api: #d97706;
+    --api-soft: #fdf1df;
+    --norm: #7c3aed;
+    --norm-soft: #f1eafe;
+    --pkg: #0e7490;
+    --pkg-soft: #e2f3f7;
+    --gray-soft: #f0f2f7;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(20, 30, 60, .05), 0 8px 24px rgba(20, 30, 60, .06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 17px; line-height: 1.85;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em; direction: ltr; unicode-bidi: isolate; }
+  code { background: var(--gray-soft); border: 1px solid var(--line); padding: 1px 7px; border-radius: 6px; }
+
+  header.hero {
+    background: linear-gradient(160deg, #ffffff 0%, #eef2ff 55%, #f4eefe 100%);
+    border-bottom: 1px solid var(--line); padding: 64px 0 56px;
+  }
+  .badge { display: inline-block; background: var(--blue-soft); color: var(--blue); font-weight: 600; font-size: 14px; padding: 4px 14px; border-radius: 999px; }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.3; margin: 16px 0 12px; }
+  h1 span { color: var(--blue); }
+  .lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  nav.toc a { text-decoration: none; color: var(--ink); background: #fff; border: 1px solid var(--line); padding: 6px 16px; border-radius: 999px; font-size: 15px; transition: .2s; }
+  nav.toc a:hover { border-color: var(--blue); color: var(--blue); }
+
+  section { padding: 56px 0 8px; }
+  .kicker { color: var(--blue); font-weight: 700; font-size: 14px; }
+  h2 { font-size: clamp(24px, 3.4vw, 32px); margin: 4px 0 10px; line-height: 1.4; }
+  .sub { color: var(--muted); margin: 0 0 26px; max-width: 760px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
+
+  /* big picture */
+  .folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .folder { display: flex; gap: 14px; align-items: flex-start; padding: 20px; }
+  .folder .ic { flex: none; width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 25px; }
+  .folder h3 { margin: 0; font-size: 18px; }
+  .folder .path { display: block; color: var(--muted); font-size: 13.5px; }
+  .folder p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+  .like { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 600; padding: 1px 10px; border-radius: 999px; background: var(--gray-soft); color: var(--ink); }
+
+  /* diagram */
+  .diagram { padding: 14px; }
+  .diagram svg { width: 100%; height: auto; display: block; direction: ltr; }
+
+  /* app header */
+  .app-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .app-head .ic { flex: none; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; }
+  .app-head h3 { margin: 0; font-size: 22px; }
+  .app-head p { margin: 0; color: var(--muted); }
+
+  /* file rows */
+  .files { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px; }
+  .file { display: flex; gap: 12px; align-items: baseline; padding: 10px 14px; border-radius: 12px; background: #fafbfd; border: 1px solid var(--line); }
+  .file .name { flex: none; min-width: 150px; font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 500; direction: ltr; text-align: right; unicode-bidi: isolate; }
+  .file .what { color: var(--muted); font-size: 15px; line-height: 1.7; }
+  .group-title { margin: 22px 0 10px; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .agent .file .name { color: var(--agent); }
+  .api .file .name { color: var(--api); }
+  .norm .file .name { color: var(--norm); }
+  .pkg .file .name, .other .file .name { color: var(--pkg); }
+
+  /* collectors */
+  .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .chip { padding: 12px 14px; border-radius: 14px; background: var(--agent-soft); border: 1px solid #bfe7d6; }
+  .chip b { display: block; font-size: 15.5px; }
+  .chip .mono { color: var(--agent); font-size: 12.5px; }
+  .chip span.t { display: block; color: var(--muted); font-size: 14px; line-height: 1.6; margin-top: 2px; }
+
+  /* packages */
+  .pkgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .pkgcard { border-top: 5px solid var(--pkg); padding: 20px; }
+  .pkgcard h3 { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; }
+  .pkgcard .mono { color: var(--pkg); font-size: 13px; }
+  .pkgcard p { margin: 6px 0 10px; color: var(--muted); font-size: 15px; }
+  .pkgcard ul { margin: 0; padding: 0 18px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.75; }
+  .pkgcard li code { font-size: 12.5px; }
+
+  .tip { margin-top: 18px; background: var(--blue-soft); border: 1px solid #cbd8ff; color: #23408f; border-radius: 14px; padding: 14px 18px; font-size: 15.5px; }
+  .note { margin-top: 18px; background: var(--api-soft); border: 1px solid #f6dcb4; color: #7a4a06; border-radius: 14px; padding: 14px 18px; font-size: 15.5px; }
+
+  .two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .two .card h3 { margin: 0 0 12px; font-size: 19px; }
+
+  /* weaknesses */
+  .vs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .vs .card { padding: 20px; }
+  .vs h3 { margin: 0 0 12px; font-size: 17px; }
+  .vs .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .vs .row:first-of-type { border-top: 0; }
+  .vs .k { color: var(--muted); font-size: 14px; }
+  .vs .v { font-weight: 700; font-size: 16px; unicode-bidi: plaintext; }
+  .vs .v.want { color: var(--muted); }
+  .vs .v.got { color: #c2410c; }
+  .weak { display: grid; gap: 12px; }
+  .wk { display: grid; grid-template-columns: 54px 1fr; gap: 16px; padding: 20px 22px; }
+  .wk .num { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+  .wk.high .num { background: #fdecec; color: #dc2626; }
+  .wk.mid .num { background: var(--api-soft); color: var(--api); }
+  .wk.low .num { background: var(--gray-soft); color: var(--muted); }
+  .wk h3 { margin: 0; font-size: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .sev { font-size: 12.5px; font-weight: 600; padding: 1px 10px; border-radius: 999px; }
+  .high .sev { background: #fdecec; color: #dc2626; }
+  .mid .sev { background: var(--api-soft); color: var(--api); }
+  .low .sev { background: var(--gray-soft); color: var(--muted); }
+  .wk p { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; }
+  .wk .fix { margin-top: 10px; background: var(--agent-soft); color: #0b6b4b; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
+  .wk .fix b { color: var(--agent); }
+  .good { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .good .card { padding: 16px 18px; display: flex; gap: 12px; align-items: flex-start; }
+  .good .ok { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--agent-soft); color: var(--agent); display: grid; place-items: center; font-weight: 700; }
+  .good p { margin: 0; font-size: 15px; color: var(--muted); }
+  .good b { color: var(--ink); display: block; }
+  .road { counter-reset: r; list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .road li { counter-increment: r; display: flex; gap: 14px; align-items: baseline; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow); }
+  .road li::before { content: counter(r); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; font-weight: 700; }
+  @media (max-width: 820px) {
+    .vs, .good { grid-template-columns: 1fr; }
+    .wk { grid-template-columns: 1fr; gap: 8px; }
+  }
+
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 48px 0 40px; }
+
+  @media (max-width: 820px) {
+    .files, .pkgs, .two { grid-template-columns: 1fr; }
+    .file { flex-direction: column; gap: 2px; }
+    .file .name { min-width: 0; align-self: flex-start; }
+    header.hero { padding: 44px 0 40px; }
+    body { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">ADIS · المرحلة الأولى: الاستشعار والجمع</span>
+    <h1>ملفات المشروع <span>ببساطة</span></h1>
+    <p class="lead">جولة سريعة في مجلدات المرحلة الأولى: ماذا يوجد في كل مجلد، وماذا يفعل كل ملف، وكيف تعمل معًا لتجمع سجلات الشبكة وتحفظها.</p>
+    <nav class="toc">
+      <a href="#map">الصورة الكاملة</a>
+      <a href="#flow">كيف تتصل</a>
+      <a href="#agent">Agent</a>
+      <a href="#api">API</a>
+      <a href="#normalizer">Normalizer</a>
+      <a href="#packages">الحزم المشتركة</a>
+      <a href="#infra">التشغيل والبنية</a>
+      <a href="#tests">الاختبارات والتوثيق</a>
+      <a href="#weak">نقاط الضعف</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="map">
+    <div class="kicker">١ · الصورة الكاملة</div>
+    <h2>المشروع مثل مصنع صغير</h2>
+    <p class="sub">ثلاثة "عمال" يمرر كل واحد العمل للتالي، ويستخدمون "صندوق أدوات" مشتركًا، وحولهم ملفات التشغيل والاختبار.</p>
+    <div class="folders">
+      <div class="card folder"><div class="ic" style="background:var(--agent-soft)">🔎</div><div><h3>Agent</h3><span class="path mono">apps/agent/</span><p>يجلس على الجهاز أو الموجّه، ويجمع السجلات والحزم، ثم يرسلها.</p><span class="like">مثل: جامع البريد</span></div></div>
+      <div class="card folder"><div class="ic" style="background:var(--api-soft)">📥</div><div><h3>Ingestion API</h3><span class="path mono">apps/api/</span><p>بوابة الاستقبال: تتأكد من هوية المرسل وصحة البيانات، ثم تضعها في Kafka.</p><span class="like">مثل: موظف الاستقبال</span></div></div>
+      <div class="card folder"><div class="ic" style="background:var(--norm-soft)">🧹</div><div><h3>Normalizer</h3><span class="path mono">apps/normalizer/</span><p>يحوّل كل الأحداث إلى شكل واحد، ويحذف المكرر، ثم يحفظها في قاعدة البيانات.</p><span class="like">مثل: أمين الأرشيف</span></div></div>
+      <div class="card folder"><div class="ic" style="background:var(--pkg-soft)">🧰</div><div><h3>الحزم المشتركة</h3><span class="path mono">packages/</span><p>كود يستخدمه الجميع: الإعدادات، وشكل الحدث، وKafka، وقاعدة البيانات، والسجلات.</p><span class="like">مثل: صندوق الأدوات</span></div></div>
+      <div class="card folder"><div class="ic" style="background:var(--gray-soft)">🐳</div><div><h3>البنية والتشغيل</h3><span class="path mono">infrastructure/ · scripts/ · database/</span><p>ملفات Docker، وإعدادات Kafka وPrometheus وGrafana، وسكربتات التشغيل، ومخطط القاعدة.</p><span class="like">مثل: مبنى المصنع</span></div></div>
+      <div class="card folder"><div class="ic" style="background:var(--gray-soft)">🧪</div><div><h3>الاختبارات والتوثيق</h3><span class="path mono">tests/ · docs/</span><p>أكثر من 1600 اختبار يتأكد أن كل شيء يعمل، وشرح مكتوب لكل جزء.</p><span class="like">مثل: قسم الجودة</span></div></div>
+    </div>
+  </section>
+
+  <section id="flow">
+    <div class="kicker">٢ · كيف تتصل</div>
+    <h2>رحلة الحدث بين المجلدات</h2>
+    <p class="sub">الأسهم هي طريق الحدث. الصندوق السفلي هو الحزم التي يعتمد عليها الثلاثة.</p>
+    <div class="card diagram">
+      <svg viewBox="0 0 960 400" role="img" aria-label="العلاقة بين مجلدات المشروع">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa4b8"/></marker>
+          <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1e2a50" flood-opacity=".08"/></filter>
+        </defs>
+        <style>
+          text { unicode-bidi: plaintext; }
+          .t { font: 700 17px "IBM Plex Sans Arabic", sans-serif; fill: #1c2333; }
+          .s { font: 500 12.5px "JetBrains Mono", monospace; fill: #5d6679; }
+          .d { font: 500 13px "IBM Plex Sans Arabic", sans-serif; fill: #5d6679; }
+          .flow { stroke: #9aa4b8; stroke-width: 2; fill: none; stroke-dasharray: 7 6; marker-end: url(#ar); }
+          .dep { stroke: #c7cedb; stroke-width: 1.6; fill: none; }
+        </style>
+        <!-- sources -->
+        <rect x="20" y="40" width="150" height="110" rx="18" fill="#f0f2f7" stroke="#e3e7ef"/>
+        <text class="t" x="95" y="80" text-anchor="middle">🌐 الشبكة</text>
+        <text class="d" x="95" y="105" text-anchor="middle">حزم وسجلات</text>
+        <text class="d" x="95" y="125" text-anchor="middle">وتدفقات</text>
+        <!-- agent -->
+        <rect x="205" y="40" width="170" height="110" rx="18" fill="#e5f6ef" stroke="#9fdcc4" filter="url(#sh)"/>
+        <text class="t" x="290" y="82" text-anchor="middle">🔎 Agent</text>
+        <text class="s" x="290" y="106" text-anchor="middle">apps/agent</text>
+        <text class="d" x="290" y="128" text-anchor="middle">يجمع ويخزن مؤقتًا</text>
+        <!-- api -->
+        <rect x="410" y="40" width="170" height="110" rx="18" fill="#fdf1df" stroke="#f3cf95" filter="url(#sh)"/>
+        <text class="t" x="495" y="82" text-anchor="middle">📥 API</text>
+        <text class="s" x="495" y="106" text-anchor="middle">apps/api</text>
+        <text class="d" x="495" y="128" text-anchor="middle">يتحقق ويستقبل</text>
+        <!-- kafka -->
+        <rect x="615" y="55" width="110" height="80" rx="16" fill="#ffffff" stroke="#e3e7ef" filter="url(#sh)"/>
+        <text class="t" x="670" y="92" text-anchor="middle">📮 Kafka</text>
+        <text class="d" x="670" y="116" text-anchor="middle">ينقل</text>
+        <!-- normalizer -->
+        <rect x="760" y="40" width="180" height="110" rx="18" fill="#f1eafe" stroke="#cdb6fa" filter="url(#sh)"/>
+        <text class="t" x="850" y="82" text-anchor="middle">🧹 Normalizer</text>
+        <text class="s" x="850" y="106" text-anchor="middle">apps/normalizer</text>
+        <text class="d" x="850" y="128" text-anchor="middle">يوحّد ويحفظ</text>
+        <!-- db -->
+        <rect x="790" y="205" width="120" height="70" rx="16" fill="#ffffff" stroke="#e3e7ef" filter="url(#sh)"/>
+        <text class="t" x="850" y="236" text-anchor="middle">🗄️ PostgreSQL</text>
+        <text class="d" x="850" y="258" text-anchor="middle">database/</text>
+
+        <path class="flow" d="M170 95 H201"/>
+        <path class="flow" d="M375 95 H406"/>
+        <path class="flow" d="M580 95 H611"/>
+        <path class="flow" d="M725 95 H756"/>
+        <path class="flow" d="M850 150 V201"/>
+
+        <!-- packages -->
+        <rect x="20" y="300" width="740" height="80" rx="18" fill="#e2f3f7" stroke="#a6d8e3"/>
+        <text class="t" x="390" y="332" text-anchor="middle" fill="#0e7490">🧰 الحزم المشتركة (packages)</text>
+        <text class="s" x="390" y="358" text-anchor="middle">config · events · kafka · database · observability · redis</text>
+        <path class="dep" d="M290 150 V300"/>
+        <path class="dep" d="M495 150 V300"/>
+        <path class="dep" d="M720 150 V300"/>
+      </svg>
+    </div>
+  </section>
+
+  <section id="agent">
+    <div class="kicker">٣ · العامل الأول</div>
+    <h2>Agent: جامع السجلات</h2>
+    <p class="sub">برنامج يعمل على الجهاز المراقَب. يجمع، ويحفظ ما جمعه في ملف محلي حتى لا يضيع شيء، ثم يرسل على دفعات.</p>
+    <div class="card agent">
+      <div class="app-head"><div class="ic" style="background:var(--agent-soft)">🔎</div><div><h3 class="mono" style="font-size:19px">apps/agent/</h3><p>القلب والمحرك</p></div></div>
+      <div class="files">
+        <div class="file"><span class="name">__main__.py</span><span class="what">نقطة التشغيل. أوامر مثل <code>run</code> و<code>status</code> و<code>simulate</code>.</span></div>
+        <div class="file"><span class="name">agent.py</span><span class="what">المدير: يشغّل الجامعات، ويوصل ما تجمعه إلى المخزن ثم إلى المرسل.</span></div>
+        <div class="file"><span class="name">settings.py</span><span class="what">إعدادات الـ Agent: إلى أين يرسل، وماذا يجمع.</span></div>
+        <div class="file"><span class="name">identity.py</span><span class="what">هوية ثابتة للجهاز، حتى يُعرف في كل مرة يتصل فيها.</span></div>
+        <div class="file"><span class="name">registration.py</span><span class="what">يعرّف الـ Agent بنفسه للخادم عند بدء التشغيل.</span></div>
+        <div class="file"><span class="name">spool.py</span><span class="what">مخزن محلي (SQLite): الأحداث تنتظر فيه حتى يؤكد الخادم استلامها.</span></div>
+        <div class="file"><span class="name">spool_crypto.py</span><span class="what">يشفّر الأحداث داخل المخزن المحلي.</span></div>
+        <div class="file"><span class="name">batcher.py</span><span class="what">المرسل: يأخذ الأحداث من المخزن ويرسلها على دفعات.</span></div>
+        <div class="file"><span class="name">client.py</span><span class="what">يتحدث مع الـ API عبر HTTP ويفهم ردوده.</span></div>
+        <div class="file"><span class="name">backoff.py</span><span class="what">إذا تعطل الخادم ينتظر ثم يعيد المحاولة، بمدة تزيد تدريجيًا.</span></div>
+      </div>
+
+      <div class="group-title">🧲 الجامعات (collectors/): من أين تأتي البيانات</div>
+      <div class="chips">
+        <div class="chip"><b>Syslog</b><span class="mono">syslog.py</span><span class="t">يستقبل سجلات الخوادم وأجهزة الشبكة عبر UDP وTCP.</span></div>
+        <div class="chip"><b>التقاط حي</b><span class="mono">live_capture.py</span><span class="t">يقرأ الحزم من بطاقة الشبكة مباشرة، بتصريح صريح.</span></div>
+        <div class="chip"><b>ملفات PCAP</b><span class="mono">pcap.py</span><span class="t">يقرأ ملفات حزم محفوظة مسبقًا، مثل ملفات Wireshark.</span></div>
+        <div class="chip"><b>NetFlow / IPFIX</b><span class="mono">netflow.py</span><span class="t">يقرأ ملخصات الاتصالات التي تصدرها أجهزة الشبكة.</span></div>
+        <div class="chip"><b>سجلات Windows</b><span class="mono">windows_events.py</span><span class="t">سجلات النظام والتطبيقات في Windows.</span></div>
+        <div class="chip"><b>دخول Windows</b><span class="mono">windows_auth.py</span><span class="t">عمليات تسجيل الدخول والخروج من سجل الأمان.</span></div>
+        <div class="chip"><b>استدعاءات النظام</b><span class="mono">syscalls.py</span><span class="t">ماذا تطلب البرامج من نواة Linux، عبر auditd وeBPF.</span></div>
+        <div class="chip"><b>ملفات السجلات</b><span class="mono">logfile.py</span><span class="t">يتابع أي ملف سجل يكبر باستمرار.</span></div>
+        <div class="chip"><b>محاكاة</b><span class="mono">simulation.py</span><span class="t">بيانات تجريبية للتطوير فقط.</span></div>
+      </div>
+      <div class="group-title">🔧 مساعدات الجامعات</div>
+      <div class="files">
+        <div class="file"><span class="name">base.py</span><span class="what">القالب الذي يلتزم به كل جامع.</span></div>
+        <div class="file"><span class="name">packets.py</span><span class="what">يقرأ رؤوس الحزم فقط، ولا يقرأ محتواها.</span></div>
+        <div class="file"><span class="name">flows.py</span><span class="what">يجمع الحزم إلى اتصالات: من، إلى من، كم بايت.</span></div>
+        <div class="file"><span class="name">sessions.py</span><span class="what">يلخص جلسة المستخدم من دخوله حتى خروجه.</span></div>
+        <div class="file"><span class="name">tail.py</span><span class="what">يقرأ الأسطر الجديدة في الملفات ويتذكر أين توقف.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="api">
+    <div class="kicker">٤ · العامل الثاني</div>
+    <h2>Ingestion API: بوابة الاستقبال</h2>
+    <p class="sub">خدمة FastAPI تستلم الأحداث من كل الـ Agents، وتتأكد منها، وتسلمها إلى Kafka.</p>
+    <div class="card api">
+      <div class="app-head"><div class="ic" style="background:var(--api-soft)">📥</div><div><h3 class="mono" style="font-size:19px">apps/api/</h3><p>تقبل فقط ما هو صحيح وموثوق</p></div></div>
+      <div class="files">
+        <div class="file"><span class="name">__main__.py</span><span class="what">يشغّل الخدمة.</span></div>
+        <div class="file"><span class="name">app.py</span><span class="what">يبني التطبيق ويربط كل أجزائه.</span></div>
+        <div class="file"><span class="name">routes/events.py</span><span class="what">العنوان الذي تُرسل إليه الأحداث، حدثًا واحدًا أو دفعة.</span></div>
+        <div class="file"><span class="name">routes/health.py</span><span class="what">"هل أنت بخير؟" لفحص حالة الخدمة.</span></div>
+        <div class="file"><span class="name">routes/metrics.py</span><span class="what">أرقام الأداء التي يقرؤها Prometheus.</span></div>
+        <div class="file"><span class="name">auth.py</span><span class="what">يتحقق من رمز كل Agent قبل قبول بياناته.</span></div>
+        <div class="file"><span class="name">rate_limit.py</span><span class="what">يمنع أي Agent من إغراق النظام بطلبات كثيرة جدًا.</span></div>
+        <div class="file"><span class="name">dependencies.py</span><span class="what">الحراس الذين يمر بهم كل طلب: الهوية، والحد، والحجم.</span></div>
+        <div class="file"><span class="name">publisher.py</span><span class="what">يضع الأحداث المقبولة في Kafka وينتظر تأكيده.</span></div>
+        <div class="file"><span class="name">errors.py</span><span class="what">رسائل خطأ واضحة لا تكشف أي أسرار.</span></div>
+        <div class="file"><span class="name">schemas.py</span><span class="what">شكل الردود التي يعيدها الـ API.</span></div>
+        <div class="file"><span class="name">metrics.py · services.py · settings.py</span><span class="what">العدادات، والمكونات المشتركة، والإعدادات.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="normalizer">
+    <div class="kicker">٥ · العامل الثالث</div>
+    <h2>Normalizer: التوحيد والحفظ</h2>
+    <p class="sub">يقرأ الأحداث الخام من Kafka، ويجعلها كلها بشكل واحد، ويحذف المكرر، ثم يحفظها وينشرها.</p>
+    <div class="card norm">
+      <div class="app-head"><div class="ic" style="background:var(--norm-soft)">🧹</div><div><h3 class="mono" style="font-size:19px">apps/normalizer/</h3><p>من فوضى المصادر إلى سجل واحد مرتب</p></div></div>
+      <div class="files">
+        <div class="file"><span class="name">__main__.py</span><span class="what">يشغّل الخدمة.</span></div>
+        <div class="file"><span class="name">service.py</span><span class="what">يربط Kafka وقاعدة البيانات وخط المعالجة.</span></div>
+        <div class="file"><span class="name">pipeline.py</span><span class="what">خط المعالجة: وحّد ← احذف المكرر ← احفظ ← انشر.</span></div>
+        <div class="file"><span class="name">normalization.py</span><span class="what">قواعد التوحيد: كيف يصبح كل نوع حدث بالشكل القياسي.</span></div>
+        <div class="file"><span class="name">store.py</span><span class="what">يحفظ الأحداث في PostgreSQL داخل معاملة آمنة.</span></div>
+        <div class="file"><span class="name">publisher.py</span><span class="what">ينشر الحدث الموحّد في موضوع <code>adis.security.events</code>.</span></div>
+        <div class="file"><span class="name">errors.py</span><span class="what">يفرّق بين خطأ مؤقت يُعاد، وخطأ دائم يذهب إلى قائمة المرفوض.</span></div>
+        <div class="file"><span class="name">metrics.py · settings.py</span><span class="what">العدادات والإعدادات.</span></div>
+      </div>
+      <div class="tip">💡 إذا وصل الحدث نفسه مرتين، يُحفظ مرة واحدة فقط، لأن لكل حدث معرّفًا فريدًا <code>event_id</code>.</div>
+    </div>
+  </section>
+
+  <section id="packages">
+    <div class="kicker">٦ · صندوق الأدوات</div>
+    <h2>الحزم المشتركة <span class="mono">packages/</span></h2>
+    <p class="sub">كود يُكتب مرة واحدة ويستخدمه الـ Agent والـ API والـ Normalizer معًا.</p>
+    <div class="pkgs pkg">
+      <div class="card pkgcard"><h3>⚙️ config</h3><span class="mono">packages/config/</span><p>كل الإعدادات من متغيرات البيئة، مع فحصها عند البدء.</p>
+        <ul><li><code>sections.py</code> كل إعدادات المرحلة الأولى</li><li><code>loader.py</code> يرفض التشغيل إذا كان إعداد ناقصًا</li></ul></div>
+      <div class="card pkgcard"><h3>📄 events</h3><span class="mono">packages/events/</span><p>"الشكل القياسي" للحدث الأمني الذي يتفق عليه الجميع.</p>
+        <ul><li><code>canonical/v1.py</code> تعريف الحدث، الإصدار 1</li><li><code>envelope.py</code> الغلاف الذي يحمله كل حدث</li><li><code>codec.py</code> تحويله إلى JSON والعكس</li></ul></div>
+      <div class="card pkgcard"><h3>📮 kafka</h3><span class="mono">packages/kafka/</span><p>إرسال الأحداث واستقبالها عبر Kafka.</p>
+        <ul><li><code>topics.py</code> قائمة المواضيع الخمسة</li><li><code>producer.py</code> و<code>consumer.py</code> الإرسال والاستقبال</li><li><code>dead_letter.py</code> قائمة الرسائل المرفوضة</li></ul></div>
+      <div class="card pkgcard"><h3>🗄️ database</h3><span class="mono">packages/database/</span><p>الاتصال بـ PostgreSQL والجداول.</p>
+        <ul><li><code>models/</code> جدولا <code>agents</code> و<code>security_events</code></li><li><code>repositories/</code> الحفظ والقراءة</li><li><code>migrations/</code> تاريخ تغييرات القاعدة (Alembic)</li></ul></div>
+      <div class="card pkgcard"><h3>📈 observability</h3><span class="mono">packages/observability/</span><p>سجلات JSON منظمة، ومقاييس، وإخفاء الأسرار من السجلات.</p>
+        <ul><li><code>formatting.py</code> شكل كل سطر سجل</li><li><code>redaction.py</code> يحذف كلمات المرور والرموز</li><li><code>metrics.py</code> مقاييس Prometheus</li></ul></div>
+      <div class="card pkgcard"><h3>⚡ redis</h3><span class="mono">packages/redis/</span><p>ذاكرة سريعة مؤقتة، تُستخدم هنا لعدّ الطلبات فقط.</p>
+        <ul><li><code>client.py</code> الاتصال بـ Redis</li><li>ليست مصدر الحقيقة؛ قاعدة البيانات هي المصدر</li></ul></div>
+    </div>
+  </section>
+
+  <section id="infra">
+    <div class="kicker">٧ · المبنى</div>
+    <h2>التشغيل والبنية</h2>
+    <p class="sub">ملفات لا تحتوي على منطق النظام، لكنها تشغّله وتجهز ما يحتاجه.</p>
+    <div class="two other">
+      <div class="card">
+        <h3>🐳 infrastructure/</h3>
+        <div class="files" style="grid-template-columns:1fr">
+          <div class="file"><span class="name">docker/Dockerfile</span><span class="what">وصفة بناء صورة Docker لخدمات Python.</span></div>
+          <div class="file"><span class="name">demo/</span><span class="what">الشبكة الوهمية للعرض: الموجّه والأجهزة والخوادم.</span></div>
+          <div class="file"><span class="name">lab/</span><span class="what">مختبر البيانات الحقيقية القديم.</span></div>
+          <div class="file"><span class="name">goflow2/</span><span class="what">قاموس تحويل NetFlow إلى JSON.</span></div>
+          <div class="file"><span class="name">prometheus/ · grafana/</span><span class="what">جمع المقاييس ولوحات عرضها.</span></div>
+          <div class="file"><span class="name">auditd/ · ebpf/</span><span class="what">قواعد مراقبة استدعاءات النظام في Linux.</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📜 scripts/ و database/</h3>
+        <div class="files" style="grid-template-columns:1fr">
+          <div class="file"><span class="name">demo_network.py</span><span class="what">تشغيل الشبكة الوهمية ومتابعتها وإيقافها.</span></div>
+          <div class="file"><span class="name">lab_phase1.py</span><span class="what">تشغيل المختبر القديم وكتابة نتائجه.</span></div>
+          <div class="file"><span class="name">kafka_create_topics.py</span><span class="what">ينشئ مواضيع Kafka الناقصة.</span></div>
+          <div class="file"><span class="name">generate_event_schemas.py</span><span class="what">يولّد ملف JSON Schema لشكل الحدث.</span></div>
+          <div class="file"><span class="name">schema-phase1.sql</span><span class="what">في <code>database/</code>: أوامر SQL تنشئ جداول المرحلة الأولى.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card other" style="margin-top:16px">
+      <h3 style="margin:0 0 12px;font-size:19px">📁 ملفات الجذر</h3>
+      <div class="files">
+        <div class="file"><span class="name">pyproject.toml</span><span class="what">اسم المشروع، ومكتباته، وإعدادات أدوات الفحص.</span></div>
+        <div class="file"><span class="name">docker-compose.yml</span><span class="what">تشغيل Kafka وRedis وPrometheus وGrafana للتطوير.</span></div>
+        <div class="file"><span class="name">.env.example</span><span class="what">مثال على الإعدادات، بلا أسرار حقيقية.</span></div>
+        <div class="file"><span class="name">Makefile</span><span class="what">اختصارات للأوامر، مثل <code>make test</code>.</span></div>
+        <div class="file"><span class="name">alembic.ini</span><span class="what">إعداد أداة تحديث جداول القاعدة.</span></div>
+        <div class="file"><span class="name">CLAUDE.md</span><span class="what">قواعد العمل على المشروع ونطاق المرحلة الأولى.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tests">
+    <div class="kicker">٨ · قسم الجودة</div>
+    <h2>الاختبارات والتوثيق</h2>
+    <p class="sub">كيف نعرف أن كل شيء يعمل، وأين نقرأ الشرح.</p>
+    <div class="two other">
+      <div class="card">
+        <h3>🧪 tests/</h3>
+        <div class="files" style="grid-template-columns:1fr">
+          <div class="file"><span class="name">unit/</span><span class="what">اختبارات سريعة لكل جزء وحده، بلا خدمات خارجية. نجح منها 1678.</span></div>
+          <div class="file"><span class="name">integration/</span><span class="what">اختبارات مع Kafka وPostgreSQL وRedis الحقيقية.</span></div>
+          <div class="file"><span class="name">e2e/</span><span class="what">اختبار الرحلة الكاملة من الـ Agent حتى القاعدة.</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📚 docs/</h3>
+        <div class="files" style="grid-template-columns:1fr">
+          <div class="file"><span class="name">ARCHITECTURE.md</span><span class="what">تصميم المرحلة الأولى ونطاقها.</span></div>
+          <div class="file"><span class="name">AGENT · API · NORMALIZER</span><span class="what">شرح كل خدمة بالتفصيل.</span></div>
+          <div class="file"><span class="name">EVENT_SCHEMA · DATA_MODEL</span><span class="what">شكل الحدث والجداول.</span></div>
+          <div class="file"><span class="name">DEMO_NETWORK_AR.md</span><span class="what">دليل الشبكة الوهمية وسيناريو العرض.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="note"><b>ما ليس في المرحلة الأولى:</b> لا يوجد في هذه النسخة كشف شذوذ ولا تعلم آلة ولا استجابة تلقائية. هذه في المراحل التالية. المرحلة الأولى تجمع وتنقل وتوحّد وتحفظ فقط.</div>
+  </section>
+
+  <section id="weak">
+    <div class="kicker">٩ · بصراحة</div>
+    <h2>أهم نقاط الضعف التي يجب حلها</h2>
+    <p class="sub">مقارنة بين ما يعد به الملف الأصلي <span class="mono">adis.pdf</span> (القسم 2 ومؤشرات الأداء) وما قيس فعلًا في تجارب المشروع: تقرير التحقق، ومختبر البيانات الحقيقية، والشبكة الوهمية.</p>
+
+    <div class="vs">
+      <div class="card">
+        <h3>⚡ السرعة (الإنتاجية)</h3>
+        <div class="row"><span class="k">الملف الأصلي</span><span class="v want">ملايين رسالة/ث</span></div>
+        <div class="row"><span class="k">أعلى معدل قيس</span><span class="v got">805 حدث/ث</span></div>
+      </div>
+      <div class="card">
+        <h3>⏱️ زمن الوصول</h3>
+        <div class="row"><span class="k">الملف الأصلي</span><span class="v want">أقل من 50 ms</span></div>
+        <div class="row"><span class="k">من الاستلام إلى الحفظ</span><span class="v got">0.04 – 1.6 ثانية</span></div>
+      </div>
+      <div class="card">
+        <h3>🛡️ عدم فقدان الأحداث</h3>
+        <div class="row"><span class="k">الملف الأصلي</span><span class="v want">مضمون دائمًا</span></div>
+        <div class="row"><span class="k">الواقع</span><span class="v got">Kafka واحد بلا نسخ</span></div>
+      </div>
+    </div>
+
+    <div class="group-title" style="margin-top:30px">أولًا: الأداء</div>
+    <div class="weak">
+      <div class="card wk high"><div class="num">1</div><div>
+        <h3>السرعة أقل بكثير من الملف الأصلي <span class="sev">أولوية عالية</span></h3>
+        <p>الملف يقول إن Kafka "يتحمل ملايين الرسائل في الثانية"، وإن FastAPI يستقبل "آلاف الطلبات دون تأخير". أعلى معدل قيس فعلًا كان <b>805 حدث/ث</b> مخزّنًا. لم يُجرَ اختبار حمل حقيقي، مع أن Locust مذكور في أدوات المشروع. لذلك لا نعرف بعد الحد الأقصى الحقيقي للنظام.</p>
+        <div class="fix"><b>الحل:</b> اختبار حمل بـ Locust، ثم زيادة عدد عمّال الـ API، وتشغيل أكثر من Normalizer مع أقسام (partitions) أكثر في Kafka، وحفظ الأحداث في القاعدة على دفعات أكبر.</div>
+      </div></div>
+      <div class="card wk high"><div class="num">2</div><div>
+        <h3>زمن الوصول ليس "لحظيًا" <span class="sev">أولوية عالية</span></h3>
+        <p>زمن الكشف في مؤشرات الأداء أقل من 50 ms. أما عندنا فالحدث يأخذ من الاستلام حتى الحفظ <b>0.04 إلى 0.67 ثانية</b> في المتوسط، ويصل إلى 1.6 ثانية. الدفعة الكبيرة تأخذ 617 ms في المتوسط و1.1 ثانية في أسوأ 5%. ويُضاف إلى ذلك أن تدفقات الشبكة لا تُرسل إلا بعد انتهاء الاتصال أو بعد 15 إلى 30 ثانية من توقفه.</p>
+        <div class="fix"><b>الحل:</b> تقليل مدة انتظار الإرسال في الـ Agent والـ Normalizer، وإرسال تحديث مرحلي للاتصالات الطويلة، وقياس الزمن من الحزمة حتى الحفظ في كل تشغيل.</div>
+      </div></div>
+    </div>
+
+    <div class="group-title">ثانيًا: الموثوقية</div>
+    <div class="weak">
+      <div class="card wk high"><div class="num">3</div><div>
+        <h3>Kafka خادم واحد بلا نسخ احتياطية <span class="sev">أولوية عالية</span></h3>
+        <p>الملف يقول إن Kafka "يضمن عدم فقدان أي حدث". لكن الإعداد الحالي broker واحد ومعامل النسخ 1. إذا تعطل قرص Kafka تضيع الأحداث التي لم تُحفظ بعد. وعندما يتوقف Kafka يرفض الـ API الاستلام (503)، وفي الاختبار انتظرت الأحداث <b>25.7 ثانية</b> حتى قُبلت. الذي منع الفقدان هو المخزن المحلي في الـ Agent.</p>
+        <div class="fix"><b>الحل:</b> ثلاثة brokers، ومعامل نسخ 3، و<code>min.insync.replicas=2</code>.</div>
+      </div></div>
+      <div class="card wk high"><div class="num">4</div><div>
+        <h3>Supabase غير مربوط فعليًا <span class="sev">أولوية عالية</span></h3>
+        <p>المعمارية تجعل Supabase PostgreSQL مصدر الحقيقة. لكن اتصال Supabase المحفوظ غير صالح، والتجارب كلها تعمل على PostgreSQL محلي داخل Docker، ولا توجد نسخة احتياطية من البيانات الحقيقية.</p>
+        <div class="fix"><b>الحل:</b> إنشاء مشروع Supabase جديد، وتطبيق الترحيلات عليه، وتشغيل اختبارات <code>supabase-test</code>.</div>
+      </div></div>
+
+    </div>
+
+    <div class="group-title">ما يعمل جيدًا (مثبت بالتجربة)</div>
+    <div class="good">
+      <div class="card"><div class="ok">✓</div><p><b>لا فقدان عند الأعطال</b>عند توقف الـ API أو القاعدة أو Kafka، حُفظت كل الأحداث بعد عودتها: 0 مفقود من 1220.</p></div>
+      <div class="card"><div class="ok">✓</div><p><b>لا تكرار</b>62 إرسالًا مكررًا لم تنتج أي صف إضافي في القاعدة.</p></div>
+      <div class="card"><div class="ok">✓</div><p><b>كل المصادر المطلوبة</b>Syslog وNetFlow وPCAP والالتقاط الحي وeBPF والمصادقة ومتجهات الجلسات تعمل على بيانات حقيقية.</p></div>
+    </div>
+
+    <div class="group-title">ترتيب مقترح للحل</div>
+    <ol class="road">
+      <li>اختبار حمل بـ Locust لمعرفة السرعة الحقيقية، ثم تحسين الـ API والـ Normalizer حتى يقترب الرقم من الهدف.</li>
+      <li>Kafka بثلاثة brokers ونسخ احتياطية، حتى يصبح "عدم الفقدان" حقيقيًا وليس معتمدًا على الـ Agent وحده.</li>
+      <li>ربط Supabase فعليًا وتطبيق الترحيلات عليه.</li>
+      <li>تقليل زمن الوصول وقياسه من الحزمة حتى الحفظ.</li>
+    </ol>
+    <div class="tip">💡 هذه أرقام قيست على حاسوب واحد عبر Docker Desktop. الأرقام في الملف الأصلي مأخوذة من أبحاث منشورة على أجهزة وبيانات مختلفة، فالمقارنة توضح الفجوة ولا تعني أن النظام لا يمكن أن يصل إلى الهدف.</div>
+  </section>
+
+</main>
+
+<footer>ADIS · Adaptive Digital Immune System · المرحلة الأولى</footer>
+
+</body>
+</html>

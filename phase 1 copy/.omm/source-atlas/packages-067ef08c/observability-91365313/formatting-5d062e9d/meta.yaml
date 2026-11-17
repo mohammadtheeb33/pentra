@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:07.203Z
+updated: 2026-10-23T19:13:45.485Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: formatting-5d062e9d
+children: []
+parentPath:
+  - packages-067ef08c
+  - observability-91365313

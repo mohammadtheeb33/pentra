@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:15.851Z
+updated: 2026-10-23T19:09:15.852Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: conftest-b85e1bda
+children: []
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5
+  - api-bb0ac375

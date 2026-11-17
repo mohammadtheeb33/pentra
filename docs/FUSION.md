@@ -233,6 +233,218 @@ so every stored `v1`–`v3` version and its evidence are unchanged. Offline eval
 (`ml.evaluation.detection.lab.default_policy`) pin `v3` so recorded results recompute
 unchanged.
 
+## Per-network decisions (`weighted-mean-v6`, opt-in, Step 2.11)
+
+`FUSION_ALGORITHM=weighted-mean-v6` decides each vector with its **network's** detector
+bundle ([MODEL_REGISTRY.md](MODEL_REGISTRY.md#network-scope-and-detector-bundles-step-29))
+in the network's mode (`packages/fusion/network.py`, engine `fuse_network`). The result
+(event `detector.anomaly_fused` **version 3**) carries a `decision` object with both paths:
+
+| Path | Score |
+|---|---|
+| full | `max(S', danger, novelty, surge)`, `S' = max(0, S − shift)` |
+| model-free | `max(stat', danger, surge)` (self-calibrating statistics and fixed danger rules) |
+
+- **Modes.** `enforcing` publishes the full score and level; `shadow` and `learning`
+  publish the model-free ones and keep the full level (`full_level`). Enforcing without a
+  calibrated bundle decides as shadow (`BUNDLE_UNCALIBRATED`), and under
+  `FUSION_CRITICAL_GATE=required` until the critical gate passed (`CRITICAL_GATE_REQUIRED`);
+  a network without a bundle (and the lab) learns (`NO_BUNDLE`). While learning the models
+  abstain (`network_learning`).
+- **Incomplete vectors** (overflowed state, [FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)):
+  every detector abstains (`feature_state_incomplete`; statistics too, because a lower
+  bound can look like a drop), the danger rules apply (they are `>=` thresholds), and
+  **surge** compares the exact ingest counters with the baseline's clean
+  `connection_count_1m`, capped below the level after `FUSION_SURGE_MAX_LEVEL`.
+- **Severity is never lowered to hold an action.** `detected_severity` is what is
+  published; `automated_response_eligibility` is `restricted` with reasons
+  (`NOT_ENFORCING`, `FEATURE_STATE_INCOMPLETE`, `CRITICAL_CALIBRATION_UNVERIFIED`,
+  `DEGRADED_SURGE`), and Phase 4 turns it into the blocker `DETECTION_RESTRICTED` on top of
+  every existing gate.
+- **Operating point.** The bundle's `fusion_calibration` scales the novelty thresholds and
+  lowers `S` along one grid parameter, and may demote danger rules for that network
+  ([joint calibration](#joint-calibration-step-211)).
+- **Version.** The policy hash covers the network policy only; baselines and calibrations
+  are bundle members, recorded in the decision, so re-learning a baseline does not reset
+  the dynamic thresholds' history.
+- **Validation.** `FusionResult` recomputes both paths, the mode, the published severity
+  and the eligibility from the stored evidence; a tampered decision is refused.
+- **Incidents** (`packages/fusion/incidents.py`): a result at `medium` or above joins the
+  open incident of its `(network, entity)` (entity: the event's source address, else its
+  host) and one activity per behavior class, in the transaction that saves it
+  (`detection_incidents`, `detection_activities`, `detection_activity_members`). Gaps
+  (`FUSION_INCIDENT_MERGE_GAP_SECONDS`, `FUSION_ACTIVITY_MERGE_GAP_SECONDS`) and a maximum
+  duration (`FUSION_INCIDENT_MAX_DURATION_SECONDS`) close them; replays add nothing.
+
+### Joint calibration (Step 2.11)
+
+`packages/fusion/calibration.py` and `ml/training/fusion_calibration.py`: on a clean
+calibration period of one network, the **whole** decision is replayed at every point of a
+fixed grid (vector shares and incidents per day per level, the incident rules included),
+and the point is chosen from the contiguous feasible region starting at the strict end,
+one step inside its edge by default. A feasible point isolated after an infeasible one is
+never chosen (incident counts are not monotone), and if the strictest point is infeasible
+calibration fails with no artifact. The artifact records the models it was measured with,
+so a bundle can only pair it with those.
+
+### Known-threat evidence (Step 2.13)
+
+A bundle may hold the network's `known_threat` classifier (`packages/known_threat`,
+`packages/fusion/known.py`). For each complete vector of a scoring bundle, the result's
+`known` evidence records the model's probability, its operating threshold `t`, the
+threshold raised by the calibrated scale (`t + scale * known_margin_max * (1 - t)`) and the
+score: 0 below it, the `medium` start at it, rising to the `critical` start at probability
+1. Only an **eligible** model (pre-registration annex F-c: enough confirmed threats, a low
+TEST false-positive rate, and attacks found that no danger rule fires on) takes part in the
+full path (`KNOWN_THREAT` reason code, activity class `known_threat`); an ineligible one is
+shadow evidence that never raises a level. The validator recomputes the evidence; results
+without a known model serialize exactly as before (the field is left out). The joint
+calibration replays the stored known probabilities with each grid point's threshold.
+
+## Corroboration and accumulated risk (`weighted-mean-v7`, opt-in, Step 2.21)
+
+`v7` is the `v6` decision followed by two rules over the entity's own earlier windows
+(`packages/fusion/corroboration.py`). The `v6` levels stay in the result as evidence
+(`decision.full_level`, `decision.model_free_level`); the published level is
+`corroboration.level`.
+
+1. **Evidence classes of the window** (`network.window_evidence`), from the published path
+   only. Enforcing: `S'` (class `anomaly`), each fired danger rule as its behavior class
+   (`scan_sweep`, `credential`, `exfil_volume`, `flood_burst`), `novelty`, `known_threat`
+   and `surge`. Otherwise: the shifted statistics, danger and surge. Each class's level is
+   its score's base level, and its strength is the score.
+2. **Corroboration.** A window at `medium` or above stands only if one of these holds:
+   - two classes reach `medium`;
+   - its class reached `medium` in `FUSION_CORROBORATION_K` of the entity's last
+     `FUSION_CORROBORATION_N` windows;
+   - a danger rule the network's calibration kept reaches `high`.
+
+   Otherwise it is published `low` (`UNCORROBORATED`). Without a calibration, no rule
+   counts as validated.
+3. **Accumulated risk.** The windows since the entity's latest alert, of the last day, add
+   up: decayed by `FUSION_RISK_HALF_LIFE_HOURS`, each class capped at
+   `FUSION_RISK_CLASS_CAP` (counted from the newest window). Risk at
+   `FUSION_RISK_MEDIUM` or `FUSION_RISK_HIGH`, multiplied by
+   `1 + scale * (FUSION_RISK_SCALE_MAX - 1)` at the calibrated point, raises the level
+   (`RISK_ACCUMULATED`). Evidence that already alerted belongs to its incident and does
+   not raise later windows.
+
+The earlier windows come from the stored results (`CorroborationHistoryRepository`): the
+same causal rules as the score history (same entity, network and fusion version, observed
+in the last day, source event received earlier), at most `FUSION_CORROBORATION_HISTORY`.
+The result stores `corroboration`: the window's classes, its level, the earlier hits per
+alerting class, the risk, whether a validated rule reached high or critical, and the
+published level and reasons. The validator recomputes the classes from the stored evidence
+and the published level from the stored hits and risk. The joint calibration replays `v7`
+with each entity's windows kept in memory, as the live path reads them. `v6` results,
+versions and payloads are unchanged.
+
+Measured on synthetic clean traffic (30 hosts, two days, `tests/unit/training`): `v6`
+alerted on 0.8 % of vectors at medium, 6 incidents per day; `v7` on none. With one host
+scanning for an hour added, both open the one critical incident. This is not yet a
+measurement on real traffic (Step 2.23).
+
+### Detection context entries (Step 2.21-e)
+
+A context entry (`detection_context_entries`, `packages/fusion/context.py`) mutes **one
+evidence class** of **one entity** of a network, for a reviewed reason, until it expires
+(at most 180 days after creation). For example, the licensed vulnerability scanner gets
+`scan_sweep` muted. An `internal_only` entry, the default, applies only while the window
+has no external target (`out_external_peers_5m = 0`); feature sets without that feature
+never meet the condition. An entry applies by event time, from `created_at` to
+`expires_at` and before its revocation.
+
+Under `v7` the danger rules of a muted class are moved out of the assessment, so they
+neither raise the level nor build risk. They are stored in `corroboration.suppressed`
+with the entry that muted them, and they are counted in
+`adis_fusion_context_suppressed_total`. The validator refuses a stored result whose muted
+evidence names a class that its kept danger evidence still shows. Every other class of
+the entity is decided in full.
+
+Fusion re-reads a network's entries every `FUSION_CONTEXT_REFRESH_SECONDS`. They are
+created, extended and revoked only by the control job `manage_context_entry`
+([CONTROL_PLANE.md](CONTROL_PLANE.md)).
+
+Not built yet:
+- the alert when an entry mutes more than a set share of its network's evidence;
+- making entries part of the calibration fingerprint (2.21-e).
+
+## Entity windows (`FUSION_INPUT=windows`, Step 2.21)
+
+A fusion worker started with `FUSION_INPUT=windows` decides the feature set 5.0 entity
+windows of `adis.features.windows` ([FEATURES.md](FEATURES.md#feature-set-50-entity-windows)),
+one per active internal address per tick. A second worker with its own
+`FUSION_CONSUMER_GROUP` (for example `adis-fusion-windows`) keeps deciding per-event
+vectors. Windows require `weighted-mean-v7`. Their policy holds
+`FUSION_WINDOW_DANGER_RULES`, so they have their own fusion version, history and
+incidents.
+
+The window path works like this:
+
+- **Mode and models.** The models are the network's **feature set 5.0 bundle** (role
+  models, Step 2.21-a, [MODEL_REGISTRY.md](MODEL_REGISTRY.md#role-models-step-221-a)).
+  - Without one, the network is `learning` for windows: the models abstain
+    (`network_learning`) and the published score is `max(stat', danger)`.
+  - Outside `learning`, the window is scored by the Isolation Forest and Autoencoder
+    of its address's role: the most specific assigned range containing the address,
+    as recorded in the bundle. An address without a role, or of a role trained
+    without enough data, takes the network's pair.
+  - A 5.0 bundle never decides per-event vectors, and a per-event bundle never
+    decides windows.
+  - Windows have no calibration yet, so `enforcing` falls back to `shadow`
+    (`BUNDLE_UNCALIBRATED`) and automated responses stay restricted (`NOT_ENFORCING`).
+  - When the network's ranges or roles differ from those the bundle was trained for,
+    the decision never enforces either (`SCOPE_DEFINITION_CHANGED`, decision field
+    `scope_changed`, serialized only when true).
+- **Statistics.** They come from `entity-seasonal-v1` (`packages/statistical/seasonal.py`,
+  [STATISTICAL_DETECTOR.md](STATISTICAL_DETECTOR.md)). It compares the window with the
+  entity's own complete windows at the same time of week in the last four weeks. Only
+  rises count, and warm-up is an expected abstention.
+- **Danger.** The window danger rules apply (below).
+- **Corroboration, risk and context entries.** They apply as described above.
+- **Incomplete windows.** An incomplete window (`window_state_complete = 0`) keeps only
+  its danger evidence, as an incomplete per-event vector does.
+
+Before deciding, the store checks two things. The stored window must equal the
+published one; it is compared column by column, because `known_at` and `profile_day`
+are not stored. Its anchor event must also be committed.
+
+The incident of a window belongs to its entity (the internal address). A level raised by
+accumulated risk adds the behavior class `slow_burn`.
+
+**Window danger rules** (`DEFAULT_WINDOW_DANGER_RULES`). These are initial values, to be
+confirmed per network by calibration:
+
+| Signal | Feature | Second condition | Kind |
+|---|---|---|---|
+| `PORT_SCAN` | `out_max_ports_per_peer_5m` 50/150/500 | `out_failed_ratio_5m` ≥ 0.5 | level floor |
+| `PORT_SCAN` | `out_max_ports_per_peer_5m` 120/300/1000 | — | level floor |
+| `HOST_SWEEP` | `out_max_peers_per_port_5m` 50/150/400 | `out_failed_ratio_5m` ≥ 0.5 | level floor |
+| `HOST_SWEEP` | `out_max_peers_per_port_5m` 150/300/600 | — | level floor |
+| `INBOUND_SCAN` | `in_ports_5m` 30/100/300 | `in_external_sources_5m` ≥ 1 | level floor |
+| `EXFILTRATION` | `out_external_bytes_5m` 100 MB/300 MB/1 GB | — | level floor |
+| `EXFILTRATION` | `out_external_bytes_1h` 1/3/10 GB | — | level floor |
+| `CONNECTION_FLOOD` | `out_flows_1m` 1000/5000/20000 | — | level floor |
+| `BEACONING` | `beacon_score_6h` 0.7/0.85/0.95 | `beacon_candidates_6h` ≥ 1 | evidence only |
+| `DNS_TUNNEL` | `dns_bytes_out_1h` 10/50/200 MB | — | evidence only |
+| `LATERAL_MOVEMENT` | `out_admin_peers_1h` 10/30/100 | `new_peers_1h` ≥ 5 | evidence only |
+| `NEW_EXPOSED_SERVICE` | `new_listening_ports_1h` 1/3/10 | `in_external_sources_5m` ≥ 1 | evidence only |
+
+An **evidence-only** rule (`evidence_only`, `floor = false` in its evidence) does not
+enter the danger score, so it never raises a level alone. It is still a class of the
+window, so it corroborates another class and adds to accumulated risk. It never counts
+as a validated rule.
+
+Fields left at their defaults (`and_feature`, `and_min`, `evidence_only`, `floor`) are not
+serialized. The rules, results and versions of every earlier algorithm are therefore
+unchanged.
+
+Not built yet:
+- the calibration of window decisions;
+- promotion of evidence-only rules once a calibration has validated them.
+
+Until then window decisions are evidence for review and do not enforce.
+
 ## Explainability and confidence
 
 `FUSION_HIGH_SCORE` defaults to 0.7. Each positively weighted available score at or above
@@ -343,6 +555,18 @@ Database rows are one per logical result; Kafka delivery is **at least once**, n
 distributed exactly once. Concurrent recovery workers can publish the same immutable
 envelope; downstream must deduplicate. Recovery requires a running fusion worker and
 its startup requirements. An incompatible deployment can require repair before it runs.
+
+## Batches (Step 2.14)
+
+A batch of several vectors is looked up in one query (`find_many`: saved results, and the
+committed, consistent vectors that need deciding; anything else takes the per-vector path
+with its waiting and quarantine rules) and its delivery receipts are committed in one
+statement after every result is published, in order. Each vector is still decided and saved
+before the next, so its dynamic thresholds see its predecessor; a repeat within a batch is
+published once. `tests/unit/fusion/test_batch.py` checks that a batch equals its records
+one at a time. Reads use one-round-trip read-only transactions (`Database.read_only`), the
+receipt one autocommit statement, the result insert `RETURNING`, and the score-history read
+one prepared statement (`ml/experiments/load_20261114`).
 
 ## Observability and verification
 

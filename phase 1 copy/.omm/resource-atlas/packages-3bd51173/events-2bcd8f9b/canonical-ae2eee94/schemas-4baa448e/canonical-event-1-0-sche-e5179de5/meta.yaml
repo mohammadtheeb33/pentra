@@ -1,0 +1,12 @@
+created: 2026-10-23T19:12:22.965Z
+updated: 2026-10-23T19:12:22.966Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: canonical-event-1-0-sche-e5179de5
+children: []
+parentPath:
+  - packages-3bd51173
+  - events-2bcd8f9b
+  - canonical-ae2eee94
+  - schemas-4baa448e

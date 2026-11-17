@@ -49,10 +49,15 @@ def test_only_the_gate_makes_a_dqn_a_candidate() -> None:
 
     assert "ml/evaluation/policies/registered.py" in callers
     assert not any(caller.startswith("ml/training/dqn/") for caller in callers)
-    # The other callers train other families (Isolation Forest, Autoencoder).
+    # The other callers train other families: Isolation Forest, Autoencoder, a network's
+    # novelty baseline and its fusion calibration (Step 2.12), its known-threat classifier
+    # (Step 2.13). None of them registers a DQN.
     assert callers - {"ml/evaluation/policies/registered.py"} == {
         "ml/training/registered.py",
         "ml/training/registered_autoencoder.py",
+        "ml/training/network_detectors.py",
+        "ml/training/network_calibration.py",
+        "ml/training/known_threat.py",
     }
 
 

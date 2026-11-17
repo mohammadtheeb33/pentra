@@ -1,0 +1,19 @@
+graph LR
+    contract-cc24fcfa["Collector / EventSink\napps/agent/collectors/base.py"]
+    windows-2a03b5c6["Windows events / auth\napps/agent/collectors/windows_events.py"]
+    logs-0d610574["Logfile / Syslog\napps/agent/collectors/syslog.py"]
+    network-d73cc66a["PCAP / live / NetFlow\napps/agent/collectors/netflow.py"]
+    syscalls-da25bd6c["auditd / eBPF\napps/agent/collectors/syscalls.py"]
+    sessions-d3c4e3c1["SessionTracker\napps/agent/collectors/sessions.py"]
+    tail-af218e0d["LineTail\napps/agent/collectors/tail.py"]
+    simulation-3d2b89d7["محاكاة تطوير\napps/agent/collectors/simulation.py"]
+    windows-2a03b5c6 -->|"تنفيذ Collector"| contract-cc24fcfa
+    logs-0d610574 -->|"تنفيذ Collector"| contract-cc24fcfa
+    network-d73cc66a -->|"تنفيذ Collector"| contract-cc24fcfa
+    syscalls-da25bd6c -->|"تنفيذ Collector"| contract-cc24fcfa
+    simulation-3d2b89d7 -->|"تنفيذ Collector"| contract-cc24fcfa
+    windows-2a03b5c6 -->|"بدء وإنهاء جلسات"| sessions-d3c4e3c1
+    logs-0d610574 -->|"استخراج مصادقة Syslog"| sessions-d3c4e3c1
+    logs-0d610574 -->|"قراءة logfile"| tail-af218e0d
+    syscalls-da25bd6c -->|"قراءة ملفات auditd وeBPF"| tail-af218e0d
+    network-d73cc66a -->|"قراءة GoFlow2 JSONL"| tail-af218e0d

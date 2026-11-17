@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:05.594Z
+updated: 2026-10-23T19:09:05.596Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: serialization-3583f2f3
+children: []
+parentPath:
+  - packages-067ef08c
+  - kafka-d55bda7d

@@ -10,8 +10,8 @@ import { useI18n } from "@/lib/i18n";
 import type { ControlWorker, NetworkProfile, SourceKind } from "@/types/operator";
 
 type Step = 0 | 1 | 2 | 3;
-const NAME = /^[a-z0-9][a-z0-9-]{1,62}$/;
-const CIDR = /^[0-9a-fA-F:.]+\/\d{1,3}$/;
+export const NAME = /^[a-z0-9][a-z0-9-]{1,62}$/;
+export const CIDR = /^[0-9a-fA-F:.]+\/\d{1,3}$/;
 const LISTEN = /^(?:\[[0-9A-Fa-f:.]+\]|[0-9]{1,3}(?:\.[0-9]{1,3}){3}):[0-9]{1,5}$/;
 
 export const SOURCES: { kind: SourceKind; icon: typeof Network; title: string; body: string; gives: string; needs: string }[] = [
@@ -25,22 +25,26 @@ export const SOURCES: { kind: SourceKind; icon: typeof Network; title: string; b
 
 const WINDOWS_CHANNELS = ["System", "Application", "Setup", "Microsoft-Windows-Sysmon/Operational", "Microsoft-Windows-PowerShell/Operational"];
 
-function lines(text: string): string[] {
+export function lines(text: string): string[] {
   return text.split(/[\n,]/).map(item => item.trim()).filter(Boolean);
 }
 
 type Exporter = { id: string; address: string };
 
-export function NetworkWizard({ worker, onDone, onCancel }: { worker: ControlWorker | undefined; onDone: (profile: NetworkProfile) => void; onCancel: () => void }) {
+/** Values a guided flow already collected: the wizard then starts at the source step. */
+export type WizardInitial = { name: string; description: string; cidrs: string[]; note: string; authorized: boolean };
+
+export function NetworkWizard({ worker, onDone, onCancel, initial }: { worker: ControlWorker | undefined; onDone: (profile: NetworkProfile, sensorJobId: string | null) => void; onCancel: () => void; initial?: WizardInitial }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const createJob = useCreateJob();
-  const [step, setStep] = useState<Step>(0);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [cidrsText, setCidrsText] = useState("");
-  const [note, setNote] = useState("");
-  const [authorized, setAuthorized] = useState(false);
+  const first: Step = initial ? 1 : 0;
+  const [step, setStep] = useState<Step>(first);
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [cidrsText, setCidrsText] = useState(initial?.cidrs.join("\n") ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [authorized, setAuthorized] = useState(initial?.authorized ?? false);
   const [kind, setKind] = useState<SourceKind | null>(null);
   const [deployment, setDeployment] = useState<"this_host" | "remote_host">("this_host");
   const [startNow, setStartNow] = useState(true);
@@ -106,18 +110,20 @@ export function NetworkWizard({ worker, onDone, onCancel }: { worker: ControlWor
     onSuccess: async profile => {
       await queryClient.invalidateQueries({ queryKey: ["networks"] });
       await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      let jobId: string | null = null;
       if (deployment === "this_host" && startNow) {
-        await createJob.mutateAsync({ kind: "start_sensor", params: { network_id: profile.id }, reason: `Connect network ${profile.name}: ${note.trim()}`.slice(0, 1000) }).catch(() => undefined);
+        const job = await createJob.mutateAsync({ kind: "start_sensor", params: { network_id: profile.id }, reason: `Connect network ${profile.name}: ${note.trim()}`.slice(0, 1000) }).catch(() => undefined);
+        jobId = job?.id ?? null;
       }
-      onDone(profile);
+      onDone(profile, jobId);
     },
   });
 
   const steps = [t("Network & authorization"), t("Telemetry source"), t("Source settings"), t("Review & connect")];
   const field = (label: string, control: ReactNode, hint?: string) => <label className="form-field">{label}{control}{hint && <small className="subtle-note">{hint}</small>}</label>;
 
-  return <Panel title={t("Connect a network")} className="wizard">
-    <ol className="stepper">{steps.map((label, index) => <li key={label} className={index === step ? "current" : index < step ? "done" : ""}><span>{index < step ? <Check size={13} /> : index + 1}</span>{label}</li>)}</ol>
+  return <Panel title={initial ? t("Connect another source") : t("Connect a network")} className="wizard">
+    {!initial && <ol className="stepper">{steps.map((label, index) => <li key={label} className={index === step ? "current" : index < step ? "done" : ""}><span>{index < step ? <Check size={13} /> : index + 1}</span>{label}</li>)}</ol>}
 
     {step === 0 && <div className="form-grid">
       {field(t("Network name"), <input value={name} onChange={event => setName(event.target.value.toLowerCase())} placeholder="office-lan" />, t("Also the sensor's agent name; lowercase letters, digits and hyphens."))}
@@ -193,7 +199,7 @@ export function NetworkWizard({ worker, onDone, onCancel }: { worker: ControlWor
 
     {problems[step].length > 0 && <ul className="notice warn problem-list">{problems[step].map(problem => <li key={problem}>{problem}</li>)}</ul>}
     <div className="wizard-actions">
-      <button type="button" className="button secondary" onClick={step === 0 ? onCancel : () => setStep((step - 1) as Step)}>{step === 0 ? t("Cancel") : <><ChevronLeft size={15} className="flip-rtl" /> {t("Back")}</>}</button>
+      <button type="button" className="button secondary" onClick={step === first ? onCancel : () => setStep((step - 1) as Step)}>{step === 0 ? t("Cancel") : <><ChevronLeft size={15} className="flip-rtl" /> {t("Back")}</>}</button>
       {step < 3 ? <button type="button" className="button primary" disabled={problems[step].length > 0} onClick={() => setStep((step + 1) as Step)}>{t("Next")} <ChevronRight size={15} className="flip-rtl" /></button>
         : <button type="button" className="button primary" disabled={create.isPending} onClick={() => create.mutate()}>{create.isPending ? t("Registering…") : deployment === "this_host" && startNow ? t("Register and start sensor") : t("Register network")}</button>}
     </div>

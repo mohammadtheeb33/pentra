@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:21.906Z
+updated: 2026-10-23T19:13:50.240Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: log-capture-33c3f54e
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

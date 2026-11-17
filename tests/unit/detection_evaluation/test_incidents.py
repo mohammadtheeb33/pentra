@@ -17,8 +17,8 @@ def test_groups_split_by_key_and_minute() -> None:
 def test_incident_counts() -> None:
     #           episode A (detected)  episode B (missed)  false incident  quiet benign
     group = np.asarray([1, 1, 2, 2, 3, 3, 4], dtype=np.uint64)
-    held = np.asarray([True, False, True, True, False, False, False])
-    flagged = np.asarray([True, True, False, False, True, True, False])
+    held = np.asarray([True, False, True, True, False, False, False], dtype=np.bool_)
+    flagged = np.asarray([True, True, False, False, True, True, False], dtype=np.bool_)
     counts = incidents.incident_counts(flagged, held, group)
     assert counts == incidents.IncidentCounts(
         episodes=2, detected=1, false_incidents=1, flagged_benign_flows=3
@@ -27,7 +27,9 @@ def test_incident_counts() -> None:
 
 def test_a_benign_alert_inside_an_attack_episode_is_not_a_false_incident() -> None:
     group = np.asarray([7, 7], dtype=np.uint64)
-    counts = incidents.incident_counts(np.asarray([False, True]), np.asarray([True, False]), group)
+    counts = incidents.incident_counts(
+        np.asarray([False, True], dtype=np.bool_), np.asarray([True, False], dtype=np.bool_), group
+    )
     assert counts.false_incidents == 0
     assert counts.detected == 0
 

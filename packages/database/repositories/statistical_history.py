@@ -1,24 +1,41 @@
 """Bounded point-in-time sampling from the existing authoritative feature history."""
 
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
+from uuid import UUID
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
 from packages.database.models import FeatureVectorRecord, SecurityEventRecord
+from packages.database.repositories.network_scope import same_network_as_vector
 from packages.database.repository import Repository
 from packages.features import MAX_AGGREGATION_WINDOW, EventFeatureVector, FeatureVectorError
+from packages.features.entity import same_source
 
 
-def _record(
+def _text(address: object) -> str | None:
+    return None if address is None else str(address)
+
+
+def record_of(
     row: FeatureVectorRecord,
     received_at: datetime | None,
     host_id: str | None,
     timestamp: datetime | None,
+    src_ip: object = None,
+    dst_ip: object = None,
 ) -> EventFeatureVector:
+    """The stored vector with its event's provenance, or :class:`FeatureVectorError`.
+
+    The vector's host is the event's, or (entity scope) an entity at one of its endpoints.
+    """
     if received_at is None or timestamp is None:
         raise FeatureVectorError("baseline feature has no source provenance")
-    if host_id != row.host_id or min(timestamp, received_at) != row.window_end:
+    if not same_source(row.host_id, host_id, _text(src_ip), _text(dst_ip)) or (
+        min(timestamp, received_at) != row.window_end
+    ):
         raise FeatureVectorError("baseline feature disagrees with source provenance")
     return EventFeatureVector.model_validate(
         {
@@ -41,19 +58,43 @@ class StatisticalHistoryRepository(Repository[FeatureVectorRecord]):
 
     async def current(self, vector: EventFeatureVector) -> EventFeatureVector | None:
         """Confirm the published vector is committed and agrees with persisted provenance."""
-        result = (
+        result = await self.current_row(vector)
+        return None if result is None else record_of(*result)
+
+    async def current_rows(self, vectors: Sequence[EventFeatureVector]) -> dict[UUID, Any]:
+        """:meth:`current_row` of many vectors in one statement, by vector id."""
+        if not vectors:
+            return {}
+        rows = await self.session.execute(
+            select(
+                self.model,
+                SecurityEventRecord.received_at,
+                SecurityEventRecord.host_id,
+                SecurityEventRecord.timestamp,
+                SecurityEventRecord.src_ip,
+                SecurityEventRecord.dst_ip,
+            )
+            .outerjoin(SecurityEventRecord, self.model.event_id == SecurityEventRecord.event_id)
+            .where(self.model.id.in_([vector.id for vector in vectors]))
+        )
+        return {row[0].id: tuple(row) for row in rows}
+
+    async def current_row(self, vector: EventFeatureVector) -> Any:  # noqa: ANN401 - SQL row
+        """The stored vector and its event's receipt, host and time (None columns: no event)."""
+        return (
             await self.session.execute(
                 select(
                     self.model,
                     SecurityEventRecord.received_at,
                     SecurityEventRecord.host_id,
                     SecurityEventRecord.timestamp,
+                    SecurityEventRecord.src_ip,
+                    SecurityEventRecord.dst_ip,
                 )
                 .outerjoin(SecurityEventRecord, self.model.event_id == SecurityEventRecord.event_id)
                 .where(self.model.id == vector.id)
             )
         ).one_or_none()
-        return None if result is None else _record(*result)
 
     async def history(
         self, vector: EventFeatureVector, *, since: datetime, max_samples: int
@@ -78,6 +119,8 @@ class StatisticalHistoryRepository(Repository[FeatureVectorRecord]):
                 SecurityEventRecord.received_at.label("source_received_at"),
                 SecurityEventRecord.host_id.label("source_host_id"),
                 SecurityEventRecord.timestamp.label("source_timestamp"),
+                SecurityEventRecord.src_ip.label("source_src_ip"),
+                SecurityEventRecord.dst_ip.label("source_dst_ip"),
                 func.row_number()
                 .over(
                     partition_by=bucket,
@@ -92,6 +135,7 @@ class StatisticalHistoryRepository(Repository[FeatureVectorRecord]):
             .outerjoin(SecurityEventRecord, self.model.event_id == SecurityEventRecord.event_id)
             .where(
                 self.model.host_id == vector.host_id,
+                same_network_as_vector(vector.id, self.model.network_id),
                 self.model.feature_schema_version == vector.feature_schema_version,
                 self.model.window_end >= since,
                 self.model.window_end <= vector.window_end - MAX_AGGREGATION_WINDOW,
@@ -109,9 +153,11 @@ class StatisticalHistoryRepository(Repository[FeatureVectorRecord]):
                 ranked.c.source_received_at,
                 ranked.c.source_host_id,
                 ranked.c.source_timestamp,
+                ranked.c.source_src_ip,
+                ranked.c.source_dst_ip,
             )
             .where(ranked.c.position == 1)
             .order_by(feature.window_end.desc(), feature.id.desc())
             .limit(2 * max_samples)
         )
-        return [_record(*row) for row in await self.session.execute(query)]
+        return [record_of(*row) for row in await self.session.execute(query)]

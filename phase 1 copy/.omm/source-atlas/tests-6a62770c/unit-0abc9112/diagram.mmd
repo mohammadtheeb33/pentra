@@ -1,0 +1,26 @@
+graph LR
+    agent-64fbc4d0["agent\ntests/unit/agent/"]
+    api-20972ae4["api\ntests/unit/api/"]
+    config-e7750a3e["config\ntests/unit/config/"]
+    conftest-f4932572["conftest.py\ntests/unit/conftest.py"]
+    database-c3e35533["database\ntests/unit/database/"]
+    events-eff6a9f6["events\ntests/unit/events/"]
+    kafka-4c6c07bd["kafka\ntests/unit/kafka/"]
+    log-capture-33c3f54e["log_capture.py\ntests/unit/log_capture.py"]
+    normalizer-c9a27128["normalizer\ntests/unit/normalizer/"]
+    observability-8e1708d9["observability\ntests/unit/observability/"]
+    redis-9ba91979["redis\ntests/unit/redis/"]
+    agent-64fbc4d0 -->|"import"| api-20972ae4
+    agent-64fbc4d0 -->|"import"| events-eff6a9f6
+    agent-64fbc4d0 -->|"import"| log-capture-33c3f54e
+    api-20972ae4 -->|"import"| events-eff6a9f6
+    api-20972ae4 -->|"import"| kafka-4c6c07bd
+    api-20972ae4 -->|"import"| log-capture-33c3f54e
+    api-20972ae4 -->|"import"| redis-9ba91979
+    conftest-f4932572 -->|"import"| log-capture-33c3f54e
+    database-c3e35533 -->|"import"| events-eff6a9f6
+    kafka-4c6c07bd -->|"import"| log-capture-33c3f54e
+    normalizer-c9a27128 -->|"import"| events-eff6a9f6
+    normalizer-c9a27128 -->|"import"| kafka-4c6c07bd
+    normalizer-c9a27128 -->|"import"| log-capture-33c3f54e
+    observability-8e1708d9 -->|"import"| log-capture-33c3f54e

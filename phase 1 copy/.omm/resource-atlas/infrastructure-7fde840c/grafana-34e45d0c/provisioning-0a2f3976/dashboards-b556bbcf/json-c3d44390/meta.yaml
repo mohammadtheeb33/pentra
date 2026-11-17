@@ -1,0 +1,13 @@
+created: 2026-10-23T19:10:45.975Z
+updated: 2026-10-23T19:10:46.646Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: json-c3d44390
+children:
+  - adis-pipeline-json-fdb6dacc
+parentPath:
+  - infrastructure-7fde840c
+  - grafana-34e45d0c
+  - provisioning-0a2f3976
+  - dashboards-b556bbcf

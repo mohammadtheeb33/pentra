@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:07.673Z
+updated: 2026-10-23T19:09:07.674Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: logging-config-d0f1858d
+children: []
+parentPath:
+  - packages-067ef08c
+  - observability-91365313

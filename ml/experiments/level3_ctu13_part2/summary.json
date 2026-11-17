@@ -1,0 +1,70 @@
+{
+  "label_free": {
+    "recall": {
+      "overall": {
+        "detected": 10,
+        "total": 32,
+        "recall": 0.3125,
+        "interval": [
+          0.06717914807596409,
+          0.7415299155945099
+        ],
+        "design_effect": 8.0,
+        "sufficient_sample": false,
+        "met": false
+      },
+      "families": {
+        "botnet": {
+          "detected": 10,
+          "total": 32,
+          "recall": 0.3125,
+          "interval": [
+            0.06717914807596409,
+            0.7415299155945099
+          ],
+          "design_effect": 8.0,
+          "sufficient_sample": true,
+          "met": false
+        }
+      },
+      "met": false,
+      "statement": "proxy evaluations of zero-day capability; they do not prove the detection of any future unknown attack"
+    },
+    "false_incidents_per_day": 1642.603059703317,
+    "benign_medium_share": 0.0449438202247191
+  },
+  "benign_only": {
+    "recall": {
+      "overall": {
+        "detected": 10,
+        "total": 32,
+        "recall": 0.3125,
+        "interval": [
+          0.06717914807596409,
+          0.7415299155945099
+        ],
+        "design_effect": 8.0,
+        "sufficient_sample": false,
+        "met": false
+      },
+      "families": {
+        "botnet": {
+          "detected": 10,
+          "total": 32,
+          "recall": 0.3125,
+          "interval": [
+            0.06717914807596409,
+            0.7415299155945099
+          ],
+          "design_effect": 8.0,
+          "sufficient_sample": true,
+          "met": false
+        }
+      },
+      "met": false,
+      "statement": "proxy evaluations of zero-day capability; they do not prove the detection of any future unknown attack"
+    },
+    "false_incidents_per_day": 1491.4736680865715,
+    "benign_medium_share": 0.051685393258426963
+  }
+}

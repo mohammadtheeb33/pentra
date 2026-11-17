@@ -1,0 +1,8 @@
+{
+  "criterion": "F1 >= 0.85 and FPR < 5% on TEST in both pairs (annex F-d)",
+  "pairs": {
+    "cicids2017_to_cse_cic_ids2018": false,
+    "cse_cic_ids2018_to_cicids2017": false
+  },
+  "build_agent_flow_path": false
+}

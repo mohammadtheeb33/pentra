@@ -28,6 +28,18 @@ JOB_KINDS: Final = (
     "service_action",
     "start_sensor",
     "stop_sensor",
+    "train_network_detectors",
+    "calibrate_network_fusion",
+    "activate_detector_bundle",
+    "start_detection_test",
+    "evaluate_detection_gates",
+    "set_detection_mode",
+    "monitor_detection",
+    "train_known_threat",
+    "retention_run",
+    "build_profiles",
+    "manage_context_entry",
+    "set_range_roles",
 )
 JOB_STATUSES: Final = ("queued", "running", "succeeded", "failed", "cancelled")
 SOURCE_KINDS: Final = (
@@ -39,6 +51,10 @@ SOURCE_KINDS: Final = (
     "log_files",
 )
 PROFILE_STATUSES: Final = ("active", "archived")
+DETECTION_MODES: Final = ("learning", "shadow", "enforcing")
+"""Learning: model-free detectors only; shadow: models scored, not published; enforcing."""
+SCOPE_MODES: Final = ("host", "entity")
+"""What detection state is keyed by in a network: the reporting host, or the internal address."""
 MAX_JOB_LOG: Final = 65_536
 """Characters of process output kept per job (the tail)."""
 
@@ -110,7 +126,10 @@ class NetworkProfileRecord(Base):
     __table_args__ = (
         CheckConstraint(f"source_kind IN {_sql_list(SOURCE_KINDS)}", name="source_kind"),
         CheckConstraint(f"status IN {_sql_list(PROFILE_STATUSES)}", name="status"),
+        CheckConstraint(f"detection_mode IN {_sql_list(DETECTION_MODES)}", name="detection_mode"),
+        CheckConstraint(f"scope_mode IN {_sql_list(SCOPE_MODES)}", name="scope_mode"),
         CheckConstraint("jsonb_typeof(cidrs) = 'array'", name="cidrs_array"),
+        CheckConstraint("jsonb_typeof(range_roles) = 'array'", name="range_roles_array"),
         CheckConstraint("jsonb_typeof(settings) = 'object'", name="settings_object"),
         CheckConstraint("name ~ '^[a-z0-9][a-z0-9-]{1,62}$'", name="name_format"),
         CheckConstraint(
@@ -129,13 +148,23 @@ class NetworkProfileRecord(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey(WorkspaceRecord.id))
     agent_id: Mapped[UUID | None]
-    """The agent identity its sensor speaks with; events from it belong to this network."""
+    """The agent identity its sensor speaks with; events from it belong to this network.
+    Immutable once set (trigger ``guard_network_agent``)."""
     name: Mapped[str] = mapped_column(String(64))
     description: Mapped[str] = mapped_column(String(500), server_default="")
     source_kind: Mapped[str] = mapped_column(String(24))
     cidrs: Mapped[list[str]] = mapped_column(JSONB)
+    range_roles: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    """Roles of address ranges inside ``cidrs`` (``{cidr, role}``; packages/features/roles.py),
+    the peer groups of role models (Step 2.21-a). Set by the ``set_range_roles`` job."""
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(16), server_default="active")
+    detection_mode: Mapped[str] = mapped_column(String(16), server_default="learning")
+    scope_mode: Mapped[str] = mapped_column(String(8), server_default="host")
+    """``host``: detection per reporting host; ``entity``: per internal address inside
+    ``cidrs`` (sensors that see a whole network; packages/features/entity.py)."""
     authorized_by: Mapped[str] = mapped_column(String(128))
     authorization_note: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -19,6 +19,10 @@ only when all of these hold, and each failure is recorded as a blocker:
    shaped the score; requiring all of them to be trusted means no client that can write
    other hosts' telemetry can drive an action against this one. Evidence that cannot be
    found blocks too (``NO_EVIDENCE``).
+4. **Unrestricted detection.** Under fusion ``weighted-mean-v6`` the decision itself may
+   restrict automated response (``DETECTION_RESTRICTED``): the network is not enforcing,
+   the features were incomplete, a critical result's calibration is unverified, or only
+   ingest surge was seen. The severity it published is unchanged; only acting is held.
 
 Passive decisions (no action, monitor, alert) have nothing to execute and are never
 eligible; they carry no blockers. Nothing here executes anything.
@@ -55,6 +59,7 @@ Blocker = Literal[
     "DEGRADED_DETECTION",
     "NO_EVIDENCE",
     "UNTRUSTED_SOURCE_IN_EVIDENCE",
+    "DETECTION_RESTRICTED",
 ]
 """The bounded vocabulary of reasons an active response may not be executed."""
 
@@ -131,6 +136,7 @@ def assess(
     degraded: bool,
     sources: EvidenceSources,
     calibration: CalibrationView | None,
+    restricted: bool = False,
 ) -> Eligibility:
     """The interlock's verdict on ``decision`` (see the module documentation)."""
     if decision not in ACTIVE_RESPONSES:
@@ -161,6 +167,8 @@ def assess(
         blockers.append("NO_EVIDENCE")
     elif not sources.trusted:
         blockers.append("UNTRUSTED_SOURCE_IN_EVIDENCE")
+    if restricted:
+        blockers.append("DETECTION_RESTRICTED")
     return Eligibility(
         decision=decision,
         eligible=not blockers,

@@ -10,10 +10,14 @@ from aiokafka.errors import KafkaError
 
 from apps.feature_generator.metrics import FeatureGeneratorMetrics
 from apps.feature_generator.pipeline import FeatureGenerationPipeline
-from apps.feature_generator.publisher import KafkaFeatureVectorPublisher
+from apps.feature_generator.publisher import (
+    KafkaFeatureVectorPublisher,
+    KafkaWindowVectorPublisher,
+)
 from apps.feature_generator.settings import FeatureGeneratorServiceSettings
 from apps.feature_generator.store import DatabaseFeatureStore
 from packages.database import Database
+from packages.database.profiles import ProfileStore
 from packages.kafka import (
     NORMALIZED_EVENTS_TOPIC,
     DeadLetterPublisher,
@@ -27,6 +31,7 @@ from packages.observability.health_server import (
     HttpResult,
 )
 from packages.observability.metrics import METRICS_CONTENT_TYPE, render
+from packages.workspaces.networks import NetworkResolver, ScopeResolver
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +130,28 @@ class FeatureGeneratorService:
             log_events=settings.log_event_lifecycle,
             metrics=metrics,
             caught_up=consumer.is_caught_up,
+            networks=NetworkResolver(
+                database, unbound_seconds=settings.detection_network_cache_seconds
+            ),
+            scopes=ScopeResolver(database, ttl_seconds=settings.detection_network_cache_seconds),
+            unscoped_policy=settings.unscoped_policy(),
+            state_max_records=settings.feature_generator_state_max_records,
+            network_max_records=settings.feature_generator_network_max_records,
+            global_max_records=settings.feature_generator_global_max_records,
+            max_scopes=settings.feature_generator_max_scopes,
+            rebuild_fraction=settings.feature_generator_rebuild_fraction,
+            entity_cadence=settings.feature_generator_entity_cadence,
+            entity_tick_seconds=settings.feature_generator_entity_tick_seconds,
+            entity_max_records=settings.feature_generator_entity_max_records,
+            window_max_records=settings.feature_generator_window_max_records,
+            window_max_entities=settings.feature_generator_window_max_entities,
+            window_publisher=KafkaWindowVectorPublisher(
+                producer,
+                producer_name=settings.app_name,
+                timeout_seconds=settings.feature_generator_publish_timeout_seconds,
+            ),
+            profiles=ProfileStore(database),
+            profile_retry_seconds=settings.feature_generator_profile_retry_seconds,
         )
         return cls(
             consumer=consumer,

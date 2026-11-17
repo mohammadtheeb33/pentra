@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:34.499Z
+updated: 2026-10-23T19:09:34.500Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-metadata-330d52f1
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - events-eff6a9f6
+  - canonical-c81e1287

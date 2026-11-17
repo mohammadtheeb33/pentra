@@ -103,3 +103,6 @@ ml/experiments/supervised_20261027/cache/
 
 # Zero-day evaluation: dumped evidence arrays (reproducible, large).
 ml/experiments/zero_day_20261028/cache/
+
+# Campus server settings (infrastructure/docker/campus/campus.env.example is the template).
+infrastructure/docker/campus/campus.env

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:12:19.295Z
+updated: 2026-10-23T19:12:20.916Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: packages-3bd51173
+children:
+  - database-fbf18393
+  - events-2bcd8f9b
+parentPath: []

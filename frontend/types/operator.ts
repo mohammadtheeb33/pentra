@@ -215,7 +215,10 @@ export interface AuditEvent {
 
 export type JobKind =
   | "train_isolation_forest" | "train_autoencoder" | "learn_novelty_baseline" | "check_novelty_drift"
-  | "activate_model" | "retire_model" | "service_action" | "start_sensor" | "stop_sensor";
+  | "activate_model" | "retire_model" | "service_action" | "start_sensor" | "stop_sensor"
+  | "train_network_detectors" | "calibrate_network_fusion" | "activate_detector_bundle" | "start_detection_test"
+  | "evaluate_detection_gates" | "set_detection_mode" | "monitor_detection" | "train_known_threat"
+  | "retention_run" | "build_profiles" | "manage_context_entry" | "set_range_roles";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export type SourceKind = "live_capture" | "netflow" | "syslog" | "pcap" | "windows_logs" | "log_files";
 export type PipelineService = "api" | "normalizer" | "feature-generator" | "fusion" | "immune-engine" | "response-engine";
@@ -288,6 +291,8 @@ export interface NetworkProfile {
   cidrs: string[];
   settings: Record<string, unknown>;
   deployment: "this_host" | "remote_host";
+  /** What detection is keyed by: each internal address ("entity") or the reporting host. */
+  scope_mode: "host" | "entity";
   status: "active" | "archived";
   authorized_by: string;
   authorization_note: string;
@@ -347,3 +352,51 @@ export interface ModelEvent {
   reason: string;
   created_at: string;
 }
+
+// --- detection lifecycle (Step 2.15) -------------------------------------------------
+
+export type DetectionMode = "learning" | "shadow" | "enforcing";
+export type GateVerdict = "pending" | "passed" | "failed";
+export type LifecycleStepKey =
+  | "data_collected" | "week_covered" | "bundle_active" | "shadow" | "calibrated"
+  | "test_started" | "gates_passed" | "enforcing" | "critical_verified";
+
+export interface LifecycleStep { key: LifecycleStepKey; met: boolean; detail: Record<string, unknown> }
+export interface BundleMember { family: string; model_name: string; version: string; status: string; feature_set: string; known_eligible?: boolean | null }
+export interface DetectionBundle { id: string; activated_at: string | null; critical_verified: boolean; calibrated: boolean; members: BundleMember[] }
+export interface GateDesign { level: string; days: number; max_incidents: number }
+export interface DetectionTest {
+  attempt: number;
+  start: string;
+  plan: Record<"medium" | "high" | "critical", GateDesign>;
+  evaluated_at: string | null;
+  verdicts: Record<"medium" | "high" | "critical", GateVerdict> | null;
+  gates: Record<string, { incidents: { observed: number; elapsed_days: number; design: GateDesign; reason: string }; verdict: GateVerdict }> | null;
+}
+export interface DetectionJournalEntry { action: string; from_mode: string | null; to_mode: string; bundle_id: string | null; actor: string; reason: string; details: Record<string, unknown>; at: string | null }
+export interface DetectionState {
+  network_id: string;
+  network: string;
+  mode: DetectionMode;
+  bundle: DetectionBundle | null;
+  test: DetectionTest | null;
+  data: { complete: number; incomplete: number; first: string | null; last: string | null; days: number; coverage: number[][]; covered_slots: number };
+  journal: DetectionJournalEntry[];
+  steps: LifecycleStep[];
+}
+export interface IncidentActivity { id: string; behavior_class: string; status: string; first_seen: string | null; last_seen: string | null; max_level: string }
+export interface DetectionIncident {
+  id: string;
+  network_id: string | null;
+  entity: string;
+  status: "open" | "closed";
+  first_seen: string | null;
+  last_seen: string | null;
+  max_level: string;
+  closed_reason: string | null;
+  previous_id: string | null;
+  activities: IncidentActivity[];
+}
+export interface IncidentResult { anomaly_result_id: string; event_id: string; host_id: string; final_score: number; detection_level: string | null; reason_codes: string[]; observed_at: string | null; source_ip: string | null; behavior_class: string; label: string | null }
+export interface IncidentDetail extends DetectionIncident { results: IncidentResult[]; results_truncated: boolean }
+export interface VerdictOutcome { incident_id: string; verdict: "malicious" | "benign"; labelled: number; already_labelled: number; events: number }

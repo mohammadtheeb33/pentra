@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:28.189Z
+updated: 2026-10-23T19:09:28.190Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-errors-cb08f0f2
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - api-20972ae4

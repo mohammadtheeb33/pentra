@@ -12,6 +12,11 @@ from packages.config import (
 )
 from packages.database import Database
 from packages.model_registry.autoencoder import AutoencoderValidator
+from packages.model_registry.detection_artifacts import (
+    FusionCalibrationValidator,
+    KnownThreatValidator,
+    NoveltyBaselineValidator,
+)
 from packages.model_registry.dqn import DQNValidator
 from packages.model_registry.isolation_forest import IsolationForestValidator
 from packages.model_registry.service import ModelRegistry
@@ -67,5 +72,8 @@ def create_registry(database: Database, storage: SupabaseArtifactStorage) -> Mod
             "isolation_forest": IsolationForestValidator(),
             "autoencoder": AutoencoderValidator(),
             "dqn": DQNValidator(),
+            "novelty_baseline": NoveltyBaselineValidator(),
+            "fusion_calibration": FusionCalibrationValidator(),
+            "known_threat": KnownThreatValidator(),
         },
     )

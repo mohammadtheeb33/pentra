@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:31.335Z
+updated: 2026-10-23T19:09:31.336Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-base-e0cb0c06
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - database-c3e35533

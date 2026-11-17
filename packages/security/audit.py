@@ -63,6 +63,7 @@ AuditEventType = Literal[
     "network.registered",
     "network.archived",
     "network.activated",
+    "network.incident_labelled",
     "workspace.created",
     "workspace.member_added",
 ]
@@ -109,6 +110,7 @@ AUDIT_EVENT_TYPES: Final[tuple[AuditEventType, ...]] = (
     "network.registered",
     "network.archived",
     "network.activated",
+    "network.incident_labelled",
     "workspace.created",
     "workspace.member_added",
 )

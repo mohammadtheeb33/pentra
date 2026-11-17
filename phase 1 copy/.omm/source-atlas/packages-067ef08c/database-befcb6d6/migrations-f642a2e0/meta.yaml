@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:54.839Z
+updated: 2026-10-23T19:08:56.829Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: migrations-f642a2e0
+children:
+  - env-2f7305c4
+  - versions-75191722
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6

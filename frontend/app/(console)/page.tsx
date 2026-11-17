@@ -7,6 +7,9 @@ import { useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DistributionBars, EmptyState, ErrorState, HealthIndicator, LevelBadge, LoadingSkeleton, MetricCard, Panel, ScoreBar, Segmented, SeverityBadge, StatusBadge, TimestampDisplay } from "@/components/ui";
 import { ConnectThisDevice } from "@/features/control/connect-device";
+import { useCanManage } from "@/features/control/hooks";
+import { NeedsAttention, NetworkSummaries } from "@/features/home/attention";
+import { useActiveNetworks } from "@/features/networks/network-context";
 import { useWorkspace } from "@/features/workspaces/workspace-provider";
 import { api, queryString } from "@/lib/api";
 import { useChartTheme } from "@/lib/chart-theme";
@@ -42,6 +45,8 @@ function posture(data: Overview, t: Translate): Posture {
 /** A workspace without networks: one clear first step instead of an empty dashboard. */
 function FirstNetwork({ onConnected, onFinished }: { onConnected: () => void; onFinished: () => void }) {
   const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const canManage = useCanManage() && workspace?.role === "admin";
   return <div className="section-stack onboarding">
     <section className="onboarding-hero">
       <p className="eyebrow">{t("GET STARTED")}</p>
@@ -52,15 +57,17 @@ function FirstNetwork({ onConnected, onFinished }: { onConnected: () => void; on
         <li><strong>2</strong><span>{t("You confirm it is yours")}</span></li>
         <li><strong>3</strong><span>{t("Its data appears here, for you only")}</span></li>
       </ol>
+      {canManage && <div className="card-actions"><Link className="button primary large" href="/setup">{t("Set up your first network")}</Link><span className="subtle-note">{t("Step by step, for a company network or another source.")}</span></div>}
     </section>
     <ConnectThisDevice onConnected={onConnected} onFinished={onFinished} />
-    <p className="subtle-note">{t("Router logs, NetFlow, another computer or files?")} <Link href="/networks">{t("Other ways to connect")}</Link></p>
+    <p className="subtle-note">{t("Router logs, NetFlow, another computer or files?")} <Link href="/setup">{t("Other ways to connect")}</Link></p>
   </div>;
 }
 
 export default function OverviewPage() {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
+  const networks = useActiveNetworks(workspace?.kind !== "lab");
   const [connecting, setConnecting] = useState(false);
   const ranges = rangeOptions.map(option => ({ ...option, label: t(option.label) }));
   const [range, setRange] = useState(24);
@@ -86,7 +93,12 @@ export default function OverviewPage() {
     return <FirstNetwork onConnected={() => setConnecting(true)} onFinished={() => setConnecting(false)} />;
   }
 
+  const homeNetworks = networks.data?.items ?? [];
   return <div className="section-stack">
+    {homeNetworks.length > 0 && <div className="section-grid home-first">
+      <NeedsAttention networks={homeNetworks} />
+      <NetworkSummaries networks={homeNetworks} />
+    </div>}
     <div className="toolbar">
       <div className="toolbar-group"><Segmented label={t("Dashboard time range")} value={range} options={ranges} onChange={setRange} /></div>
       <span className="subtle-note"><span className="live-dot" /> {t("Refreshes every 30 seconds · aggregated in PostgreSQL")}</span>

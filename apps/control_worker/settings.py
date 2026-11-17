@@ -6,7 +6,14 @@ from typing import Annotated
 
 from pydantic import Field, SecretStr
 
-from packages.config import AppSettings, DatabaseSettings
+from packages.config import (
+    AppSettings,
+    DatabaseSettings,
+    DetectionLifecycleSettings,
+    ProfileSettings,
+    RetentionSettings,
+    SensorHealthSettings,
+)
 
 
 def _default_worker_id() -> str:
@@ -15,13 +22,24 @@ def _default_worker_id() -> str:
     return f"control-{host.lower()}"[:128]
 
 
-class ControlWorkerSettings(AppSettings, DatabaseSettings):
+class ControlWorkerSettings(
+    AppSettings,
+    DatabaseSettings,
+    DetectionLifecycleSettings,
+    RetentionSettings,
+    ProfileSettings,
+    SensorHealthSettings,
+):
     """Settings of ``python -m apps.control_worker``.
 
     The worker runs on the deployment host (it needs Docker for training in the detector
     image and for service actions, and the host's interfaces for sensors). It reads
     ``AGENT_TOKEN`` for its sensors unless ``CONTROL_SENSOR_TOKEN`` is set; the token never
-    leaves this process's environment.
+    leaves this process's environment. It schedules a ``monitor_detection`` job for every
+    enforcing network each ``DETECTION_MONITOR_INTERVAL_SECONDS`` and, with
+    ``RETENTION_ENABLED``, a ``retention_run`` each ``RETENTION_INTERVAL_SECONDS``; with
+    ``PROFILES_SCHEDULE_ENABLED``, the closed day's ``build_profiles`` of every
+    entity-scoped network.
     """
 
     control_worker_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")] = Field(

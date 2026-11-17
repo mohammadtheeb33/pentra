@@ -11,6 +11,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from packages.database.base import Base
 from packages.database.ids import uuid7
+from packages.database.models.control import NetworkProfileRecord
+
+LAB_SCOPE = "'00000000-0000-0000-0000-000000000000'::uuid"
+"""Stands in for a NULL (lab) network in the active-scope index."""
 
 
 class ModelStatus(StrEnum):
@@ -24,7 +28,7 @@ class ModelStatus(StrEnum):
 
 
 class ModelVersionRecord(Base):
-    """One version of a named model; at most one active version per model_type."""
+    """One version of a named model; at most one active version per family, network and role."""
 
     __tablename__ = "model_versions"
     __table_args__ = (
@@ -57,11 +61,24 @@ class ModelVersionRecord(Base):
             "jsonb_typeof(hyperparameters) = 'object' AND jsonb_typeof(metadata) = 'object'",
             name="json_objects",
         ),
+        CheckConstraint(
+            "scope_role IS NULL OR "
+            "(network_id IS NOT NULL AND scope_role ~ '^[a-z][a-z0-9_]{0,31}$')",
+            name="scope_role",
+        ),
         Index(
-            "uq_model_versions_active_family",
+            "uq_model_versions_active_scope",
             "model_type",
+            text(f"COALESCE(network_id, {LAB_SCOPE})"),
+            text("COALESCE(scope_role, '')"),
             unique=True,
             postgresql_where=text("is_active"),
+        ),
+        Index(
+            "ix_model_versions_network_id_model_type",
+            "network_id",
+            "model_type",
+            postgresql_where=text("network_id IS NOT NULL"),
         ),
         Index("ix_model_versions_identity_id", "model_type", "model_name", "id"),
     )
@@ -70,6 +87,11 @@ class ModelVersionRecord(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     model_name: Mapped[str] = mapped_column(String(64))
     model_type: Mapped[str] = mapped_column(String(64))
+    network_id: Mapped[UUID | None] = mapped_column(ForeignKey(NetworkProfileRecord.id))
+    """The network the version was trained for and may decide for; NULL is the lab."""
+    scope_role: Mapped[str | None] = mapped_column(String(32))
+    """The peer group (address range role) of a network's role model; NULL: the whole
+    network (Step 2.21-a). At most one active version per family, network and role."""
     version: Mapped[str] = mapped_column(String(64))
     artifact_path: Mapped[str | None] = mapped_column(String(256))
     artifact_bucket: Mapped[str | None] = mapped_column(String(63))

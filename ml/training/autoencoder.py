@@ -17,6 +17,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from ml.datasets.features import FeatureSource
 from ml.datasets.normal import fingerprint, select_normal
+from ml.datasets.windows import WindowSource
 from ml.evaluation.autoencoder import AEEvaluation, evaluate
 from ml.training.ae_checkpoint import BestCheckpoint
 from ml.training.split import SplitPlan, calendar_coverage
@@ -36,7 +37,9 @@ from packages.autoencoder.network import DenseAutoencoder, reconstruction_errors
 from packages.autoencoder.preprocessing import AEPreprocessor
 from packages.detection.artifacts import validate_model_version
 from packages.detection.model import TrainingProvenance
-from packages.features import FEATURE_SET_VERSION, EventFeatureVector
+from packages.detection.preprocessing import model_input
+from packages.features import FEATURE_SET_VERSION
+from packages.features.window_record import AnyFeatureVector
 
 logger = logging.getLogger(__name__)
 
@@ -71,8 +74,8 @@ def validation_loss(
 
 
 def validation_subsets(
-    rows: Sequence[EventFeatureVector], fraction: float
-) -> tuple[tuple[EventFeatureVector, ...], tuple[EventFeatureVector, ...]]:
+    rows: Sequence[AnyFeatureVector], fraction: float
+) -> tuple[tuple[AnyFeatureVector, ...], tuple[AnyFeatureVector, ...]]:
     """Split chronological normal validation into model-selection and calibration rows.
 
     The later ``fraction`` of the rows calibrates the threshold; the earlier rows select
@@ -164,7 +167,7 @@ def _optimize(
 
 
 def train(
-    records: Sequence[EventFeatureVector],
+    records: Sequence[AnyFeatureVector],
     *,
     plan: SplitPlan,
     model_version: str,
@@ -190,12 +193,12 @@ def train(
         selected.validation, parameters.calibration_fraction
     )
     scaler = AEPreprocessor.fit(
-        [row.to_vector() for row in selected.training], scale_floor=parameters.scale_floor
+        [model_input(row) for row in selected.training], scale_floor=parameters.scale_floor
     )
-    training = torch.from_numpy(scaler.transform([row.to_vector() for row in selected.training]))
-    validation = torch.from_numpy(scaler.transform([row.to_vector() for row in selection_rows]))
+    training = torch.from_numpy(scaler.transform([model_input(row) for row in selected.training]))
+    validation = torch.from_numpy(scaler.transform([model_input(row) for row in selection_rows]))
     calibration_inputs = torch.from_numpy(
-        scaler.transform([row.to_vector() for row in calibration_rows])
+        scaler.transform([model_input(row) for row in calibration_rows])
     )
     width = len(scaler.metadata.matrix_feature_names)
     network = DenseAutoencoder(parameters, width=width)
@@ -268,7 +271,7 @@ def train(
         batch_size=parameters.batch_size,
     )
 
-    def subset(rows: Sequence[EventFeatureVector]) -> dict[UUID, int] | None:
+    def subset(rows: Sequence[AnyFeatureVector]) -> dict[UUID, int] | None:
         return None if labels is None else {row.id: labels[row.id] for row in rows}
 
     result = AETrainingResult(
@@ -296,7 +299,7 @@ def train(
 
 
 async def train_from_source(
-    source: FeatureSource,
+    source: FeatureSource | WindowSource,
     *,
     plan: SplitPlan,
     model_version: str,

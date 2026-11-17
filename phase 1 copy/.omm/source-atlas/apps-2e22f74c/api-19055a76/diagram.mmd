@@ -1,0 +1,40 @@
+graph LR
+    package-init-296bdda3["__init__.py\napps/api/__init__.py"]
+    module-main-b53287ba["__main__.py\napps/api/__main__.py"]
+    app-d3e7ce67["app.py\napps/api/app.py"]
+    auth-2189316b["auth.py\napps/api/auth.py"]
+    dependencies-4d25bc1e["dependencies.py\napps/api/dependencies.py"]
+    errors-18cf07b5["errors.py\napps/api/errors.py"]
+    metrics-510ffb67["metrics.py\napps/api/metrics.py"]
+    publisher-31b77290["publisher.py\napps/api/publisher.py"]
+    rate-limit-856e335f["rate_limit.py\napps/api/rate_limit.py"]
+    routes-d6b9d192["routes\napps/api/routes/"]
+    schemas-00458bd4["schemas.py\napps/api/schemas.py"]
+    services-8051e7c9["services.py\napps/api/services.py"]
+    settings-d36ff470["settings.py\napps/api/settings.py"]
+    app-d3e7ce67 -->|"import"| auth-2189316b
+    app-d3e7ce67 -->|"import"| errors-18cf07b5
+    app-d3e7ce67 -->|"import"| metrics-510ffb67
+    app-d3e7ce67 -->|"import"| publisher-31b77290
+    app-d3e7ce67 -->|"import"| rate-limit-856e335f
+    app-d3e7ce67 -->|"import"| routes-d6b9d192
+    app-d3e7ce67 -->|"import"| services-8051e7c9
+    app-d3e7ce67 -->|"import"| settings-d36ff470
+    dependencies-4d25bc1e -->|"import"| auth-2189316b
+    dependencies-4d25bc1e -->|"import"| errors-18cf07b5
+    dependencies-4d25bc1e -->|"import"| services-8051e7c9
+    module-main-b53287ba -->|"import"| app-d3e7ce67
+    module-main-b53287ba -->|"import"| settings-d36ff470
+    publisher-31b77290 -->|"import"| settings-d36ff470
+    routes-d6b9d192 -->|"import"| auth-2189316b
+    routes-d6b9d192 -->|"import"| dependencies-4d25bc1e
+    routes-d6b9d192 -->|"import"| errors-18cf07b5
+    routes-d6b9d192 -->|"import"| publisher-31b77290
+    routes-d6b9d192 -->|"import"| schemas-00458bd4
+    routes-d6b9d192 -->|"import"| services-8051e7c9
+    schemas-00458bd4 -->|"import"| errors-18cf07b5
+    services-8051e7c9 -->|"import"| auth-2189316b
+    services-8051e7c9 -->|"import"| metrics-510ffb67
+    services-8051e7c9 -->|"import"| publisher-31b77290
+    services-8051e7c9 -->|"import"| rate-limit-856e335f
+    services-8051e7c9 -->|"import"| settings-d36ff470

@@ -1,0 +1,16 @@
+graph LR
+    package-init-344274a4["__init__.py\npackages/__init__.py"]
+    config-5d44b7c3["config\npackages/config/"]
+    database-befcb6d6["database\npackages/database/"]
+    events-0cd81619["events\npackages/events/"]
+    kafka-d55bda7d["kafka\npackages/kafka/"]
+    observability-91365313["observability\npackages/observability/"]
+    redis-05a10ae7["redis\npackages/redis/"]
+    database-befcb6d6 -->|"import"| config-5d44b7c3
+    database-befcb6d6 -->|"import"| events-0cd81619
+    events-0cd81619 -->|"import"| observability-91365313
+    kafka-d55bda7d -->|"import"| config-5d44b7c3
+    kafka-d55bda7d -->|"import"| events-0cd81619
+    kafka-d55bda7d -->|"import"| observability-91365313
+    observability-91365313 -->|"import"| config-5d44b7c3
+    redis-05a10ae7 -->|"import"| config-5d44b7c3

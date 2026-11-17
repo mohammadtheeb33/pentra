@@ -2,26 +2,47 @@
 
 import asyncio
 import logging
+from datetime import timedelta
 
 from apps.detector.autoencoder import AutoencoderRuntime
-from apps.detector.fusion import FusionRuntime
+from apps.detector.fusion import FusionRuntime, WindowSources
+from apps.detector.fusion_context import CachedContextSource
 from apps.detector.fusion_metrics import FusionMetrics
 from apps.detector.fusion_pipeline import FusionPipeline
-from apps.detector.interfaces import DetectorRuntime
+from apps.detector.interfaces import DetectorRuntime, ModelRuntime
+from apps.detector.network_detectors import NetworkDetectorProvider
 from apps.detector.runtime import RuntimeDetector
+from apps.detector.seasonal import DatabaseSeasonalSource, SeasonalRuntime
 from apps.detector.service import DetectorService
 from apps.detector.settings import DetectorWorkerSettings, FusionServiceSettings
 from apps.detector.statistical import StatisticalRuntime
 from packages.autoencoder.errors import DeviceError
 from packages.database import Database
+from packages.database.detection_context import ContextStore
 from packages.detection.errors import ArtifactMissingError, ArtifactStorageError
-from packages.fusion.history import DatabaseScoreHistorySource
+from packages.fusion.history import (
+    DatabaseCorroborationHistorySource,
+    DatabaseScoreHistorySource,
+)
+from packages.fusion.incidents import IncidentPolicy
 from packages.fusion.novelty import load_baseline
-from packages.fusion.policy import DetectorName, FusionPolicy
+from packages.fusion.policy import (
+    CORROBORATION_ALGORITHMS,
+    NETWORK_ALGORITHMS,
+    DetectorName,
+    FusionPolicy,
+)
 from packages.fusion.storage import DatabaseFusionStore
-from packages.kafka import FEATURE_VECTORS_TOPIC, KafkaBatchConsumer, KafkaProducer, RetryPolicy
+from packages.kafka import (
+    FEATURE_VECTORS_TOPIC,
+    FEATURE_WINDOWS_TOPIC,
+    KafkaBatchConsumer,
+    KafkaProducer,
+    RetryPolicy,
+)
+from packages.model_registry.bundles import DetectorBundles
 from packages.model_registry.errors import NoActiveModelError, StorageError
-from packages.model_registry.service import ModelRegistry
+from packages.model_registry.service import ModelRegistry, ResolvedArtifact
 from packages.statistical.history import DatabaseBaselineSource
 
 logger = logging.getLogger(__name__)
@@ -32,7 +53,19 @@ def fusion_service(
 ) -> DetectorService:
     """Cache both approved models once; incompatible/corrupt artifacts always fail startup."""
     metrics = FusionMetrics()
-    store = DatabaseFusionStore(database)
+    network = settings.fusion_algorithm in NETWORK_ALGORITHMS
+    windows = settings.fusion_input == "windows"  # Step 2.21: feature set 5.0 windows
+    corroborating = settings.fusion_algorithm in CORROBORATION_ALGORITHMS
+    store = DatabaseFusionStore(
+        database,
+        incidents=IncidentPolicy(
+            merge_gap=timedelta(seconds=settings.fusion_incident_merge_gap_seconds),
+            max_duration=timedelta(seconds=settings.fusion_incident_max_duration_seconds),
+            activity_merge_gap=timedelta(seconds=settings.fusion_activity_merge_gap_seconds),
+        )
+        if network
+        else None,
+    )
     novelty_baseline = (
         None
         if settings.fusion_novelty_baseline_path is None
@@ -58,6 +91,54 @@ def fusion_service(
     producer = KafkaProducer.from_settings(settings, client_id=settings.app_name)
 
     async def load() -> DetectorRuntime:
+        context = (
+            CachedContextSource(
+                ContextStore(database),
+                refresh_seconds=settings.fusion_context_refresh_seconds,
+                cache_size=settings.fusion_network_cache_size,
+            )
+            if corroborating
+            else None
+        )
+        providers = None
+        if network:
+            # weighted-mean-v6/v7: networks decide with their bundles (loaded live); the lab
+            # has no bundle, so no lab model is loaded. Entity windows use the feature set
+            # 5.0 bundles (Step 2.21-a), per-event vectors the others.
+            async def load_family(family: str, resolved: ResolvedArtifact) -> ModelRuntime:
+                if family == "isolation_forest":
+                    return await RuntimeDetector.load_resolved(resolved, log_events=False)
+                return await AutoencoderRuntime.load_resolved(
+                    resolved,
+                    device=settings.autoencoder_device,
+                    batch_size=settings.autoencoder_inference_batch_size,
+                    log_events=False,
+                )
+
+            providers = NetworkDetectorProvider(
+                DetectorBundles(database, registry),
+                resolve=registry.resolve_artifact,
+                load=load_family,
+                refresh_seconds=settings.fusion_model_refresh_seconds,
+                cache_size=settings.fusion_network_cache_size,
+                on_load_failure=lambda _network: metrics.bundle_load_failures.inc(),
+            )
+        if windows:
+            # Entity windows: seasonal statistics; the models of a 5.0 bundle, if any.
+            return FusionRuntime(
+                policy,
+                {"isolation_forest": None, "autoencoder": None, "statistical": None},
+                store=store,
+                metrics=metrics,
+                log_events=settings.log_event_lifecycle,
+                networks=providers,
+                windows=WindowSources(
+                    seasonal=SeasonalRuntime(DatabaseSeasonalSource(database), settings),
+                    history=DatabaseScoreHistorySource(database),
+                    corroboration=DatabaseCorroborationHistorySource(database),
+                ),
+                context=context,
+            )
         detectors: dict[DetectorName, DetectorRuntime | None] = {
             "isolation_forest": None,
             "autoencoder": None,
@@ -65,7 +146,7 @@ def fusion_service(
                 DatabaseBaselineSource(database), settings, log_events=False
             ),
         }
-        for name in ("isolation_forest", "autoencoder"):
+        for name in ("isolation_forest", "autoencoder") if not network else ():
             try:
                 if name == "isolation_forest":
                     detectors["isolation_forest"] = await RuntimeDetector.load_active(
@@ -115,6 +196,9 @@ def fusion_service(
             history=DatabaseScoreHistorySource(database),
             log_events=settings.log_event_lifecycle,
             novelty_baseline=novelty_baseline,
+            networks=providers,
+            corroboration=DatabaseCorroborationHistorySource(database) if corroborating else None,
+            context=context,
         )
 
     def pipeline(runtime: DetectorRuntime, stopping: asyncio.Event) -> FusionPipeline:
@@ -155,7 +239,7 @@ def fusion_service(
         producer=producer,
         consumer=KafkaBatchConsumer.from_settings(
             settings,
-            topics=(FEATURE_VECTORS_TOPIC,),
+            topics=(FEATURE_WINDOWS_TOPIC if windows else FEATURE_VECTORS_TOPIC,),
             group_id=settings.fusion_consumer_group,
             client_id=settings.app_name,
             poll_timeout_ms=settings.detector_poll_timeout_ms,

@@ -1,0 +1,82 @@
+{
+  "source": "D:/pentra",
+  "phase": "Phase 1 only, extracted from the current 17/19 source, per pentra.pdf section 2/pages 4-5",
+  "database_schema": {
+    "phase1": "database/schema-phase1.sql",
+    "phase1_revision": "5b8e2c4f1a93",
+    "tables": [
+      "adis.agents",
+      "adis.security_events",
+      "adis.alembic_version"
+    ],
+    "source": "Original Phase 1 migrations only; no later-phase tables or live database rows"
+  },
+  "live_database_rows_exported": false,
+  "hosted_database_error": "InternalServerError: (ENOTFOUND) tenant/user postgres.gxcmxcumnktqicioakqq not found",
+  "local_database_error": "Docker Desktop cannot start: its dockerInference socket cannot be accessed by the system. Local PostgreSQL unavailable.",
+  "preserved_sqlite_spools": [
+    {
+      "path": ".adis-lab/windows-agent/spool.sqlite3",
+      "table_counts": {
+        "events": 0,
+        "sqlite_sequence": 1,
+        "quarantine": 0,
+        "checkpoints": 4,
+        "counters": 0,
+        "meta": 1
+      }
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/spool.sqlite3",
+      "table_counts": {
+        "events": 0,
+        "sqlite_sequence": 1,
+        "quarantine": 0,
+        "checkpoints": 4,
+        "counters": 0,
+        "meta": 1
+      }
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/spool.sqlite3",
+      "table_counts": {
+        "events": 0,
+        "sqlite_sequence": 1,
+        "quarantine": 0,
+        "checkpoints": 4,
+        "counters": 0,
+        "meta": 1
+      }
+    }
+  ],
+  "source_database_writes": false,
+  "validation": {
+    "pytest": {
+      "passed": 1665,
+      "skipped": 67,
+      "failed": 0,
+      "seconds": 24.89,
+      "skip_reasons": {
+        "external_services_or_e2e_opt_in": 65,
+        "POSIX_permissions": 2
+      }
+    },
+    "ruff_check": "passed",
+    "ruff_format": "passed",
+    "mypy_files": 208,
+    "mypy": "passed",
+    "compose_config": "passed",
+    "wheel_build": "passed",
+    "missing_local_imports": [],
+    "isolated_wheel_imports": 101,
+    "all_wheel_local_modules_loaded_from_wheel": true,
+    "compose_build_contexts_copy_sources_bind_mounts": "all present (main and lab)",
+    "required_source_tree_missing_files": [],
+    "schema_tests_after_alembic_path_fix": {
+      "passed": 5,
+      "failed": 0
+    }
+  },
+  "source_code_modified": false,
+  "file_audit_report": "PHASE1_FILE_AUDIT_AR.md"
+}

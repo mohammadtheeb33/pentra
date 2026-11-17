@@ -21,7 +21,7 @@ from packages.autoencoder.network import DenseAutoencoder, reconstruction_errors
 from packages.autoencoder.preprocessing import AEPreprocessor, ScalerMetadata, encoded_features
 from packages.autoencoder.weights import copy_state, load_weights
 from packages.detection.errors import ArtifactStorageError, InvalidScoreError
-from packages.detection.preprocessing import MATRIX_FEATURE_NAMES
+from packages.detection.preprocessing import MATRIX_FEATURE_NAMES, model_input
 from packages.features import EventFeatureVector
 from tests.unit.autoencoder.conftest import PARAMETERS, POLICY
 from tests.unit.detection.samples import PLAN, WEEK_PLAN, dataset, hourly, sample
@@ -219,7 +219,7 @@ def test_labeled_attacks_are_excluded_from_fit_stopping_and_calibration() -> Non
         parameters=PARAMETERS,
     )
     selected = select_normal(records, PLAN, policy, labels)
-    expected = AEPreprocessor.fit([row.to_vector() for row in selected.training])
+    expected = AEPreprocessor.fit([model_input(row) for row in selected.training])
     assert result.model.metadata.preprocessing == expected.metadata
     assert result.model.metadata.training.excluded_training_count == 2
     assert result.model.metadata.training.normal_validation_count == 38

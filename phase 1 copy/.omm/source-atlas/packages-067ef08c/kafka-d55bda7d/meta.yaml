@@ -1,0 +1,21 @@
+created: 2026-10-23T19:08:50.753Z
+updated: 2026-10-23T19:09:06.283Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: kafka-d55bda7d
+children:
+  - admin-667248ba
+  - batch-consumer-a97fb84d
+  - clients-4bce1c35
+  - consumer-d43e66eb
+  - dead-letter-7a6d7962
+  - errors-34a5479d
+  - package-init-8341ccde
+  - producer-d22266ba
+  - rebalance-6fa2f292
+  - retry-995406f3
+  - serialization-3583f2f3
+  - topics-d63096e3
+parentPath:
+  - packages-067ef08c

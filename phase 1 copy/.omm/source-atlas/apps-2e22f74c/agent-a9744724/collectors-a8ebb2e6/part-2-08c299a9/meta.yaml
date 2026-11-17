@@ -1,0 +1,16 @@
+created: 2026-10-23T19:08:37.636Z
+updated: 2026-10-23T19:08:42.362Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: part-2-08c299a9
+children:
+  - syscalls-0bb69ec1
+  - syslog-a3f53217
+  - tail-f53a8d59
+  - windows-auth-730da24c
+  - windows-events-d52f421a
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724
+  - collectors-a8ebb2e6

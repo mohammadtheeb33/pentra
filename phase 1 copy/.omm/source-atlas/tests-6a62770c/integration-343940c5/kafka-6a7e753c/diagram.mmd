@@ -1,0 +1,7 @@
+graph LR
+    conftest-6684f43a["conftest.py\ntests/integration/kafka/conftest.py"]
+    helpers-82d61e30["helpers.py\ntests/integration/kafka/helpers.py"]
+    test-caught-up-5af1c17a["test_caught_up.py\ntests/integration/kafka/test_caught_up.py"]
+    test-kafka-29182893["test_kafka.py\ntests/integration/kafka/test_kafka.py"]
+    test-caught-up-5af1c17a -->|"import"| helpers-82d61e30
+    test-kafka-29182893 -->|"import"| helpers-82d61e30

@@ -1,5 +1,6 @@
 """First-write authoritative anomaly persistence; repositories never commit."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -26,7 +27,7 @@ class AnomalyResultRepository(Repository[AnomalyResultRecord]):
     ) -> AnomalyResultRecord:
         """Insert all evidence atomically, preserving the first concurrent committed writer."""
         data = result.evidence()
-        await self.session.execute(
+        inserted: AnomalyResultRecord | None = await self.session.scalar(
             insert(self.model)
             .values(
                 id=result.id,
@@ -55,11 +56,37 @@ class AnomalyResultRepository(Repository[AnomalyResultRecord]):
             # Both the deterministic PK and the feature/policy key can arbitrate a
             # concurrent duplicate. Targeting only one can race the other unique index.
             .on_conflict_do_nothing()
+            .returning(self.model)
         )
-        row = await self.find(result.id)
+        if inserted is not None:
+            return inserted
+        row = await self.find(result.id)  # a concurrent writer won: return its row
         if row is None:
             raise FusionPersistenceError("anomaly identity conflicts with its unique domain key")
         return row
+
+    async def find_many(self, result_ids: Sequence[UUID]) -> list[AnomalyResultRecord]:
+        """The stored results among ``result_ids`` (one statement)."""
+        if not result_ids:
+            return []
+        rows = await self.session.scalars(
+            select(self.model).where(self.model.id.in_(list(result_ids)))
+        )
+        return list(rows)
+
+    async def mark_published_many(self, result_ids: Sequence[UUID]) -> None:
+        """Set delivery once for each; a missing result is an error, as for one."""
+        written = set(
+            await self.session.scalars(
+                update(self.model)
+                .where(self.model.id.in_(list(result_ids)), self.model.published_at.is_(None))
+                .values(published_at=func.greatest(self.model.created_at, datetime.now(UTC)))
+                .returning(self.model.id)
+            )
+        )
+        missing = [identity for identity in result_ids if identity not in written]
+        if missing and len(await self.find_many(missing)) != len(set(missing)):
+            raise FusionPersistenceError("cannot acknowledge a missing anomaly result")
 
     async def mark_published(self, result_id: UUID) -> None:
         """Set delivery once; duplicate acknowledgements cannot rewrite its timestamp."""

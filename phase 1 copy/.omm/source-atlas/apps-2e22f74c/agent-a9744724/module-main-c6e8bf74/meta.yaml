@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:34.289Z
+updated: 2026-10-23T19:13:31.396Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: module-main-c6e8bf74
+children: []
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724

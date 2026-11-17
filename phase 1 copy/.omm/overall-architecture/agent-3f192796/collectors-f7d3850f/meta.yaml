@@ -1,0 +1,17 @@
+created: 2026-10-23T19:08:00.735Z
+updated: 2026-10-23T19:08:04.967Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: collectors-f7d3850f
+children:
+  - contract-cc24fcfa
+  - logs-0d610574
+  - network-d73cc66a
+  - sessions-d3c4e3c1
+  - simulation-3d2b89d7
+  - syscalls-da25bd6c
+  - tail-af218e0d
+  - windows-2a03b5c6
+parentPath:
+  - agent-3f192796

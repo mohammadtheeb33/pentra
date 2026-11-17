@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:40.477Z
+updated: 2026-10-23T19:10:44.080Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: ebpf-dde7606e
+children:
+  - adis-syscalls-bt-15079569
+parentPath:
+  - infrastructure-7fde840c

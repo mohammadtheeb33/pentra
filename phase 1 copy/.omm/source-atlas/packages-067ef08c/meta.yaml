@@ -1,0 +1,15 @@
+created: 2026-10-23T19:08:31.316Z
+updated: 2026-10-23T19:08:51.482Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: packages-067ef08c
+children:
+  - config-5d44b7c3
+  - database-befcb6d6
+  - events-0cd81619
+  - kafka-d55bda7d
+  - observability-91365313
+  - package-init-344274a4
+  - redis-05a10ae7
+parentPath: []

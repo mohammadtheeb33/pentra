@@ -1,0 +1,104 @@
+{
+  "adis_lab_v1": {
+    "dataset": "adis_lab_v1",
+    "detectors": [
+      "isolation_forest",
+      "autoencoder",
+      "statistical"
+    ],
+    "select_a_rows": 16027,
+    "select_b_rows": 16024,
+    "fpr_budget": 0.01,
+    "specification": {
+      "weights": {
+        "isolation_forest": 0.4,
+        "autoencoder": 0.4,
+        "statistical": 0.2
+      },
+      "recall_b": 0.97467018469657
+    },
+    "chosen_on_a": {
+      "weights": {
+        "isolation_forest": 0.1,
+        "autoencoder": 0.8,
+        "statistical": 0.1
+      },
+      "recall_a": 0.9789203084832905,
+      "recall_b": 0.9762532981530343
+    },
+    "difference_b": {
+      "point": 0.0015831134564643357,
+      "interval": [
+        -0.003166226912928674,
+        0.006332453825857565
+      ]
+    },
+    "justified_change": false
+  },
+  "nsl_kdd": {
+    "dataset": "nsl_kdd",
+    "detectors": [
+      "isolation_forest",
+      "autoencoder"
+    ],
+    "select_a_rows": 12555,
+    "select_b_rows": 12642,
+    "fpr_budget": 0.01,
+    "specification": {
+      "weights": {
+        "isolation_forest": 0.4,
+        "autoencoder": 0.4
+      },
+      "recall_b": 0.8125850340136055
+    },
+    "chosen_on_a": {
+      "weights": {
+        "isolation_forest": 0.6,
+        "autoencoder": 0.4
+      },
+      "recall_a": 0.8305403556771546,
+      "recall_b": 0.8210884353741497
+    },
+    "difference_b": {
+      "point": 0.008503401360544172,
+      "interval": [
+        0.0008503401360544505,
+        0.014455782312925214
+      ]
+    },
+    "justified_change": true
+  },
+  "cicids2017": {
+    "dataset": "cicids2017",
+    "detectors": [
+      "isolation_forest",
+      "autoencoder"
+    ],
+    "select_a_rows": 568277,
+    "select_b_rows": 568774,
+    "fpr_budget": 0.01,
+    "specification": {
+      "weights": {
+        "isolation_forest": 0.4,
+        "autoencoder": 0.4
+      },
+      "recall_b": 0.5697247153785917
+    },
+    "chosen_on_a": {
+      "weights": {
+        "isolation_forest": 0.5,
+        "autoencoder": 0.5
+      },
+      "recall_a": 0.5669657318056152,
+      "recall_b": 0.5697247153785917
+    },
+    "difference_b": {
+      "point": 0.0,
+      "interval": [
+        0.0,
+        0.0
+      ]
+    },
+    "justified_change": false
+  }
+}

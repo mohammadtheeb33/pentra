@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict
 from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_score
 
 from packages.detection.model import IsolationForestModel
-from packages.detection.preprocessing import validate_record
-from packages.features import EventFeatureVector
+from packages.detection.preprocessing import model_input, validate_any
+from packages.features.window_record import AnyFeatureVector
 
 
 class LabeledMetrics(BaseModel):
@@ -44,7 +44,7 @@ class EvaluationReport(BaseModel):
 
 def evaluate(
     model: IsolationForestModel,
-    records: Sequence[EventFeatureVector],
+    records: Sequence[AnyFeatureVector],
     *,
     labels: Mapping[UUID, int] | None = None,
     thresholds: Sequence[float] = (0.25, 0.5, 0.75),
@@ -55,7 +55,7 @@ def evaluate(
     Severity hints and model decisions are not ground truth. Undefined precision/recall
     use zero; FPR is null without negatives, ROC-AUC null without both classes.
     """
-    checked = [validate_record(record) for record in records]
+    checked = [validate_any(record) for record in records]
     if len({r.id for r in checked}) != len(checked):
         raise ValueError("duplicate evaluation ids")
     threshold = model.metadata.anomaly_threshold
@@ -63,7 +63,7 @@ def evaluate(
     if any(not math.isfinite(t) or not 0 <= t <= 1 for t in sweep):
         raise ValueError("evaluation thresholds must be finite and in [0, 1]")
     scores = np.asarray(
-        [s.anomaly_score for s in model.score_many([r.to_vector() for r in checked])]
+        [s.anomaly_score for s in model.score_many([model_input(r) for r in checked])]
     )
     # Strict > matches sklearn's decision_function < 0 at the default (-offset_) threshold.
     predicted = scores > threshold

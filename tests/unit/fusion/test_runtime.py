@@ -187,7 +187,9 @@ async def test_durable_order_trace_and_completed_duplicate_skip() -> None:
         with patch.object(producer, "publish", side_effect=publish):
             await consumer.run(pipeline)
     assert client.commits == [{PARTITION: 2}]
-    assert store.operations == ["find", "save", "mark", "find"]
+    # Receipts are committed once per batch (Step 2.14): the repeat within the batch is
+    # found already sent and skipped, never published twice.
+    assert store.operations == ["find", "save", "find", "mark"]
     assert len(sent.sent) == 1
     envelope = deserialize_envelope(sent.sent[0].value)
     assert envelope.event_type == "detector.anomaly_fused"

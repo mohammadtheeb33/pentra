@@ -69,7 +69,7 @@ class EventFeatureVector(BaseModel):
     window_start: UtcDatetime = Field(description="Start (exclusive) of the longest window.")
     window_end: UtcDatetime = Field(description="Observation time (inclusive), as_of.")
     known_at: UtcDatetime = Field(description="The event's received_at.")
-    feature_schema_version: Literal["1.0", "2.0", "3.0"] = Field(
+    feature_schema_version: Literal["1.0", "2.0", "3.0", "4.0"] = Field(
         description="Feature set of the values."
     )
     features: dict[str, int | float] = Field(

@@ -1,0 +1,368 @@
+# ADIS Phase 1 demo network: a small simulated company network whose every log and packet
+# goes through the Phase 1 sensing and ingestion pipeline.
+#
+# A separate compose project ("adis-demo") with its own Kafka, PostgreSQL, ingestion API,
+# normalizer and collector agent; it never uses the developer's .env or a hosted Supabase
+# project. Start and stop it with scripts/demo_network.py (it creates the random secrets in
+# .adis-demo/demo.env, which is git-ignored, and never prints them).
+#
+#   office segment 10.66.10.0/24     ws-alice, ws-bob (normal users), ws-guest (misbehaving)
+#   server segment 10.66.20.0/24     dns (dnsmasq), intranet (nginx), ssh (OpenSSH + PAM)
+#   SOC segment    10.66.99.0/24     kafka, postgres, api, normalizer, goflow2, viewers
+#   gateway        .254 on all three routes office <-> servers only and is the network tap:
+#                  PCAP files, IPFIX (softflowd -> GoFlow2) and the ADIS agent (live capture
+#                  of the server side, syslog receiver for the servers) share its namespace.
+#
+# The office and server hosts route only through the gateway, which forwards nothing but
+# office <-> servers: the simulated hosts cannot reach the SOC segment, the host or the
+# internet, and the DNS server has no upstream. Viewer ports bind to 127.0.0.1 only.
+
+name: adis-demo
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+
+x-app: &app
+  <<: *hardening
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/Dockerfile
+  image: adis-phase1-copy:local
+  restart: unless-stopped
+
+x-node: &node
+  <<: *hardening
+  build: { context: ., dockerfile: node.Dockerfile }
+  image: adis-demo-node:local
+  restart: unless-stopped
+  cap_drop: ["ALL"]
+
+networks:
+  office:
+    ipam: { config: [{ subnet: 10.66.10.0/24 }] }
+  servers:
+    ipam: { config: [{ subnet: 10.66.20.0/24 }] }
+  soc:
+    ipam: { config: [{ subnet: 10.66.99.0/24 }] }
+
+volumes:
+  demo-data: {}
+  demo-keys: {}
+  agent-data: {}
+  kafka-data: {}
+  postgres-data: {}
+  prometheus-data: {}
+  grafana-data: {}
+
+services:
+  # --- SOC segment: the Phase 1 pipeline ------------------------------------------------
+  kafka:
+    <<: *hardening
+    image: apache/kafka:3.9.1
+    hostname: kafka
+    networks: { soc: { ipv4_address: 10.66.99.2 } }
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  # The Phase 1 schema (database/schema-phase1.sql: agents, security_events and the Alembic
+  # version at head) is applied when the volume is first initialised.
+  postgres:
+    <<: *hardening
+    image: postgres:17-alpine
+    networks: { soc: { ipv4_address: 10.66.99.3 } }
+    environment:
+      POSTGRES_USER: adis_demo
+      POSTGRES_DB: adis_demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD in the demo env file}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../../database/schema-phase1.sql:/docker-entrypoint-initdb.d/10-schema-phase1.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adis_demo -d adis_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Creates the Phase 1 topics (scripts/kafka_create_topics.py), then exits.
+  topics:
+    <<: *app
+    restart: "no"
+    command: ["python", "/opt/adis-scripts/kafka_create_topics.py"]
+    networks: { soc: { ipv4_address: 10.66.99.4 } }
+    environment:
+      APP_ENV: development
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      KAFKA_TOPIC_PARTITIONS: 3
+      KAFKA_TOPIC_REPLICATION_FACTOR: 1
+    volumes:
+      - ../../scripts/kafka_create_topics.py:/opt/adis-scripts/kafka_create_topics.py:ro
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["python", "-m", "apps.api"]
+    networks: { soc: { ipv4_address: 10.66.99.5 } }
+    ports:
+      - "127.0.0.1:${DEMO_API_PORT:-18100}:8000"
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: INFO
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      API_RATE_LIMIT_BACKEND: memory
+      API_RATE_LIMIT_EVENTS: 100000
+      API_RATE_LIMIT_WINDOW_SECONDS: 60
+      API_MAX_BATCH_SIZE: 1000
+      API_INGEST_TOKENS: demo-gateway-sensor:${DEMO_AGENT_TOKEN:?set DEMO_AGENT_TOKEN}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+    depends_on:
+      topics: { condition: service_completed_successfully }
+
+  normalizer:
+    <<: *app
+    command: ["python", "-m", "apps.normalizer"]
+    networks: { soc: { ipv4_address: 10.66.99.6 } }
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: INFO
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      SUPABASE_DB_URL: postgresql+asyncpg://adis_demo:${DEMO_DB_PASSWORD:?}@postgres:5432/adis_demo
+      DB_SSL_MODE: disable
+      NORMALIZER_HEALTH_HOST: 0.0.0.0
+      NORMALIZER_HEALTH_PORT: 9102
+    depends_on:
+      topics: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+
+  # Decodes the gateway's IPFIX exports into JSON lines for the agent's NetFlow collector.
+  goflow2:
+    <<: *hardening
+    image: netsampler/goflow2:v2.2.3
+    restart: unless-stopped
+    user: "0:0"
+    networks: { soc: { ipv4_address: 10.66.99.30 } }
+    command:
+      - -listen=netflow://10.66.99.30:2055
+      - -format=json
+      - -transport=file
+      - -transport.file=/demo/goflow2.jsonl
+      - -mapping=/etc/adis/adis-mapping.yaml
+    volumes:
+      - demo-data:/demo
+      - ../goflow2:/etc/adis:ro
+
+  # --- the gateway and its sensor -------------------------------------------------------
+  router:
+    <<: *node
+    hostname: gateway
+    command: ["sh", "/opt/demo/router.sh"]
+    # SETUID/SETGID: tcpdump re-applies its (root) user after opening the capture.
+    cap_add: ["NET_ADMIN", "NET_RAW", "SETUID", "SETGID"]
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv4.conf.all.send_redirects: 0
+    networks:
+      office: { ipv4_address: 10.66.10.254, interface_name: lan-office }
+      servers: { ipv4_address: 10.66.20.254, interface_name: lan-servers }
+      soc: { ipv4_address: 10.66.99.254, interface_name: soc, gw_priority: 1 }
+    environment:
+      PCAP_ROTATE_SECONDS: ${DEMO_PCAP_ROTATE_SECONDS:-300}
+    volumes:
+      - ../../.adis-demo/captures:/captures
+
+  # The ADIS Linux agent inside the gateway's network namespace: live capture of the server
+  # side (promiscuous, limited to the two lab segments), the syslog receiver for the lab
+  # servers and the IPFIX records of the office side. Lab only: it runs as root with exactly
+  # the two capabilities live capture needs.
+  agent:
+    <<: *app
+    command: ["python", "-m", "apps.agent", "run"]
+    user: "0:0"
+    cap_drop: ["ALL"]
+    cap_add: ["NET_RAW", "NET_ADMIN"]
+    network_mode: "service:router"
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: INFO
+      AGENT_SERVER_URL: http://10.66.99.5:8000
+      AGENT_TOKEN: ${DEMO_AGENT_TOKEN:?}
+      AGENT_NAME: demo-gateway-sensor
+      AGENT_DATA_DIR: /var/lib/adis-agent
+      AGENT_BATCH_SIZE: 200
+      AGENT_FLUSH_INTERVAL_SECONDS: 2
+      AGENT_SYSLOG_UDP_LISTEN: 10.66.20.254:5514
+      AGENT_SYSLOG_TCP_LISTEN: 10.66.20.254:5514
+      AGENT_SYSLOG_ALLOW_NON_LOOPBACK: "true"
+      AGENT_SYSLOG_ALLOWED_SENDERS: 10.66.20.0/24
+      AGENT_NETFLOW_EXPORTERS: demo-gateway=10.66.99.254
+      AGENT_NETFLOW_RECORDS_FILE: /demo/goflow2.jsonl
+      AGENT_LIVE_CAPTURE_INTERFACE: lan-servers
+      AGENT_LIVE_CAPTURE_AUTHORIZED: "true"
+      AGENT_LIVE_CAPTURE_PROMISCUOUS: "true"
+      AGENT_FLOW_ALLOWED_NETWORKS: 10.66.10.0/24,10.66.20.0/24
+      AGENT_FLOW_IDLE_TIMEOUT_SECONDS: 15
+      AGENT_FLOW_ACTIVE_TIMEOUT_SECONDS: 60
+    volumes:
+      - demo-data:/demo:ro
+      - agent-data:/var/lib/adis-agent
+    depends_on:
+      router: { condition: service_started }
+      api: { condition: service_started }
+
+  # --- server segment -------------------------------------------------------------------
+  dns:
+    <<: *node
+    hostname: dns
+    command: ["sh", "/opt/demo/dns.sh"]
+    cap_add: ["NET_ADMIN", "NET_BIND_SERVICE", "SETUID", "SETGID", "CHOWN"]
+    networks: { servers: { ipv4_address: 10.66.20.53 } }
+    depends_on: [router]
+
+  intranet:
+    <<: *node
+    hostname: intranet
+    command: ["sh", "/opt/demo/web.sh"]
+    # DAC_OVERRIDE: the nginx master (root) uses /var/lib/nginx, which belongs to "nginx".
+    cap_add: ["NET_ADMIN", "NET_BIND_SERVICE", "SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE"]
+    networks: { servers: { ipv4_address: 10.66.20.80 } }
+    depends_on: [router]
+
+  ssh:
+    <<: *hardening
+    build: { context: ., dockerfile: sshd.Dockerfile }
+    image: adis-demo-sshd:local
+    restart: unless-stopped
+    hostname: ssh
+    networks: { servers: { ipv4_address: 10.66.20.22 } }
+    cap_add: ["NET_ADMIN"]
+    volumes:
+      - demo-keys:/keys:ro
+    depends_on: [router]
+
+  # --- office segment -------------------------------------------------------------------
+  ws-alice:
+    <<: *node
+    hostname: ws-alice
+    command: ["sh", "/opt/demo/workstation.sh"]
+    cap_add: ["NET_ADMIN", "NET_RAW"]
+    networks: { office: { ipv4_address: 10.66.10.11 } }
+    environment:
+      DEMO_USER: alice
+    volumes:
+      - demo-keys:/keys
+    depends_on: [router]
+
+  ws-bob:
+    <<: *node
+    hostname: ws-bob
+    command: ["sh", "/opt/demo/workstation.sh"]
+    cap_add: ["NET_ADMIN", "NET_RAW"]
+    networks: { office: { ipv4_address: 10.66.10.12 } }
+    environment:
+      DEMO_USER: bob
+      ROUNDS_PER_SSH: 3
+      PAGES: "/ /news/ /reports/ /hr/old-policy.html"
+    volumes:
+      - demo-keys:/keys
+    depends_on: [router]
+
+  ws-guest:
+    <<: *node
+    hostname: ws-guest
+    command: ["sh", "/opt/demo/suspicious.sh"]
+    cap_add: ["NET_ADMIN"]
+    networks: { office: { ipv4_address: 10.66.10.66 } }
+    environment:
+      BURST_SECONDS: ${DEMO_SUSPICIOUS_BURST_SECONDS:-90}
+    depends_on: [router]
+
+  # --- viewers (127.0.0.1 only, read-only) ----------------------------------------------
+  kafka-ui:
+    <<: *hardening
+    image: provectuslabs/kafka-ui:v0.7.2
+    restart: unless-stopped
+    networks: { soc: { ipv4_address: 10.66.99.40 } }
+    ports:
+      - "127.0.0.1:${DEMO_KAFKA_UI_PORT:-18080}:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: adis-demo
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_READONLY: "true"
+      DYNAMIC_CONFIG_ENABLED: "false"
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  pgweb:
+    <<: *hardening
+    image: sosedoff/pgweb:0.16.2
+    restart: unless-stopped
+    networks: { soc: { ipv4_address: 10.66.99.41 } }
+    ports:
+      - "127.0.0.1:${DEMO_PGWEB_PORT:-18081}:8081"
+    command: ["/usr/bin/pgweb", "--bind=0.0.0.0", "--listen=8081", "--readonly"]
+    environment:
+      PGWEB_DATABASE_URL: postgres://adis_demo:${DEMO_DB_PASSWORD:?}@postgres:5432/adis_demo?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    networks: { soc: { ipv4_address: 10.66.99.42 } }
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    ports:
+      - "127.0.0.1:${DEMO_PROMETHEUS_PORT:-19090}:9090"
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    networks: { soc: { ipv4_address: 10.66.99.43 } }
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${DEMO_GRAFANA_PASSWORD:?set DEMO_GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${DEMO_GRAFANA_PORT:-13000}:3000"
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]

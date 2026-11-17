@@ -1,0 +1,14 @@
+created: 2026-10-23T19:08:44.563Z
+updated: 2026-10-23T19:08:46.685Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: routes-d6b9d192
+children:
+  - events-87e9e496
+  - health-4b8504a1
+  - metrics-3aee4aa5
+  - package-init-a236b59d
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76

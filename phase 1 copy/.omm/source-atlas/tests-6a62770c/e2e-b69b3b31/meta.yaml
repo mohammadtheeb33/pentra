@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:10.099Z
+updated: 2026-10-23T19:09:12.292Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: e2e-b69b3b31
+children:
+  - conftest-23847a58
+  - phase1-be5ff7ae
+  - test-phase1-pipeline-08c191c1
+parentPath:
+  - tests-6a62770c

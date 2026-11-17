@@ -39,6 +39,7 @@ from packages.kafka.serialization import (
 from packages.kafka.topics import (
     DETECTOR_SCORES_TOPIC,
     FEATURE_VECTORS_TOPIC,
+    FEATURE_WINDOWS_TOPIC,
     FINAL_ANOMALIES_TOPIC,
     NORMALIZED_EVENTS_TOPIC,
     RAW_TELEMETRY_TOPICS,
@@ -53,6 +54,7 @@ from packages.kafka.topics import (
 __all__ = [
     "DETECTOR_SCORES_TOPIC",
     "FEATURE_VECTORS_TOPIC",
+    "FEATURE_WINDOWS_TOPIC",
     "FINAL_ANOMALIES_TOPIC",
     "HEADER_INGEST_CLIENT",
     "HEADER_INGEST_HOST_SCOPE",

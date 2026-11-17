@@ -1,0 +1,16 @@
+created: 2026-10-23T19:08:26.286Z
+updated: 2026-10-23T19:09:48.758Z
+update_count: 7
+last_field: note
+git_commit: 65d56f8
+git_branch: main
+children:
+  - agent-cli-874dd64e
+  - api-cli-5d9573a5
+  - lab-cli-6388200c
+  - makefile-b8effe08
+  - normalizer-cli-95fc0407
+  - schema-cli-57b15ff5
+  - settings-752a47c0
+  - tests-cli-551be0de
+  - topics-cli-184ff3f8

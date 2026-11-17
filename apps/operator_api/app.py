@@ -617,9 +617,11 @@ def create_app(
     app.include_router(router)
     # Imported here: the control router reuses this module's dependencies.
     from apps.operator_api.control import router as control_router
+    from apps.operator_api.detection import router as detection_router
     from apps.operator_api.workspaces import router as workspaces_router
 
     app.include_router(control_router)
+    app.include_router(detection_router)
     app.include_router(workspaces_router)
 
     @app.websocket("/api/v1/operator/live/events")

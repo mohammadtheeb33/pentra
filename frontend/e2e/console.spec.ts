@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // The journeys of docs/PHASE_7_REMEDIATION_PLAN.md §2 against the real stack.
 
-type Role = "viewer" | "analyst";
+type Role = "viewer" | "analyst" | "admin";
 type Account = { role: Role; email: string; password: string; subject: string };
 type Stack = { accounts: Account[]; lab_host: string };
 
@@ -35,6 +35,12 @@ async function signIn(page: Page, role: Role, { lab = true }: { lab?: boolean } 
     await page.getByLabel("Workspace").selectOption({ label: "Lab (replayed data)" });
     await expect(page.getByRole("region", { name: "Security posture" })).toBeVisible();
   }
+}
+
+/** Unfold the sidebar's System group (models, training, operations, agents, audit). */
+async function openSystem(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: "SYSTEM" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 }
 
 async function operatorFetch(page: Page, path: string, method: "GET" | "POST" = "GET"): Promise<{ status: number; body: unknown }> {
@@ -111,6 +117,7 @@ test("detections, models and memory read the stored results", async ({ page }) =
   await expect(page.getByText("No records found")).toBeVisible();
   await page.getByRole("link", { name: "Immune memory", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Learned behavior memory" })).toBeVisible();
+  await openSystem(page);
   await page.getByRole("link", { name: "Models" }).click();
   await expect(page.getByRole("heading", { name: "Registry versions" })).toBeVisible();
 });
@@ -121,6 +128,7 @@ test("control pages are read-only for a viewer, and Arabic switches the console 
   await expect(page.getByRole("heading", { name: "Networks & sensors" })).toBeVisible();
   await expect(page.getByText("Only an admin of this workspace can connect networks and control sensors.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Advanced: other sources" })).toHaveCount(0);
+  await openSystem(page);
   await page.getByRole("link", { name: "Training", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Data available for training" })).toBeVisible();
   await expect(page.getByText("Only an admin can start training.")).toBeVisible();
@@ -129,6 +137,20 @@ test("control pages are read-only for a viewer, and Arabic switches the console 
   await page.getByRole("button", { name: "Switch language" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "العمليات", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "تبديل اللغة" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
+test("the detection lifecycle page reads, in English and Arabic, without actions for a viewer", async ({ page }) => {
+  await signIn(page, "viewer");
+  // The lifecycle moved to each network's Journey tab; its old address still opens.
+  await page.goto("/lifecycle");
+  await expect(page.getByRole("heading", { name: "Detection lifecycle" })).toBeVisible();
+  await expect(page.getByText("No networks connected yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Train network detectors" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Switch language" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "دورة الكشف", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "تبديل اللغة" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 });
@@ -204,4 +226,37 @@ test("a new account starts in its own empty workspace with one-step onboarding",
   await page.getByRole("link", { name: "Live events" }).click();
   await page.getByRole("button", { name: "History" }).click();
   await expect(page.getByText("No records found")).toBeVisible();  // the lab's events are not here
+});
+
+test("an admin starts the guided setup, which waits for the control worker", async ({ page }) => {
+  await signIn(page, "admin", { lab: false });
+  await page.getByRole("link", { name: "Set up your first network" }).click();
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(page.getByRole("heading", { name: "Set up a network" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Is this computer ready?" })).toBeVisible();
+  // No control worker runs in this stack: the one required check fails with its fix.
+  await expect(page.getByText("The control worker is not running. It runs jobs and sensors for the console.")).toBeVisible();
+  await expect(page.getByText("python -m apps.control_worker")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  await expect(page.getByRole("complementary", { name: "What happens next" })).toContainText("Turn on active protection.");
+  await page.getByRole("button", { name: "Switch language" }).click();
+  await expect(page.getByRole("heading", { name: "هل هذا الحاسوب جاهز؟" })).toBeVisible();
+  await page.getByRole("button", { name: "تبديل اللغة" }).click();
+});
+
+test("the sidebar groups the work, the system group folds, and the view switches", async ({ page }) => {
+  await signIn(page, "viewer");
+  await expect(page.getByRole("link", { name: "Models" })).toHaveCount(0);
+  await openSystem(page);
+  await expect(page.getByRole("link", { name: "Audit log" })).toBeVisible();
+  await page.getByRole("button", { name: "SYSTEM" }).click();
+  await expect(page.getByRole("link", { name: "Audit log" })).toHaveCount(0);
+  await page.getByRole("radio", { name: "Advanced" }).click();
+  await expect(page.getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Advanced" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Simple" }).click();
+  // A viewer may not set up networks.
+  await page.goto("/setup");
+  await expect(page.getByText("Only an admin of this workspace can connect networks and control sensors.")).toBeVisible();
 });

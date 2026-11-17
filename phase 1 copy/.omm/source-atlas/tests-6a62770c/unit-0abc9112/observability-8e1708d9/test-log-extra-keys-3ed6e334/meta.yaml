@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:40.192Z
+updated: 2026-10-23T19:09:40.193Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-log-extra-keys-3ed6e334
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - observability-8e1708d9

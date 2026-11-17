@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:46.961Z
+updated: 2026-10-23T19:08:46.962Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: package-init-4c7bba38
+children: []
+parentPath:
+  - apps-2e22f74c
+  - normalizer-ddfffb32

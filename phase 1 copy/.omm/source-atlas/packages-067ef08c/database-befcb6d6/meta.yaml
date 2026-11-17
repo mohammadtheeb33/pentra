@@ -1,0 +1,21 @@
+created: 2026-10-23T19:08:50.299Z
+updated: 2026-10-23T19:08:56.221Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: database-befcb6d6
+children:
+  - base-d68a6e8a
+  - database-f8ed9e78
+  - engine-aaa776a8
+  - errors-a917e614
+  - health-cef2a5f9
+  - ids-b6b6a93c
+  - migrations-f642a2e0
+  - models-489781bb
+  - package-init-d9a2825b
+  - repositories-896e48b5
+  - repository-383e4161
+  - session-53d1cfaf
+parentPath:
+  - packages-067ef08c

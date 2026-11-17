@@ -1,0 +1,23 @@
+graph LR
+    canonical-f0a4f8e1["CanonicalEvent v1\npackages/events/canonical/v1.py"]
+    spool-05d4948c["الطابور المحلي\napps/agent/spool.py"]
+    api-74c8b09d["API acceptance\napps/api/routes/events.py"]
+    envelope-653f3d51["EventEnvelope + headers\npackages/events/envelope.py"]
+    raw-6041b437["system / auth / network\npackages/kafka/topics.py"]
+    pipeline-da9b8b9e["Normalize / deduplicate\napps/normalizer/pipeline.py"]
+    database-97c700f0["DB unit of work\napps/normalizer/store.py"]
+    normalized-32a18668["adis.security.events\napps/normalizer/publisher.py"]
+    deadletter-6e65741b["adis.deadletter\npackages/kafka/dead_letter.py"]
+    offsets-9ef3950f["اعتماد offsets\npackages/kafka/batch_consumer.py"]
+    canonical-f0a4f8e1 -->|"serialize_canonical_event"| spool-05d4948c
+    spool-05d4948c -->|"دفعة HTTP"| api-74c8b09d
+    api-74c8b09d -->|"to_envelope + IngestContext"| envelope-653f3d51
+    envelope-653f3d51 -->|"telemetry_topic"| raw-6041b437
+    raw-6041b437 -->|"getmany مع commit يدوي"| pipeline-da9b8b9e
+    pipeline-da9b8b9e -->|"الجديد الصالح"| database-97c700f0
+    database-97c700f0 -->|"انتظار Kafka ACK قبل DB commit"| normalized-32a18668
+    pipeline-da9b8b9e -->|"غير صالح أو conflicting duplicate أو دائم"| deadletter-6e65741b
+    database-97c700f0 -->|"بعد إغلاق معاملة ناجحة"| offsets-9ef3950f
+    deadletter-6e65741b -->|"بعد إقرار DLQ أيضاً"| offsets-9ef3950f
+    classDef store fill:#a6e3a1,stroke:#a6e3a1,color:#1e1e2e
+    class spool-05d4948c,raw-6041b437,database-97c700f0,normalized-32a18668,deadletter-6e65741b store

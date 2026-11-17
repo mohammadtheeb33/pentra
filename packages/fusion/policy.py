@@ -8,8 +8,10 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from packages.config import FusionSettings
+from packages.fusion.corroboration import CorroborationSettings
 from packages.fusion.danger import DangerPolicy
 from packages.fusion.levels import LevelPolicy
+from packages.fusion.network import NetworkPolicy
 from packages.fusion.novelty import NoveltyBaseline, NoveltyPolicy
 
 DetectorName = Literal["isolation_forest", "autoencoder", "statistical"]
@@ -23,6 +25,8 @@ FusionAlgorithm = Literal[
     "weighted-mean-v3",
     "weighted-mean-v4",
     "weighted-mean-v5",
+    "weighted-mean-v6",
+    "weighted-mean-v7",
 ]
 """``v1``: strict mode refuses any missing detector, including statistical warm-up.
 ``v2``: statistical warm-up is an expected abstention in every mode; strict mode refuses
@@ -30,19 +34,36 @@ only genuine detector failures. ``v3``: the ``v2`` score plus a detection level 
 dynamic thresholds (:mod:`packages.fusion.levels`). ``v4`` (default): ``v3`` plus danger
 escalation, final ``max(S, danger)`` (:mod:`packages.fusion.danger`). ``v5`` (opt-in):
 ``v4`` plus novelty against a clean baseline, final ``max(S, danger, novelty)``
-(:mod:`packages.fusion.novelty`). Stored evidence of every earlier algorithm keeps its
+(:mod:`packages.fusion.novelty`). ``v6`` (opt-in): per-network decisions with the
+network's own detector bundle and modes (:mod:`packages.fusion.network`). ``v7`` (opt-in,
+Step 2.21): the ``v6`` decision, then corroboration and accumulated risk of the entity
+(:mod:`packages.fusion.corroboration`). Stored evidence of every earlier algorithm keeps its
 own rules; ``v1``/``v2`` have no level."""
 
 LEVELLED_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset(
-    {"weighted-mean-v3", "weighted-mean-v4", "weighted-mean-v5"}
+    {
+        "weighted-mean-v3",
+        "weighted-mean-v4",
+        "weighted-mean-v5",
+        "weighted-mean-v6",
+        "weighted-mean-v7",
+    }
 )
 """Algorithms whose results carry a detection level and its evidence."""
 
-DANGER_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v4", "weighted-mean-v5"})
+DANGER_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset(
+    {"weighted-mean-v4", "weighted-mean-v5", "weighted-mean-v6", "weighted-mean-v7"}
+)
 """Algorithms whose final score includes danger escalation."""
 
 NOVELTY_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v5"})
-"""Algorithms whose final score includes novelty against a clean baseline."""
+"""Algorithms whose policy pins one novelty baseline (``v6`` takes it from the bundle)."""
+
+NETWORK_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v6", "weighted-mean-v7"})
+"""Algorithms that decide per network with its bundle and mode."""
+
+CORROBORATION_ALGORITHMS: frozenset[FusionAlgorithm] = frozenset({"weighted-mean-v7"})
+"""Algorithms whose published level is corroborated and raised by accumulated risk."""
 
 
 class FusionPolicy(BaseModel):
@@ -57,6 +78,8 @@ class FusionPolicy(BaseModel):
     levels: LevelPolicy | None = None
     danger: DangerPolicy | None = None
     novelty: NoveltyPolicy | None = None
+    network: NetworkPolicy | None = None
+    corroboration: CorroborationSettings | None = None
 
     @model_validator(mode="after")
     def _weights(self) -> Self:
@@ -78,6 +101,10 @@ class FusionPolicy(BaseModel):
                 raise ValueError("danger scores must map onto the base level starts")
         if (self.novelty is not None) != (self.algorithm in NOVELTY_ALGORITHMS):
             raise ValueError("exactly the novelty algorithms carry a novelty policy")
+        if (self.network is not None) != (self.algorithm in NETWORK_ALGORITHMS):
+            raise ValueError("exactly the network algorithms carry a network policy")
+        if (self.corroboration is not None) != (self.algorithm in CORROBORATION_ALGORITHMS):
+            raise ValueError("exactly the corroboration algorithms carry a corroboration policy")
         if self.novelty is not None and self.levels is not None:
             base = self.levels.base
             if (self.novelty.medium, self.novelty.high, self.novelty.critical) != (
@@ -107,6 +134,8 @@ class FusionPolicy(BaseModel):
                 ("levels", self.levels),
                 ("danger", self.danger),
                 ("novelty", self.novelty),
+                ("network", self.network),
+                ("corroboration", self.corroboration),
             )
             if value is None
         }
@@ -123,7 +152,9 @@ class FusionPolicy(BaseModel):
         """Copy central configuration into the persisted pure policy contract.
 
         ``weighted-mean-v5`` needs the loaded ``novelty_baseline`` (its thresholds and
-        SHA-256 enter the policy); other algorithms must not receive one.
+        SHA-256 enter the policy); other algorithms must not receive one. A worker of
+        entity windows (``FUSION_INPUT=windows``) takes the feature set 5.0 danger rules,
+        so its policy, and its version, differ from the per-event worker's.
         """
         novel = settings.fusion_algorithm in NOVELTY_ALGORITHMS
         if novel != (novelty_baseline is not None):
@@ -142,12 +173,36 @@ class FusionPolicy(BaseModel):
         levels = LevelPolicy.from_settings(settings) if levelled else None
         danger = (
             DangerPolicy(
-                rules=settings.fusion_danger_rules,
+                rules=settings.fusion_window_danger_rules
+                if settings.fusion_input == "windows"
+                else settings.fusion_danger_rules,
                 medium=settings.detection_level_medium,
                 high=settings.detection_level_high,
                 critical=settings.detection_level_critical,
             )
             if settings.fusion_algorithm in DANGER_ALGORITHMS
+            else None
+        )
+        network = (
+            NetworkPolicy(
+                critical_gate=settings.fusion_critical_gate,
+                surge_max_level=settings.fusion_surge_max_level,
+            )
+            if settings.fusion_algorithm in NETWORK_ALGORITHMS
+            else None
+        )
+        corroboration = (
+            CorroborationSettings(
+                k=settings.fusion_corroboration_k,
+                n=settings.fusion_corroboration_n,
+                half_life_hours=settings.fusion_risk_half_life_hours,
+                class_cap=settings.fusion_risk_class_cap,
+                risk_medium=settings.fusion_risk_medium,
+                risk_high=settings.fusion_risk_high,
+                risk_scale_max=settings.fusion_risk_scale_max,
+                history_limit=settings.fusion_corroboration_history,
+            )
+            if settings.fusion_algorithm in CORROBORATION_ALGORITHMS
             else None
         )
         return cls(
@@ -163,4 +218,6 @@ class FusionPolicy(BaseModel):
             levels=levels,
             danger=danger,
             novelty=novelty,
+            network=network,
+            corroboration=corroboration,
         )

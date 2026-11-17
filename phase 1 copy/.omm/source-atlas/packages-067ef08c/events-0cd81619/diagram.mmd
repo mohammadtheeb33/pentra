@@ -1,0 +1,9 @@
+graph LR
+    package-init-31064591["__init__.py\npackages/events/__init__.py"]
+    agents-152efa34["agents.py\npackages/events/agents.py"]
+    canonical-31b3e266["canonical\npackages/events/canonical/"]
+    envelope-c7d9a2f5["envelope.py\npackages/events/envelope.py"]
+    validation-f7b5a16d["validation.py\npackages/events/validation.py"]
+    canonical-31b3e266 -->|"import"| envelope-c7d9a2f5
+    canonical-31b3e266 -->|"import"| validation-f7b5a16d
+    package-init-31064591 -->|"import"| envelope-c7d9a2f5

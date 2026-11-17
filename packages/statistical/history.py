@@ -4,7 +4,6 @@ from datetime import timedelta
 from typing import Protocol
 
 from pydantic import ValidationError
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from packages.database import Database
@@ -47,10 +46,7 @@ class DatabaseBaselineSource:
     ) -> list[FeatureVector]:
         """Read the current vector and eligible history from one repeatable-read snapshot."""
         try:
-            async with self._database.transaction() as session:
-                await session.execute(
-                    text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-                )
+            async with self._database.read_only(repeatable=True) as session:
                 repo = StatisticalHistoryRepository(session)
                 stored = await repo.current(current)
                 if stored is None:

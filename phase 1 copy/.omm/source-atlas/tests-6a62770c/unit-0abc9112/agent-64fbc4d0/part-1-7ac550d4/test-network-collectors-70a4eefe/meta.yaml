@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:25.745Z
+updated: 2026-10-23T19:09:25.746Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-network-collectors-70a4eefe
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0
+  - part-1-7ac550d4

@@ -82,6 +82,34 @@ class Database:
         async with self._session_factory() as session, session.begin():
             yield session
 
+    @asynccontextmanager
+    async def read_only(self, *, repeatable: bool = False) -> AsyncIterator[AsyncSession]:
+        """Yield a session inside one read-only transaction (``repeatable``: one snapshot).
+
+        ``BEGIN [ISOLATION LEVEL REPEATABLE READ] READ ONLY`` is sent as the transaction
+        starts, so the guarantees cost no extra round trip (``SET TRANSACTION`` costs one
+        per read). Any write in the block is refused by PostgreSQL.
+        """
+        options: dict[str, object] = {"postgresql_readonly": True}
+        if repeatable:
+            options["isolation_level"] = "REPEATABLE READ"
+        async with self._engine.connect() as connection:
+            readonly = await connection.execution_options(**options)
+            async with readonly.begin(), self._session_factory(bind=readonly) as session:
+                yield session
+
+    @asynccontextmanager
+    async def autocommit(self) -> AsyncIterator[AsyncSession]:
+        """Yield a session whose statements each commit on their own (no BEGIN/COMMIT).
+
+        Only for units of one statement, which PostgreSQL applies atomically anyway: a
+        single ``UPDATE`` needs one round trip instead of three.
+        """
+        async with self._engine.connect() as connection:
+            single = await connection.execution_options(isolation_level="AUTOCOMMIT")
+            async with self._session_factory(bind=single) as session:
+                yield session
+
     async def provide_session(self) -> AsyncGenerator[AsyncSession, None]:
         """Dependency provider yielding one transactional session per unit of work.
 

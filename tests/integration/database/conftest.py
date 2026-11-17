@@ -75,7 +75,11 @@ async def migrated_database(database: Database) -> Database:
         await session.execute(text("SET LOCAL adis.audit_retention = 'on'"))
         await session.execute(
             text(
-                "TRUNCATE adis.audit_log, adis.control_jobs, adis.network_profiles, "
+                "TRUNCATE adis.audit_log, adis.control_jobs, adis.network_detection_events, "
+                "adis.detection_activity_members, adis.detection_activities, "
+                "adis.detection_incidents, "
+                "adis.network_active_bundles, adis.detector_bundles, adis.feature_state_gaps, "
+                "adis.network_profiles, "
                 "adis.control_workers, adis.workspace_members, adis.workspaces, "
                 "adis.immune_memory_learning, "
                 "adis.immune_memory_encounters, adis.immune_memory, "

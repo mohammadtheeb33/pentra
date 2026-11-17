@@ -1,0 +1,10 @@
+graph LR
+    package-init-3f58c343["__init__.py\npackages/config/__init__.py"]
+    base-bee25b25["base.py\npackages/config/base.py"]
+    loader-c8aaf848["loader.py\npackages/config/loader.py"]
+    sections-a0ed9d71["sections.py\npackages/config/sections.py"]
+    loader-c8aaf848 -->|"import"| base-bee25b25
+    package-init-3f58c343 -->|"import"| base-bee25b25
+    package-init-3f58c343 -->|"import"| loader-c8aaf848
+    package-init-3f58c343 -->|"import"| sections-a0ed9d71
+    sections-a0ed9d71 -->|"import"| base-bee25b25

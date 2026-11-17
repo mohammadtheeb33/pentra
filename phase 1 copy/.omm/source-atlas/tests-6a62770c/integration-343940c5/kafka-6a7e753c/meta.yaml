@@ -1,0 +1,14 @@
+created: 2026-10-23T19:09:14.931Z
+updated: 2026-10-23T19:09:19.126Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: kafka-6a7e753c
+children:
+  - conftest-6684f43a
+  - helpers-82d61e30
+  - test-caught-up-5af1c17a
+  - test-kafka-29182893
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5

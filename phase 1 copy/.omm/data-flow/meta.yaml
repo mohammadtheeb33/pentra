@@ -1,0 +1,17 @@
+created: 2026-10-23T19:08:08.942Z
+updated: 2026-10-23T19:09:52.099Z
+update_count: 7
+last_field: note
+git_commit: 65d56f8
+git_branch: main
+children:
+  - api-74c8b09d
+  - canonical-f0a4f8e1
+  - database-97c700f0
+  - deadletter-6e65741b
+  - envelope-653f3d51
+  - normalized-32a18668
+  - offsets-9ef3950f
+  - pipeline-da9b8b9e
+  - raw-6041b437
+  - spool-05d4948c

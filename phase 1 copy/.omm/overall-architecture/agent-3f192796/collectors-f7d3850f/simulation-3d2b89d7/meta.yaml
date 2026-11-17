@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:04.684Z
+updated: 2026-10-23T19:08:04.685Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: simulation-3d2b89d7
+children: []
+parentPath:
+  - agent-3f192796
+  - collectors-f7d3850f

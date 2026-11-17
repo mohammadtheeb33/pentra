@@ -3,7 +3,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import jwt
@@ -310,3 +310,169 @@ async def test_the_worker_starts_and_stops_a_sensor_and_reports_it(
     assert report is not None
     assert report.report["sensors"][0]["name"] == created.json()["name"]
     assert report.report["services"]["available"] is False
+
+
+async def test_lifecycle_jobs_belong_to_the_network_s_workspace(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    admin, viewer = str(uuid4()), str(uuid4())
+    jwks, client = _client(migrated_database, tmp_path, {admin: "admin", viewer: "viewer"})
+    as_admin = {"Authorization": f"Bearer {_token(admin)}"}
+    as_viewer = {"Authorization": f"Bearer {_token(viewer)}"}
+    async with jwks, client:
+        created = await client.post(
+            "/api/v1/operator/networks", json=_network(tmp_path), headers=as_admin
+        )
+        network_id = created.json()["id"]
+        request = {
+            "kind": "set_detection_mode",
+            "params": {"network_id": network_id, "mode": "shadow"},
+            "reason": "Integration test: run the bundle in shadow",
+        }
+        assert (
+            await client.post("/api/v1/operator/control/jobs", json=request, headers=as_viewer)
+        ).status_code == 403
+        unknown = {**request, "params": {"network_id": str(uuid4()), "mode": "shadow"}}
+        assert (
+            await client.post("/api/v1/operator/control/jobs", json=unknown, headers=as_admin)
+        ).status_code == 404
+        bad = {**request, "params": {"network_id": network_id, "mode": "promoted"}}
+        assert (
+            await client.post("/api/v1/operator/control/jobs", json=bad, headers=as_admin)
+        ).status_code == 422
+        job = await client.post("/api/v1/operator/control/jobs", json=request, headers=as_admin)
+        assert job.status_code == 201, job.text
+    async with migrated_database.session() as session:
+        row = await session.get(ControlJobRecord, job.json()["id"])
+    assert row is not None
+    assert row.workspace_id is not None
+
+
+async def test_the_worker_schedules_monitoring_of_enforcing_networks_once(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    admin = str(uuid4())
+    jwks, client = _client(migrated_database, tmp_path, {admin: "admin"})
+    async with jwks, client:
+        created = await client.post(
+            "/api/v1/operator/networks",
+            json=_network(tmp_path),
+            headers={"Authorization": f"Bearer {_token(admin)}"},
+        )
+        enforcing = created.json()["id"]
+        other = await client.post(
+            "/api/v1/operator/networks",
+            json=_network(tmp_path),
+            headers={"Authorization": f"Bearer {_token(admin)}"},
+        )
+        assert other.status_code == 201
+    async with migrated_database.transaction() as session:
+        await session.execute(
+            text("UPDATE adis.network_profiles SET detection_mode = 'enforcing' WHERE id = :id"),
+            {"id": enforcing},
+        )
+    settings = ControlWorkerSettings.model_validate(
+        {
+            "supabase_db_url": SecretStr(
+                migrated_database.engine.url.render_as_string(hide_password=False)
+            ),
+            "db_ssl_mode": "disable",
+            "control_worker_id": "control-it",
+            "control_work_dir": tmp_path / "control",
+        }
+    )
+    worker = ControlWorker(settings, migrated_database)
+    assert await worker.schedule_monitoring() == 1
+    assert await worker.schedule_monitoring() == 0  # one is already queued
+    async with migrated_database.session() as session:
+        jobs = list((await session.scalars(select(ControlJobRecord))).all())
+    assert [(job.kind, job.params) for job in jobs] == [
+        ("monitor_detection", {"network_id": enforcing})
+    ]
+    assert jobs[0].requested_by == "system:control-worker"
+
+
+async def test_the_console_reads_detection_state_incidents_and_records_verdicts(
+    migrated_database: Database, tmp_path: Path
+) -> None:
+    from packages.database.models import EventLabelRecord
+    from packages.fusion.storage import DatabaseFusionStore
+    from tests.integration.detector.test_network_fusion import POLICY, _decide_and_save, _scan
+
+    admin, viewer = str(uuid4()), str(uuid4())  # an account sees only its own networks
+    jwks, client = _client(migrated_database, tmp_path, {admin: "admin", viewer: "viewer"})
+    as_admin = {"Authorization": f"Bearer {_token(admin)}"}
+    async with jwks, client:
+        created = await client.post(
+            "/api/v1/operator/networks", json=_network(tmp_path), headers=as_admin
+        )
+        network_id = created.json()["id"]
+        vectors = await _scan(migrated_database, UUID(network_id), range(0, 30))
+        store = DatabaseFusionStore(migrated_database, incidents=POLICY)
+        for vector in vectors:
+            await _decide_and_save(store, vector)
+        state = await client.get(
+            f"/api/v1/operator/networks/{network_id}/detection", headers=as_admin
+        )
+        assert state.status_code == 200, state.text
+        body = state.json()
+        assert body["mode"] == "learning"
+        assert body["data"]["complete"] == len(vectors)
+        assert [step["key"] for step in body["steps"]][:3] == [
+            "data_collected",
+            "week_covered",
+            "bundle_active",
+        ]
+        assert not any(step["met"] for step in body["steps"][2:])
+        listing = await client.get(
+            f"/api/v1/operator/networks/{network_id}/incidents", headers=as_admin
+        )
+        assert listing.status_code == 200, listing.text
+        [incident] = listing.json()["items"]
+        assert incident["activities"]
+        detail = await client.get(f"/api/v1/operator/incidents/{incident['id']}", headers=as_admin)
+        results = detail.json()["results"]
+        assert results
+        assert all(item["label"] is None for item in results)
+        verdict = {"verdict": "malicious", "reason": "Integration test: a confirmed port scan"}
+        refused = await client.post(
+            f"/api/v1/operator/incidents/{incident['id']}/verdict",
+            json=verdict,
+            headers={"Authorization": f"Bearer {_token(viewer)}"},
+        )
+        assert refused.status_code == 403
+        labelled = await client.post(
+            f"/api/v1/operator/incidents/{incident['id']}/verdict",
+            json=verdict,
+            headers=as_admin,
+        )
+        assert labelled.status_code == 200, labelled.text
+        events = labelled.json()["events"]
+        assert labelled.json()["labelled"] == events
+        again = await client.post(
+            f"/api/v1/operator/incidents/{incident['id']}/verdict",
+            json={**verdict, "verdict": "benign"},
+            headers=as_admin,
+        )
+        assert again.json() == {
+            **labelled.json(),
+            "verdict": "benign",
+            "labelled": 0,
+            "already_labelled": events,
+        }
+        other = await client.get(f"/api/v1/operator/networks/{uuid4()}/detection", headers=as_admin)
+        assert other.status_code == 404
+    async with migrated_database.session() as session:
+        labels = list((await session.scalars(select(EventLabelRecord))).all())
+        audited = list(
+            (
+                await session.execute(
+                    select(AuditLogRecord.event_type, AuditLogRecord.actor_id).where(
+                        AuditLogRecord.event_type == "network.incident_labelled"
+                    )
+                )
+            ).all()
+        )
+    assert {label.label for label in labels} == {"malicious"}  # the first verdict stands
+    assert {label.source for label in labels} == {"analyst"}
+    assert audited == [("network.incident_labelled", admin)] * 2

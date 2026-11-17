@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:30.140Z
+updated: 2026-10-23T19:09:30.141Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-environments-71519679
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - config-e7750a3e

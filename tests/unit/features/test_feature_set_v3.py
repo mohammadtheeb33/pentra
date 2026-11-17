@@ -2,6 +2,7 @@
 
 import random
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -27,7 +28,7 @@ from tests.unit.features.test_feature_set_v2 import _random_event
 from tests.unit.features.timeline import AS_OF, HOST, flow, icmp_flow, login, point
 
 M1 = timedelta(minutes=1)
-V3 = {"feature_set_version": FEATURE_SET_V3}
+V3: dict[str, Any] = {"feature_set_version": FEATURE_SET_V3}
 
 
 def test_set_3_0_extends_set_2_0() -> None:

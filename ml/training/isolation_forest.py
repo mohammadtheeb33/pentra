@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from sklearn.ensemble import IsolationForest
 
 from ml.datasets.features import FeatureSource
+from ml.datasets.windows import WindowSource
 from ml.evaluation.isolation_forest import EvaluationReport, evaluate
 from ml.training.split import SplitPlan, calendar_coverage, split_vectors
 from packages.detection.artifacts import runtime_versions, validate_model_version
@@ -20,11 +21,16 @@ from packages.detection.model import (
     TrainingProvenance,
 )
 from packages.detection.normalization import ScoreNormalization
-from packages.detection.preprocessing import FeaturePreprocessor, PreprocessingMetadata
-from packages.features import FEATURE_SET_VERSION, EventFeatureVector
+from packages.detection.preprocessing import (
+    FeaturePreprocessor,
+    PreprocessingMetadata,
+    model_input,
+)
+from packages.features import FEATURE_SET_VERSION
+from packages.features.window_record import AnyFeatureVector
 
 
-def feature_set_of(records: Sequence[EventFeatureVector]) -> str:
+def feature_set_of(records: Sequence[AnyFeatureVector]) -> str:
     """The one feature set of ``records`` (1.0 when empty).
 
     Raises:
@@ -49,7 +55,7 @@ class TrainingResult:
 
 
 def train(
-    records: Sequence[EventFeatureVector],
+    records: Sequence[AnyFeatureVector],
     *,
     plan: SplitPlan,
     model_version: str,
@@ -69,7 +75,7 @@ def train(
     splits = split_vectors(records, plan)
     coverage = calendar_coverage(splits.training)
     preprocessing = PreprocessingMetadata.for_version(feature_set_of(splits.training))
-    matrix = FeaturePreprocessor(preprocessing).transform([r.to_vector() for r in splits.training])
+    matrix = FeaturePreprocessor(preprocessing).transform([model_input(r) for r in splits.training])
     if isinstance(parameters.max_samples, int) and parameters.max_samples > len(matrix):
         raise ValueError("max_samples exceeds the training set")
     if isinstance(parameters.max_samples, float) and int(parameters.max_samples * len(matrix)) < 2:
@@ -82,7 +88,7 @@ def train(
         ScoreNormalization.calibrated(
             estimator.score_samples(
                 FeaturePreprocessor(preprocessing).transform(
-                    [r.to_vector() for r in splits.validation]
+                    [model_input(r) for r in splits.validation]
                 )
             ).tolist(),
             quantile=calibration_quantile,
@@ -140,7 +146,7 @@ def train(
 
 
 async def train_from_source(
-    source: FeatureSource,
+    source: FeatureSource | WindowSource,
     *,
     plan: SplitPlan,
     model_version: str,

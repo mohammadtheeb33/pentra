@@ -1,0 +1,76 @@
+{
+  "label_free": {
+    "recall": {
+      "overall": {
+        "detected": 11,
+        "total": 36,
+        "recall": 0.3055555555555556,
+        "interval": [
+          0.09172936441043633,
+          0.6571769158932754
+        ],
+        "design_effect": 5.142857142857143,
+        "sufficient_sample": false,
+        "met": false
+      },
+      "families": {
+        "botnet": {
+          "detected": 11,
+          "total": 36,
+          "recall": 0.3055555555555556,
+          "interval": [
+            0.09172936441043633,
+            0.6571769158932754
+          ],
+          "design_effect": 5.142857142857143,
+          "sufficient_sample": true,
+          "met": false
+        }
+      },
+      "met": false,
+      "statement": "proxy evaluations of zero-day capability; they do not prove the detection of any future unknown attack"
+    },
+    "false_incidents_per_day": 2135.4159521353185,
+    "false_high_incidents_per_day": 26.759598397685693,
+    "test_days": 0.5605465290277778,
+    "benign_medium_share": 0.11634349030470914,
+    "benign_vectors": 722
+  },
+  "benign_only": {
+    "recall": {
+      "overall": {
+        "detected": 11,
+        "total": 36,
+        "recall": 0.3055555555555556,
+        "interval": [
+          0.09172936441043633,
+          0.6571769158932754
+        ],
+        "design_effect": 5.142857142857143,
+        "sufficient_sample": false,
+        "met": false
+      },
+      "families": {
+        "botnet": {
+          "detected": 11,
+          "total": 36,
+          "recall": 0.3055555555555556,
+          "interval": [
+            0.09172936441043633,
+            0.6571769158932754
+          ],
+          "design_effect": 5.142857142857143,
+          "sufficient_sample": true,
+          "met": false
+        }
+      },
+      "met": false,
+      "statement": "proxy evaluations of zero-day capability; they do not prove the detection of any future unknown attack"
+    },
+    "false_incidents_per_day": 1664.4470203360502,
+    "false_high_incidents_per_day": 26.759598397685693,
+    "test_days": 0.5605465290277778,
+    "benign_medium_share": 0.1038781163434903,
+    "benign_vectors": 722
+  }
+}

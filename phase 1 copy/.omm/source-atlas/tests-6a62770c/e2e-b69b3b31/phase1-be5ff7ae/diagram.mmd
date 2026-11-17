@@ -1,0 +1,17 @@
+graph LR
+    package-init-cbe46e95["__init__.py\ntests/e2e/phase1/__init__.py"]
+    module-main-d405d2a3["__main__.py\ntests/e2e/phase1/__main__.py"]
+    generator-242b9620["generator.py\ntests/e2e/phase1/generator.py"]
+    infrastructure-5f6c1c2d["infrastructure.py\ntests/e2e/phase1/infrastructure.py"]
+    ledger-ecd5cf68["ledger.py\ntests/e2e/phase1/ledger.py"]
+    report-1acdaf75["report.py\ntests/e2e/phase1/report.py"]
+    verification-10d86c65["verification.py\ntests/e2e/phase1/verification.py"]
+    infrastructure-5f6c1c2d -->|"import"| generator-242b9620
+    infrastructure-5f6c1c2d -->|"import"| ledger-ecd5cf68
+    module-main-d405d2a3 -->|"import"| report-1acdaf75
+    module-main-d405d2a3 -->|"import"| verification-10d86c65
+    report-1acdaf75 -->|"import"| ledger-ecd5cf68
+    report-1acdaf75 -->|"import"| verification-10d86c65
+    verification-10d86c65 -->|"import"| generator-242b9620
+    verification-10d86c65 -->|"import"| infrastructure-5f6c1c2d
+    verification-10d86c65 -->|"import"| ledger-ecd5cf68

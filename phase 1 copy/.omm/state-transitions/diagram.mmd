@@ -1,0 +1,24 @@
+graph LR
+    collected-3fbf66a3["حدث مجموع\napps/agent/agent.py"]
+    queued-7772d0a2["Queued\napps/agent/spool.py"]
+    sending-34e3c224["Sending\napps/agent/batcher.py"]
+    retrying-ce35469e["Retrying\napps/agent/backoff.py"]
+    splitting-4860397b["Split batch\napps/agent/batcher.py"]
+    acknowledged-47b65891["Acknowledged\napps/agent/spool.py"]
+    quarantined-cd43af97["Quarantined\napps/agent/spool.py"]
+    stopped-ac5e6b35["Stopped / restart\napps/agent/agent.py"]
+    collected-3fbf66a3 -->|"append + checkpoints ذرياً"| queued-7772d0a2
+    queued-7772d0a2 -->|"حجم دفعة أو مؤقت وبعد التسجيل"| sending-34e3c224
+    sending-34e3c224 -->|"مقبول كلياً أو جزئياً"| acknowledged-47b65891
+    sending-34e3c224 -->|"رفض دائم لكل حدث"| quarantined-cd43af97
+    sending-34e3c224 -->|"عطل مؤقت أو429 أوإعداد خاطئ"| retrying-ce35469e
+    retrying-ce35469e -->|"انتهاء الانتظار"| sending-34e3c224
+    sending-34e3c224 -->|"400 / 413"| splitting-4860397b
+    splitting-4860397b -->|"حجم أصغر"| sending-34e3c224
+    splitting-4860397b -->|"حدث منفرد مرفوض"| quarantined-cd43af97
+    queued-7772d0a2 -->|"إيقاف العملية"| stopped-ac5e6b35
+    stopped-ac5e6b35 -->|"فتح SQLite بعد إعادة التشغيل"| queued-7772d0a2
+    classDef concern fill:#f38ba8,stroke:#f38ba8,color:#1e1e2e
+    class quarantined-cd43af97 concern
+    classDef store fill:#a6e3a1,stroke:#a6e3a1,color:#1e1e2e
+    class queued-7772d0a2 store

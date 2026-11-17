@@ -3,21 +3,29 @@
 import asyncio
 import logging
 from datetime import UTC, datetime
+from uuid import UUID
 
 from ml.datasets.features import FeatureSource
+from ml.datasets.windows import WindowSource
 from ml.training.isolation_forest import TrainingResult, train_from_source
 from ml.training.split import SplitPlan
 from packages.detection.artifacts import serialize_model
 from packages.detection.model import ForestParameters
 from packages.features import FEATURE_SET_VERSION
-from packages.model_registry.domain import AuditContext, ModelKey, ModelVersion, TrainingRun
+from packages.model_registry.domain import (
+    AuditContext,
+    JsonObject,
+    ModelKey,
+    ModelVersion,
+    TrainingRun,
+)
 from packages.model_registry.service import ModelRegistry
 
 logger = logging.getLogger(__name__)
 
 
 async def train_registered(
-    source: FeatureSource,
+    source: FeatureSource | WindowSource,
     registry: ModelRegistry,
     *,
     key: ModelKey,
@@ -26,8 +34,13 @@ async def train_registered(
     audit: AuditContext,
     anomaly_threshold: float | None = None,
     feature_schema_version: str = FEATURE_SET_VERSION,
+    network_id: UUID | None = None,
+    provenance: JsonObject | None = None,
+    scope_role: str | None = None,
 ) -> tuple[TrainingResult, ModelVersion]:
     """Register training before fitting; publish a candidate and never auto-activate.
+
+    ``scope_role`` registers a network's role model (Step 2.21-a).
 
     Training errors are marked failed. Upload/DB/cancellation after fitting leave a
     recoverable training row: the artifact upload may have succeeded, so retrying or
@@ -43,9 +56,12 @@ async def train_registered(
             training_dataset={
                 "source": "adis.feature_vectors",
                 "split_plan": plan.model_dump(mode="json"),
+                **(provenance or {}),
             },
             hyperparameters=parameters.model_dump(mode="json"),
             training_started_at=datetime.now(UTC),
+            network_id=network_id,
+            scope_role=scope_role,
         ),
         audit=audit,
     )

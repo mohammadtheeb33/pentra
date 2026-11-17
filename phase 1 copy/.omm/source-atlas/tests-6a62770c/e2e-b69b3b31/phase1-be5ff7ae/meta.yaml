@@ -1,0 +1,17 @@
+created: 2026-10-23T19:09:11.754Z
+updated: 2026-10-23T19:09:14.183Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: phase1-be5ff7ae
+children:
+  - generator-242b9620
+  - infrastructure-5f6c1c2d
+  - ledger-ecd5cf68
+  - module-main-d405d2a3
+  - package-init-cbe46e95
+  - report-1acdaf75
+  - verification-10d86c65
+parentPath:
+  - tests-6a62770c
+  - e2e-b69b3b31

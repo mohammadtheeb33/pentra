@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:24.789Z
+updated: 2026-10-23T19:09:24.791Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-collector-settings-e243467d
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0
+  - part-1-7ac550d4

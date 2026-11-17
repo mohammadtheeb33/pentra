@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:22.537Z
+updated: 2026-10-23T19:09:41.573Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: redis-9ba91979
+children:
+  - fakes-fe675cba
+  - test-client-a680f984
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

@@ -1,0 +1,18 @@
+graph LR
+    fakes-407455ab["fakes.py\ntests/unit/agent/fakes.py"]
+    test-agent-aaac218b["test_agent.py\ntests/unit/agent/test_agent.py"]
+    test-batcher-cc3ff5a5["test_batcher.py\ntests/unit/agent/test_batcher.py"]
+    test-cli-705e3784["test_cli.py\ntests/unit/agent/test_cli.py"]
+    test-client-89c6ad1f["test_client.py\ntests/unit/agent/test_client.py"]
+    test-collector-settings-e243467d["test_collector_settings.py\ntests/unit/agent/test_collector_settings.py"]
+    test-collectors-d93ee374["test_collectors.py\ntests/unit/agent/test_collectors.py"]
+    test-contract-00ed625e["test_contract.py\ntests/unit/agent/test_contract.py"]
+    test-identity-and-backof-85352e8c["test_identity_and_backoff.py\ntests/unit/agent/test_identity_and_backoff.py"]
+    test-network-collectors-70a4eefe["test_network_collectors.py\ntests/unit/agent/test_network_collectors.py"]
+    test-agent-aaac218b -->|"import"| fakes-407455ab
+    test-batcher-cc3ff5a5 -->|"import"| fakes-407455ab
+    test-collector-settings-e243467d -->|"import"| fakes-407455ab
+    test-collectors-d93ee374 -->|"import"| fakes-407455ab
+    test-contract-00ed625e -->|"import"| fakes-407455ab
+    test-identity-and-backof-85352e8c -->|"import"| fakes-407455ab
+    test-network-collectors-70a4eefe -->|"import"| fakes-407455ab

@@ -1,0 +1,20 @@
+created: 2026-10-23T19:09:20.658Z
+updated: 2026-10-23T19:09:29.585Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: api-20972ae4
+children:
+  - fakes-34957850
+  - test-app-92c5f90c
+  - test-components-346a4a5d
+  - test-errors-cb08f0f2
+  - test-host-binding-b2a2178d
+  - test-ingest-batch-46aca2bb
+  - test-ingest-event-75081f6f
+  - test-ingestion-validatio-74ad51a8
+  - test-openapi-47847fad
+  - test-resilience-fb40500d
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

@@ -86,10 +86,14 @@ def _database() -> Database:
 
 
 def _accounts() -> list[dict[str, str]]:
-    """Two operators with fresh random passwords; the Auth config holds only hashes."""
+    """Three operators with fresh random passwords; the Auth config holds only hashes.
+
+    The admin exercises the setup journey; no control worker runs in this stack, so it can
+    request nothing that executes.
+    """
     accounts: list[dict[str, str]] = []
     config_accounts: list[dict[str, str]] = []
-    for role in ("viewer", "analyst"):
+    for role in ("viewer", "analyst", "admin"):
         password = secrets.token_urlsafe(18)
         salt = secrets.token_bytes(16)
         subject = str(uuid4())

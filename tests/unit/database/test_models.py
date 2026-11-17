@@ -96,6 +96,9 @@ def test_indexes_are_few_and_retention_friendly() -> None:
         "ix_security_events_agent_id_timestamp",
         "ix_security_events_src_ip",
         "ix_security_events_dst_ip",
+        # An entity's history in its network (Step 2.19).
+        "ix_security_events_network_id_src_ip_received_at",
+        "ix_security_events_network_id_dst_ip_received_at",
     }
     assert (
         indexes["ix_security_events_received_at_brin"].dialect_options["postgresql"]["using"]
@@ -112,6 +115,8 @@ def test_indexes_are_few_and_retention_friendly() -> None:
         "ix_security_events_agent_id_timestamp",
         "ix_security_events_src_ip",
         "ix_security_events_dst_ip",
+        "ix_security_events_network_id_src_ip_received_at",
+        "ix_security_events_network_id_dst_ip_received_at",
     }
 
 

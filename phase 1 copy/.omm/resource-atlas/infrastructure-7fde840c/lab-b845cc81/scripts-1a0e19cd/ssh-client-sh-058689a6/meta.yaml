@@ -1,0 +1,11 @@
+created: 2026-10-23T19:10:49.266Z
+updated: 2026-10-23T19:10:49.267Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: ssh-client-sh-058689a6
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81
+  - scripts-1a0e19cd

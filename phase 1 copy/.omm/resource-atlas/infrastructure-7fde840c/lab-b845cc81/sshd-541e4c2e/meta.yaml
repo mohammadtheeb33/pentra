@@ -1,0 +1,13 @@
+created: 2026-10-23T19:10:48.409Z
+updated: 2026-10-23T19:10:50.519Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: sshd-541e4c2e
+children:
+  - adis-lab-conf-11b85f58
+  - entrypoint-sh-67cdf16e
+  - forward-conf-95ff0d26
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81

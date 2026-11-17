@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:34.037Z
+updated: 2026-10-23T19:09:34.039Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: samples-09b563f7
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - events-eff6a9f6
+  - canonical-c81e1287

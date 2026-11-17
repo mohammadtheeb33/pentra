@@ -1,0 +1,36 @@
+{
+  "network": "botnet-46",
+  "flows": 129832,
+  "stride": 7,
+  "skipped_vectors": 0,
+  "invalid_events": 1,
+  "dropped_details": 0,
+  "incomplete_vectors": 0,
+  "unreadable_rows": 0,
+  "feature_seconds": 715.8,
+  "periods": {
+    "train": [
+      "2011-08-15T16:43:20.953947+00:00",
+      "2011-08-15T16:58:23.885700+00:00"
+    ],
+    "cal": [
+      "2011-08-15T16:59:00.002970+00:00",
+      "2011-08-15T17:02:54.765226+00:00"
+    ],
+    "test": [
+      "2011-08-15T17:03:30.882496+00:00",
+      "2011-08-15T17:13:27.817453+00:00"
+    ]
+  },
+  "arms": {
+    "label_free": {
+      "arm": "label_free",
+      "error": "ValueError: insufficient data for a legitimate purged train/validation/test split"
+    },
+    "benign_only": {
+      "arm": "benign_only",
+      "error": "ValueError: insufficient data for a legitimate purged train/validation/test split"
+    }
+  },
+  "seconds": 720.7
+}

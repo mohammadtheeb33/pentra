@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:04.773Z
+updated: 2026-10-23T19:13:44.185Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: producer-d22266ba
+children: []
+parentPath:
+  - packages-067ef08c
+  - kafka-d55bda7d

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:44.353Z
+updated: 2026-10-23T19:13:36.563Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: rate-limit-856e335f
+children: []
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76

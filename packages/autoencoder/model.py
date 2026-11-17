@@ -12,7 +12,7 @@ from packages.autoencoder.metadata import AEMetadata
 from packages.autoencoder.network import DenseAutoencoder, reconstruction_errors, resolve_device
 from packages.autoencoder.preprocessing import AEPreprocessor
 from packages.detection.errors import ArtifactCorruptError, InvalidScoreError
-from packages.features import FeatureVector
+from packages.detection.preprocessing import ModelInput
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +82,11 @@ class AutoencoderModel:
             raise InvalidScoreError("Autoencoder inference or device execution failed") from None
         return tuple(errors)
 
-    def score(self, vector: FeatureVector) -> AEScore:
+    def score(self, vector: ModelInput) -> AEScore:
         """Score one canonical vector using only the persisted preprocessing/calibration."""
         return self.score_many([vector])[0]
 
-    def score_many(self, vectors: Sequence[FeatureVector]) -> tuple[AEScore, ...]:
+    def score_many(self, vectors: Sequence[ModelInput]) -> tuple[AEScore, ...]:
         """Transform and infer in bounded batches without retaining reconstruction tensors."""
         if not vectors:
             # The canonical preprocessor supplies the shared invalid-input classification.

@@ -21,6 +21,15 @@ same events and observation point; the tests compare both on random streams:
   observation whose longest window starts earlier raises :class:`IncompleteHistoryError`:
   the caller loads the missing history (:meth:`HostFeatureState.backfill`) and asks
   again. Nothing is ever computed from partial history.
+- **Overflow** (docs/PHASE2_DEVELOPMENT_PLAN.md Step 2.10-c): with a ``limit``, a full
+  state does not hold a new event's details (:attr:`Admission.DROPPED`); it keeps only a
+  constant-size summary of what it dropped. :meth:`HostFeatureState.complete` tells
+  whether an observation's windows may miss a dropped event (conservatively: never
+  "complete" when they might). Values computed meanwhile are lower bounds of the true
+  counts. The summary clears only once compaction has passed every dropped event: any
+  later window reaching that far raises :class:`IncompleteHistoryError`, so it is
+  recomputed exactly from the source of truth. Dropping the state altogether and
+  rebuilding it from history is the other way back.
 """
 
 import heapq
@@ -31,7 +40,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from ipaddress import IPv4Address, IPv6Address
-from typing import Final, Self
+from typing import Final, Protocol, Self
 from uuid import UUID
 
 from packages.events.canonical import CanonicalEvent, NetworkProtocol
@@ -40,6 +49,7 @@ from packages.features.catalog import (
     FEATURE_CATALOGS,
     FEATURE_SET_VERSION,
     MAX_AGGREGATION_WINDOW,
+    ONE_MINUTE,
     feature_catalog,
 )
 from packages.features.extractor import (
@@ -47,7 +57,7 @@ from packages.features.extractor import (
     WINDOWED_FUNCTIONS,
     WindowedFeatureFunction,
 )
-from packages.features.observation import ObservationPoint, event_time
+from packages.features.observation import ObservationPoint, ObservationSubject, event_time
 from packages.features.vector import FeatureVector, vector_type
 
 type IpAddress = IPv4Address | IPv6Address
@@ -89,6 +99,38 @@ class Admission(StrEnum):
     LATE = "late"
     """New, but received no later than an observation already made: that observation
     missed it. It is known from now on."""
+    DROPPED = "dropped"
+    """New, but the state is full: its details are not held (overflow), and observations
+    whose windows may include it are incomplete."""
+
+
+class _Timed(Protocol):
+    """A held record's position: what a dropped span keeps of it."""
+
+    @property
+    def event_time(self) -> datetime: ...
+
+    @property
+    def received_at(self) -> datetime: ...
+
+
+@dataclass(frozen=True, slots=True)
+class DroppedSpan:
+    """What an overflowing state did not hold: constant size, however many events."""
+
+    first_event_time: datetime
+    last_event_time: datetime
+    first_received_at: datetime
+    count: int
+
+    def including(self, record: _Timed) -> "DroppedSpan":
+        """The span after dropping ``record`` too."""
+        return DroppedSpan(
+            min(self.first_event_time, record.event_time),
+            max(self.last_event_time, record.event_time),
+            min(self.first_received_at, record.received_at),
+            self.count + 1,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +205,16 @@ class EventRecord:
         return record
 
 
+def _tally_by[K, T](groups: dict[K, Counter[T]], key: K | None, value: T | None, sign: int) -> None:
+    """Tally ``value`` in the group of ``key``; an empty group is dropped."""
+    if key is None or value is None:
+        return
+    group = groups.setdefault(key, Counter())
+    _tally(group, value, sign)
+    if not group:
+        del groups[key]
+
+
 def _tally[T](counter: Counter[T], value: T | None, sign: int) -> None:
     if value is None:
         return
@@ -174,14 +226,21 @@ def _tally[T](counter: Counter[T], value: T | None, sign: int) -> None:
 
 
 class _WindowStats:
-    """Aggregates of the events in one window; supports adding and removing events."""
+    """Aggregates of the events in one window; supports adding and removing events.
+
+    With ``entities`` (the one-minute window), connections are also grouped by source and
+    by destination address, for the entity features of set 4.0. Every group is an exact
+    multiset, so adding and removing events in any order gives exact values.
+    """
 
     __slots__ = (
         "bytes_received",
         "bytes_sent",
         "connections",
         "destination_ips",
+        "destination_sources",
         "destinations",
+        "entities",
         "events",
         "external_bytes_sent",
         "external_connections",
@@ -191,12 +250,18 @@ class _WindowStats:
         "failed_usernames",
         "process_names",
         "signatures",
+        "source_destinations",
+        "source_hosts",
         "source_ips",
         "spawns",
         "successful_logins",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, *, entities: bool = False) -> None:
+        self.entities = entities
+        self.source_destinations: dict[IpAddress, Counter[tuple[NetworkProtocol, int]]] = {}
+        self.source_hosts: dict[IpAddress, Counter[IpAddress]] = {}
+        self.destination_sources: dict[IpAddress, Counter[IpAddress]] = {}
         self.events = 0
         self.failed_logins = 0
         self.successful_logins = 0
@@ -238,6 +303,10 @@ class _WindowStats:
                 self.external_bytes_sent += sign * (record.bytes_sent or 0)
             _tally(self.destination_ips, record.destination_ip, sign)
             _tally(self.signatures, record.signature, sign)
+            if self.entities:
+                _tally_by(self.source_destinations, record.source_ip, record.destination, sign)
+                _tally_by(self.source_hosts, record.source_ip, record.destination_ip, sign)
+                _tally_by(self.destination_sources, record.destination_ip, record.source_ip, sign)
         self.connections += sign * record.connection
         self.spawns += sign * record.spawn
         self.bytes_sent += sign * (record.bytes_sent or 0)
@@ -276,6 +345,39 @@ _READERS: Final[
 """How each windowed feature function reads its value from the window's aggregates."""
 
 
+def _subject_count[T](counter: Counter[T], key: T | None) -> int:
+    return 0 if key is None else counter.get(key, 0)
+
+
+def _subject_distinct[K, T](groups: Mapping[K, Counter[T]], key: K | None) -> int:
+    return 0 if key is None else len(groups.get(key, ()))
+
+
+_SUBJECT_READERS: Final[
+    Mapping[WindowedFeatureFunction, Callable[[_WindowStats, ObservationSubject], int]]
+] = {
+    functions.signature_connections: lambda stats, subject: _subject_count(
+        stats.signatures, subject.signature
+    ),
+    functions.service_connections: lambda stats, subject: _subject_count(
+        stats.destinations, subject.service
+    ),
+    functions.source_rate: lambda stats, subject: _subject_count(
+        stats.source_ips, subject.source_ip
+    ),
+    functions.source_ports: lambda stats, subject: _subject_distinct(
+        stats.source_destinations, subject.source_ip
+    ),
+    functions.source_hosts: lambda stats, subject: _subject_distinct(
+        stats.source_hosts, subject.source_ip
+    ),
+    functions.destination_sources: lambda stats, subject: _subject_distinct(
+        stats.destination_sources, subject.destination_ip
+    ),
+}
+"""Entity features (set 4.0): read for the observed event's own entities."""
+
+
 def _record_time(record: EventRecord) -> datetime:
     return record.event_time
 
@@ -300,7 +402,7 @@ class _SlidingWindow:
 
     def __init__(self, length: timedelta) -> None:
         self.length = length
-        self.stats = _WindowStats()
+        self.stats = _WindowStats(entities=length == ONE_MINUTE)
         self.end: datetime | None = None
 
     def admit(self, record: EventRecord) -> None:
@@ -316,7 +418,7 @@ class _SlidingWindow:
             for record in _between(known, self.end - self.length, end - self.length):
                 self.stats.remove(record)
         else:  # first position, or no overlap with the previous one
-            self.stats = _WindowStats()
+            self.stats = _WindowStats(entities=self.length == ONE_MINUTE)
             for record in _between(known, end - self.length, end):
                 self.stats.add(record)
         self.end = end
@@ -330,6 +432,8 @@ class HostFeatureState:
         complete_since: The caller guarantees that every event of the host with an event
             time after this instant will be added (from history or as it arrives).
         feature_set_version: The feature set of the vectors it returns.
+        limit: Events held at most (None: unlimited); beyond it events are dropped
+            (overflow). The caller may lower it later (memory pressure).
     """
 
     def __init__(
@@ -338,8 +442,13 @@ class HostFeatureState:
         *,
         complete_since: datetime,
         feature_set_version: str = FEATURE_SET_VERSION,
+        limit: int | None = None,
     ) -> None:
         feature_catalog(feature_set_version)  # an unknown version fails here, not later
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be at least 1")
+        self.limit = limit
+        self._dropped: DroppedSpan | None = None
         self._version = feature_set_version
         self._host_id = host_id
         self._complete_since = complete_since
@@ -368,10 +477,37 @@ class HostFeatureState:
         """Events held, known or not yet known."""
         return len(self._ids)
 
+    @property
+    def dropped(self) -> DroppedSpan | None:
+        """What the state dropped and may still matter (None: nothing; it is exact)."""
+        return self._dropped
+
+    def complete(self, at: ObservationPoint) -> bool:
+        """Whether every event of ``at``'s windows is held (no dropped event may be in one).
+
+        Conservative: a window overlapping the dropped span counts as incomplete if it
+        knows any time at or after the first dropped receipt.
+        """
+        span = self._dropped
+        if span is None:
+            return True
+        return (
+            at.known_at < span.first_received_at
+            or at.as_of < span.first_event_time
+            or at.as_of - MAX_AGGREGATION_WINDOW >= span.last_event_time
+        )
+
     def add(self, record: EventRecord) -> Admission:
         """Hold ``record``; see :class:`Admission`."""
         if record.event_id in self._ids:
             return Admission.DUPLICATE
+        if self.limit is not None and len(self._ids) >= self.limit:
+            self._dropped = (
+                DroppedSpan(record.event_time, record.event_time, record.received_at, 1)
+                if self._dropped is None
+                else self._dropped.including(record)
+            )
+            return Admission.DROPPED
         self._ids.add(record.event_id)
         if self._known_until is not None and record.received_at <= self._known_until:
             self._make_known(record)
@@ -426,6 +562,8 @@ class HostFeatureState:
             self._ids.discard(record.event_id)
         del self._known[:cut]
         self._complete_since = cutoff
+        if self._dropped is not None and cutoff >= self._dropped.last_event_time:
+            self._dropped = None  # windows reaching the dropped events now load history
         return cut
 
     def _learn_until(self, known_at: datetime) -> datetime:
@@ -444,7 +582,7 @@ class HostFeatureState:
         """Aggregates computed from scratch, for observations behind the windows."""
         scanned: dict[timedelta, _WindowStats] = {}
         for length in WINDOW_LENGTHS:
-            stats = _WindowStats()
+            stats = _WindowStats(entities=length == ONE_MINUTE)
             for record in _between(self._known, at.as_of - length, at.as_of):
                 if record.received_at <= at.known_at:
                     stats.add(record)
@@ -461,7 +599,15 @@ def _vector(
         if window is None:
             values[spec.name] = CALENDAR_FUNCTIONS[spec.name](at)
         else:
-            values[spec.name] = _READERS[WINDOWED_FUNCTIONS[spec.name]](stats[window], window)
+            function = WINDOWED_FUNCTIONS[spec.name]
+            if function in _SUBJECT_READERS:
+                values[spec.name] = (
+                    0
+                    if at.subject is None
+                    else _SUBJECT_READERS[function](stats[window], at.subject)
+                )
+            else:
+                values[spec.name] = _READERS[function](stats[window], window)
     return vector_type(version).model_validate(
         {
             "feature_set_version": version,

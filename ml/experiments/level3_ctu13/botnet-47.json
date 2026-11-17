@@ -1,0 +1,220 @@
+{
+  "network": "botnet-47",
+  "flows": 558919,
+  "stride": 28,
+  "skipped_vectors": 0,
+  "invalid_events": 5,
+  "dropped_details": 0,
+  "incomplete_vectors": 0,
+  "unreadable_rows": 0,
+  "feature_seconds": 742.4,
+  "periods": {
+    "train": [
+      "2011-08-16T10:01:46.977298+00:00",
+      "2011-08-16T11:06:21.910978+00:00"
+    ],
+    "cal": [
+      "2011-08-16T11:08:56.908325+00:00",
+      "2011-08-16T11:25:44.391082+00:00"
+    ],
+    "test": [
+      "2011-08-16T11:28:19.388429+00:00",
+      "2011-08-16T12:10:57.844657+00:00"
+    ]
+  },
+  "arms": {
+    "label_free": {
+      "test_days": 0.041666666666666664,
+      "episodes": 1,
+      "episodes_detected": 1,
+      "families": {
+        "botnet": {
+          "detected": 1,
+          "total": 1
+        }
+      },
+      "incidents": 465,
+      "false_incidents": 464,
+      "false_incidents_per_day": 11136.0,
+      "false_high_incidents_per_day": 0.0,
+      "benign_vectors": 101,
+      "benign_medium_share": 0.6336633663366337,
+      "benign_high_share": 0.0,
+      "attacked_entities": 1,
+      "non_malicious_alert_drivers": {
+        "anomaly": 1606
+      },
+      "episode_list": [
+        {
+          "source": "147.32.84.165",
+          "start": "2011-08-16T11:28:37.106996+00:00",
+          "end": "2011-08-16T12:10:08.770682+00:00",
+          "families": [
+            "botnet"
+          ],
+          "detected": true
+        }
+      ],
+      "arm": "label_free",
+      "demoted_rules": [
+        "CONNECTION_FLOOD",
+        "EXFILTRATION",
+        "HOST_SWEEP",
+        "PORT_SCAN"
+      ],
+      "first_refusal": "no grid point meets every budget; at the strictest point vector shares {'medium': 1.0, 'high': 1.0, 'critical': 1.0} and incidents/day {'medium': 10848.0, 'high': 10848.0, 'critical': 10848.0}",
+      "cal_incomplete": 0,
+      "test_incomplete": 0,
+      "seconds": {
+        "train": 23.9,
+        "cal_decisions": 32.6,
+        "calibration": 704.6,
+        "test_decisions": 129.7
+      },
+      "fit_rows": 9733,
+      "train_clean_vectors": 9733,
+      "cleaning": {
+        "excluded_share": 0.0,
+        "by_rule": {},
+        "rules_not_excluding": [
+          "CONNECTION_FLOOD",
+          "EXFILTRATION",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ],
+        "overridden_stops": [
+          "SLOT_UNCOVERED"
+        ]
+      },
+      "cal_vectors": 2299,
+      "test_vectors": 6139,
+      "operating_point": {
+        "scale": 0.05,
+        "novelty_scale_max": 4.0,
+        "anomaly_shift_max": 0.3,
+        "known_margin_max": 0.5,
+        "demoted_rules": [
+          "CONNECTION_FLOOD",
+          "EXFILTRATION",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ]
+      },
+      "if_test": {
+        "count": 1175,
+        "threshold": 0.5,
+        "score_min": 0.4367209003912404,
+        "score_max": 0.5299045596774893,
+        "score_mean": 0.46335207091722025,
+        "score_std": 0.014010550926428729,
+        "score_p50": 0.4610798844471403,
+        "score_p95": 0.48975976715495295,
+        "predicted_anomaly_ratio": 0.03148936170212766,
+        "threshold_ratios": {
+          "0.25": 1.0,
+          "0.5": 0.03148936170212766,
+          "0.75": 0.0
+        },
+        "labeled": null,
+        "labels_note": "no ground-truth labels available; supervised metrics not computed"
+      }
+    },
+    "benign_only": {
+      "test_days": 0.041666666666666664,
+      "episodes": 1,
+      "episodes_detected": 1,
+      "families": {
+        "botnet": {
+          "detected": 1,
+          "total": 1
+        }
+      },
+      "incidents": 249,
+      "false_incidents": 248,
+      "false_incidents_per_day": 5952.0,
+      "false_high_incidents_per_day": 0.0,
+      "benign_vectors": 101,
+      "benign_medium_share": 0.5148514851485149,
+      "benign_high_share": 0.0,
+      "attacked_entities": 1,
+      "non_malicious_alert_drivers": {
+        "anomaly": 953
+      },
+      "episode_list": [
+        {
+          "source": "147.32.84.165",
+          "start": "2011-08-16T11:28:37.106996+00:00",
+          "end": "2011-08-16T12:10:08.770682+00:00",
+          "families": [
+            "botnet"
+          ],
+          "detected": true
+        }
+      ],
+      "arm": "benign_only",
+      "demoted_rules": [
+        "CONNECTION_FLOOD",
+        "EXFILTRATION",
+        "HOST_SWEEP",
+        "PORT_SCAN"
+      ],
+      "first_refusal": "no grid point meets every budget; at the strictest point vector shares {'medium': 1.0, 'high': 1.0, 'critical': 1.0} and incidents/day {'medium': 10848.0, 'high': 10848.0, 'critical': 10848.0}",
+      "cal_incomplete": 0,
+      "test_incomplete": 0,
+      "seconds": {
+        "train": 30.0,
+        "cal_decisions": 31.8,
+        "calibration": 685.6,
+        "test_decisions": 126.4
+      },
+      "fit_rows": 9651,
+      "train_clean_vectors": 9651,
+      "cleaning": {
+        "excluded_share": 0.0,
+        "by_rule": {},
+        "rules_not_excluding": [
+          "CONNECTION_FLOOD",
+          "EXFILTRATION",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ],
+        "overridden_stops": [
+          "SLOT_UNCOVERED"
+        ]
+      },
+      "cal_vectors": 2299,
+      "test_vectors": 6139,
+      "operating_point": {
+        "scale": 0.05,
+        "novelty_scale_max": 4.0,
+        "anomaly_shift_max": 0.3,
+        "known_margin_max": 0.5,
+        "demoted_rules": [
+          "CONNECTION_FLOOD",
+          "EXFILTRATION",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ]
+      },
+      "if_test": {
+        "count": 1175,
+        "threshold": 0.5,
+        "score_min": 0.4389986093135845,
+        "score_max": 0.5317697600977679,
+        "score_mean": 0.46620766744495745,
+        "score_std": 0.013479497608412331,
+        "score_p50": 0.46379891395017403,
+        "score_p95": 0.48948362446434734,
+        "predicted_anomaly_ratio": 0.03234042553191489,
+        "threshold_ratios": {
+          "0.25": 1.0,
+          "0.5": 0.03234042553191489,
+          "0.75": 0.0
+        },
+        "labeled": null,
+        "labels_note": "no ground-truth labels available; supervised metrics not computed"
+      }
+    }
+  },
+  "seconds": 2519.3
+}

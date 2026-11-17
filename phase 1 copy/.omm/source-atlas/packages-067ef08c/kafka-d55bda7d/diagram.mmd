@@ -1,0 +1,48 @@
+graph LR
+    package-init-8341ccde["__init__.py\npackages/kafka/__init__.py"]
+    admin-667248ba["admin.py\npackages/kafka/admin.py"]
+    batch-consumer-a97fb84d["batch_consumer.py\npackages/kafka/batch_consumer.py"]
+    clients-4bce1c35["clients.py\npackages/kafka/clients.py"]
+    consumer-d43e66eb["consumer.py\npackages/kafka/consumer.py"]
+    dead-letter-7a6d7962["dead_letter.py\npackages/kafka/dead_letter.py"]
+    errors-34a5479d["errors.py\npackages/kafka/errors.py"]
+    producer-d22266ba["producer.py\npackages/kafka/producer.py"]
+    rebalance-6fa2f292["rebalance.py\npackages/kafka/rebalance.py"]
+    retry-995406f3["retry.py\npackages/kafka/retry.py"]
+    serialization-3583f2f3["serialization.py\npackages/kafka/serialization.py"]
+    topics-d63096e3["topics.py\npackages/kafka/topics.py"]
+    admin-667248ba -->|"import"| clients-4bce1c35
+    admin-667248ba -->|"import"| errors-34a5479d
+    admin-667248ba -->|"import"| topics-d63096e3
+    batch-consumer-a97fb84d -->|"import"| clients-4bce1c35
+    batch-consumer-a97fb84d -->|"import"| consumer-d43e66eb
+    batch-consumer-a97fb84d -->|"import"| errors-34a5479d
+    batch-consumer-a97fb84d -->|"import"| rebalance-6fa2f292
+    batch-consumer-a97fb84d -->|"import"| retry-995406f3
+    batch-consumer-a97fb84d -->|"import"| topics-d63096e3
+    clients-4bce1c35 -->|"import"| errors-34a5479d
+    consumer-d43e66eb -->|"import"| clients-4bce1c35
+    consumer-d43e66eb -->|"import"| dead-letter-7a6d7962
+    consumer-d43e66eb -->|"import"| errors-34a5479d
+    consumer-d43e66eb -->|"import"| rebalance-6fa2f292
+    consumer-d43e66eb -->|"import"| retry-995406f3
+    consumer-d43e66eb -->|"import"| serialization-3583f2f3
+    consumer-d43e66eb -->|"import"| topics-d63096e3
+    dead-letter-7a6d7962 -->|"import"| producer-d22266ba
+    dead-letter-7a6d7962 -->|"import"| topics-d63096e3
+    package-init-8341ccde -->|"import"| admin-667248ba
+    package-init-8341ccde -->|"import"| batch-consumer-a97fb84d
+    package-init-8341ccde -->|"import"| clients-4bce1c35
+    package-init-8341ccde -->|"import"| consumer-d43e66eb
+    package-init-8341ccde -->|"import"| dead-letter-7a6d7962
+    package-init-8341ccde -->|"import"| errors-34a5479d
+    package-init-8341ccde -->|"import"| producer-d22266ba
+    package-init-8341ccde -->|"import"| retry-995406f3
+    package-init-8341ccde -->|"import"| serialization-3583f2f3
+    package-init-8341ccde -->|"import"| topics-d63096e3
+    producer-d22266ba -->|"import"| clients-4bce1c35
+    producer-d22266ba -->|"import"| errors-34a5479d
+    producer-d22266ba -->|"import"| retry-995406f3
+    producer-d22266ba -->|"import"| serialization-3583f2f3
+    producer-d22266ba -->|"import"| topics-d63096e3
+    serialization-3583f2f3 -->|"import"| errors-34a5479d

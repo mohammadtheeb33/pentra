@@ -1,0 +1,11 @@
+created: 2026-10-23T19:12:22.064Z
+updated: 2026-10-23T19:12:22.767Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: canonical-ae2eee94
+children:
+  - schemas-4baa448e
+parentPath:
+  - packages-3bd51173
+  - events-2bcd8f9b

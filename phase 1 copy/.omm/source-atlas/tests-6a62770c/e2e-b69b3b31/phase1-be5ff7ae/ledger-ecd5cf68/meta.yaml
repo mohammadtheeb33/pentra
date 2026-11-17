@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:13.401Z
+updated: 2026-10-23T19:13:48.140Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: ledger-ecd5cf68
+children: []
+parentPath:
+  - tests-6a62770c
+  - e2e-b69b3b31
+  - phase1-be5ff7ae

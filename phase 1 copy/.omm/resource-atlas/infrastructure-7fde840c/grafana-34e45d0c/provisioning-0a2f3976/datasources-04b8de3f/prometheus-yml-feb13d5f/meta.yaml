@@ -1,0 +1,12 @@
+created: 2026-10-23T19:10:46.886Z
+updated: 2026-10-23T19:10:46.887Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: prometheus-yml-feb13d5f
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - grafana-34e45d0c
+  - provisioning-0a2f3976
+  - datasources-04b8de3f

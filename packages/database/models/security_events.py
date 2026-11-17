@@ -62,6 +62,21 @@ class SecurityEventRecord(Base):
         ),
         Index("ix_security_events_src_ip", "src_ip", postgresql_where=text("src_ip IS NOT NULL")),
         Index("ix_security_events_dst_ip", "dst_ip", postgresql_where=text("dst_ip IS NOT NULL")),
+        # An entity's history (Step 2.19): its address as source or destination.
+        Index(
+            "ix_security_events_network_id_src_ip_received_at",
+            "network_id",
+            "src_ip",
+            "received_at",
+            postgresql_where=text("network_id IS NOT NULL AND src_ip IS NOT NULL"),
+        ),
+        Index(
+            "ix_security_events_network_id_dst_ip_received_at",
+            "network_id",
+            "dst_ip",
+            "received_at",
+            postgresql_where=text("network_id IS NOT NULL AND dst_ip IS NOT NULL"),
+        ),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - SQLAlchemy declarative API
 

@@ -15,8 +15,9 @@ from packages.events.canonical.v1 import Identifier, UtcDatetime
 from packages.features.catalog import (
     FEATURE_SET_V2,
     FEATURE_SET_V3,
+    FEATURE_SET_V4,
     FEATURE_SET_VERSION,
-    FEATURES_BY_NAME_V3,
+    FEATURES_BY_NAME_V4,
     feature_names,
 )
 from packages.features.observation import ObservationPoint, ensure_observable
@@ -24,7 +25,7 @@ from packages.features.observation import ObservationPoint, ensure_observable
 
 def _feature(name: str) -> Any:  # noqa: ANN401 - returns a pydantic FieldInfo, typed as Any
     """Declare a vector field from its catalog spec, so bounds and docs cannot drift."""
-    spec = FEATURES_BY_NAME_V3[name]
+    spec = FEATURES_BY_NAME_V4[name]
     constraints: dict[str, Any] = {"strict": True, "ge": 0}
     if spec.maximum is not None:
         constraints["le"] = spec.maximum
@@ -109,11 +110,26 @@ class FeatureVectorV3(FeatureVectorV2):
     unique_destination_ips_1m: int = _feature("unique_destination_ips_1m")
 
 
+class FeatureVectorV4(FeatureVectorV3):
+    """Feature set 4.0: the fields of 3.0, then the one-minute entity features (all required)."""
+
+    feature_set_version: Literal["4.0"] = Field(  # type: ignore[assignment]
+        default=FEATURE_SET_V4, description="Feature set the values belong to."
+    )
+    signature_count_1m: int = _feature("signature_count_1m")
+    service_count_1m: int = _feature("service_count_1m")
+    source_rate_1m: int = _feature("source_rate_1m")
+    source_ports_1m: int = _feature("source_ports_1m")
+    source_hosts_1m: int = _feature("source_hosts_1m")
+    destination_sources_1m: int = _feature("destination_sources_1m")
+
+
 _VECTOR_TYPES: Final[Mapping[str, type[FeatureVector]]] = MappingProxyType(
     {
         FEATURE_SET_VERSION: FeatureVector,
         FEATURE_SET_V2: FeatureVectorV2,
         FEATURE_SET_V3: FeatureVectorV3,
+        FEATURE_SET_V4: FeatureVectorV4,
     }
 )
 

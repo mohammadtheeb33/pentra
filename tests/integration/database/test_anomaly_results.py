@@ -50,7 +50,7 @@ async def test_persisted_projection_and_delivery_are_atomic_and_immutable(
         assert row.effective_weights == policy().weights
         assert row.fusion_version == policy().version
         assert row.event_id == vector.event_id
-        assert row.payload == result.model_dump(mode="json")
+        assert row.payload == result.evidence()
     assert len(await store.pending()) == 1
     for statement in (
         "UPDATE adis.anomaly_results SET final_score=0.1",

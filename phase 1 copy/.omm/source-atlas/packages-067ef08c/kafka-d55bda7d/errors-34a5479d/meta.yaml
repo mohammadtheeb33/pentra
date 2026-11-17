@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:04.513Z
+updated: 2026-10-23T19:13:43.646Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: errors-34a5479d
+children: []
+parentPath:
+  - packages-067ef08c
+  - kafka-d55bda7d

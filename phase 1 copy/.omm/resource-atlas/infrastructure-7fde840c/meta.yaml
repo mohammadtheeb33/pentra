@@ -1,0 +1,16 @@
+created: 2026-10-23T19:10:38.265Z
+updated: 2026-10-23T19:10:42.056Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: infrastructure-7fde840c
+children:
+  - auditd-d93e62cb
+  - docker-61ce72ae
+  - ebpf-dde7606e
+  - goflow2-d6c33535
+  - grafana-34e45d0c
+  - kafka-6517170d
+  - lab-b845cc81
+  - prometheus-798f64fc
+parentPath: []

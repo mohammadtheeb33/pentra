@@ -1,0 +1,31 @@
+created: 2026-10-23T19:10:36.144Z
+updated: 2026-10-23T19:12:19.547Z
+update_count: 8
+last_field: diagram
+git_commit: 65d56f8
+git_branch: main
+children:
+  - alembic-ini-e1d53fee
+  - database-eb10a308
+  - docker-compose-yml-34273f16
+  - dockerignore-a1f652e5
+  - env-example-02976946
+  - gitattributes-de6023f3
+  - gitignore-ee93fa7b
+  - infrastructure-7fde840c
+  - makefile-ccab1800
+  - packages-3bd51173
+  - pyproject-toml-402ecdac
+  - scripts-ada86876
+prev_diagram: |
+  graph LR
+      dockerignore-a1f652e5[".dockerignore\n.dockerignore"]
+      gitattributes-de6023f3[".gitattributes\n.gitattributes"]
+      gitignore-ee93fa7b[".gitignore\n.gitignore"]
+      makefile-ccab1800["Makefile\nMakefile"]
+      alembic-ini-e1d53fee["alembic.ini\nalembic.ini"]
+      database-eb10a308["database\ndatabase/"]
+      docker-compose-yml-34273f16["docker-compose.yml\ndocker-compose.yml"]
+      infrastructure-7fde840c["infrastructure\ninfrastructure/"]
+      pyproject-toml-402ecdac["pyproject.toml\npyproject.toml"]
+      scripts-ada86876["scripts\nscripts/"]

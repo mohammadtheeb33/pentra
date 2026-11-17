@@ -1,16 +1,21 @@
-"""Chronological, purged train/validation/test separation for rolling telemetry."""
+"""Chronological, purged train/validation/test separation for rolling telemetry.
+
+Per-event vectors and entity windows (feature set 5.0, Step 2.21-a) split alike: both
+carry ``window_end``, ``known_at`` and the calendar features.
+"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Annotated, Final, Self
+from typing import Annotated, Final, Self, overload
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from packages.detection.preprocessing import validate_record
+from packages.detection.preprocessing import validate_any
 from packages.events.canonical.v1 import UtcDatetime
 from packages.features import MAX_AGGREGATION_WINDOW, EventFeatureVector
+from packages.features.window_record import AnyFeatureVector, EntityWindowVector
 
 WEEKDAYS: Final = 7
 HOURS: Final = 24
@@ -61,7 +66,7 @@ class CalendarCoverage:
         return self.weekdays == WEEKDAYS and self.hours == HOURS
 
 
-def calendar_coverage(rows: Sequence[EventFeatureVector]) -> CalendarCoverage:
+def calendar_coverage(rows: Sequence[AnyFeatureVector]) -> CalendarCoverage:
     """The calendar values the model inputs ``day_of_week``/``hour_of_day`` take in ``rows``."""
     return CalendarCoverage(
         weekdays=len({row.features["day_of_week"] for row in rows}),
@@ -69,9 +74,7 @@ def calendar_coverage(rows: Sequence[EventFeatureVector]) -> CalendarCoverage:
     )
 
 
-def check_calendar_coverage(
-    rows: Sequence[EventFeatureVector], plan: SplitPlan
-) -> CalendarCoverage:
+def check_calendar_coverage(rows: Sequence[AnyFeatureVector], plan: SplitPlan) -> CalendarCoverage:
     """Refuse to fit on part of the week unless the plan explicitly allows it.
 
     Raises:
@@ -88,21 +91,42 @@ def check_calendar_coverage(
 
 
 @dataclass(frozen=True, slots=True)
-class FeatureSplits:
+class FeatureSplits[V: AnyFeatureVector]:
     """Nonoverlapping, chronologically ordered vectors plus the excluded count."""
 
-    training: tuple[EventFeatureVector, ...]
-    validation: tuple[EventFeatureVector, ...]
-    test: tuple[EventFeatureVector, ...]
+    training: tuple[V, ...]
+    validation: tuple[V, ...]
+    test: tuple[V, ...]
     purged_count: int
 
 
+@overload
 def split_vectors(
     records: Sequence[EventFeatureVector],
     plan: SplitPlan,
     *,
     groups: Mapping[UUID, str] | None = None,
-) -> FeatureSplits:
+) -> FeatureSplits[EventFeatureVector]: ...
+@overload
+def split_vectors(
+    records: Sequence[EntityWindowVector],
+    plan: SplitPlan,
+    *,
+    groups: Mapping[UUID, str] | None = None,
+) -> FeatureSplits[EntityWindowVector]: ...
+@overload
+def split_vectors(
+    records: Sequence[AnyFeatureVector],
+    plan: SplitPlan,
+    *,
+    groups: Mapping[UUID, str] | None = None,
+) -> FeatureSplits[AnyFeatureVector]: ...
+def split_vectors(
+    records: Sequence[AnyFeatureVector],
+    plan: SplitPlan,
+    *,
+    groups: Mapping[UUID, str] | None = None,
+) -> FeatureSplits[AnyFeatureVector]:
     """Keep receipt-late rows and overlapping windows out of earlier partitions.
 
     Training must be known before train_until. Validation/test start after a full
@@ -114,13 +138,13 @@ def split_vectors(
     purged from validation when it occurs in training, and from test when it occurs in
     training or validation. Rows without a group are unaffected.
     """
-    checked = [validate_record(record) for record in records]
+    checked = [validate_any(record) for record in records]
     if len({record.id for record in checked}) != len(checked):
         raise ValueError("duplicate feature vector ids in dataset")
     ordered = sorted(checked, key=lambda row: (row.window_end, row.id))
-    train: list[EventFeatureVector] = []
-    validation: list[EventFeatureVector] = []
-    test: list[EventFeatureVector] = []
+    train: list[AnyFeatureVector] = []
+    validation: list[AnyFeatureVector] = []
+    test: list[AnyFeatureVector] = []
     gap = timedelta(seconds=plan.embargo_seconds)
     for row in ordered:
         if plan.since <= row.window_end < plan.train_until and row.known_at < plan.train_until:
@@ -149,11 +173,11 @@ def split_vectors(
 
 
 def _purge_groups(
-    train: Sequence[EventFeatureVector],
-    validation: Sequence[EventFeatureVector],
-    test: Sequence[EventFeatureVector],
+    train: Sequence[AnyFeatureVector],
+    validation: Sequence[AnyFeatureVector],
+    test: Sequence[AnyFeatureVector],
     groups: Mapping[UUID, str],
-) -> tuple[list[EventFeatureVector], list[EventFeatureVector]]:
+) -> tuple[list[AnyFeatureVector], list[AnyFeatureVector]]:
     """Drop evaluation rows whose group already occurred in an earlier partition."""
     seen = {groups[row.id] for row in train if row.id in groups}
     kept_validation = [row for row in validation if groups.get(row.id) not in seen]

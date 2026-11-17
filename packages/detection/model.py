@@ -12,10 +12,13 @@ from sklearn.utils.validation import check_is_fitted
 
 from packages.detection.errors import ArtifactCorruptError, InvalidScoreError
 from packages.detection.normalization import ScoreNormalization
-from packages.detection.preprocessing import FeaturePreprocessor, PreprocessingMetadata
+from packages.detection.preprocessing import (
+    FeaturePreprocessor,
+    ModelInput,
+    PreprocessingMetadata,
+)
 from packages.detection.single_row import SingleRowForest
 from packages.events.canonical.v1 import UtcDatetime
-from packages.features import FeatureVector
 
 logger = logging.getLogger(__name__)
 
@@ -146,11 +149,11 @@ class IsolationForestModel:
             raise ArtifactCorruptError("invalid fitted Isolation Forest or metadata") from None
         self._single_row = _fast_path(estimator, probe, raw)
 
-    def score(self, vector: FeatureVector) -> ModelScore:
+    def score(self, vector: ModelInput) -> ModelScore:
         """Score a canonical vector with the exact preprocessing used during training."""
         return self.score_many([vector])[0]
 
-    def score_many(self, vectors: Sequence[FeatureVector]) -> tuple[ModelScore, ...]:
+    def score_many(self, vectors: Sequence[ModelInput]) -> tuple[ModelScore, ...]:
         """Score a nonempty batch deterministically, without updating the estimator."""
         matrix = self._preprocessor.transform(vectors)
         try:

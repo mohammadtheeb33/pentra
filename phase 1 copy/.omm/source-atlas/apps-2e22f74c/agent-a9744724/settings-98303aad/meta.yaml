@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:36.386Z
+updated: 2026-10-23T19:08:36.387Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: settings-98303aad
+children: []
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724

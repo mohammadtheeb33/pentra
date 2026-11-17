@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:49.017Z
+updated: 2026-10-23T19:08:49.018Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: settings-132e1e61
+children: []
+parentPath:
+  - apps-2e22f74c
+  - normalizer-ddfffb32

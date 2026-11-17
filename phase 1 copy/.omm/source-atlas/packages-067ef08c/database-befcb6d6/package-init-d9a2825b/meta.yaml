@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:53.004Z
+updated: 2026-10-23T19:08:53.012Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: package-init-d9a2825b
+children: []
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6

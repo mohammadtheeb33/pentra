@@ -1,0 +1,20 @@
+created: 2026-10-23T19:09:10.961Z
+updated: 2026-10-23T19:09:22.739Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: unit-0abc9112
+children:
+  - agent-64fbc4d0
+  - api-20972ae4
+  - config-e7750a3e
+  - conftest-f4932572
+  - database-c3e35533
+  - events-eff6a9f6
+  - kafka-4c6c07bd
+  - log-capture-33c3f54e
+  - normalizer-c9a27128
+  - observability-8e1708d9
+  - redis-9ba91979
+parentPath:
+  - tests-6a62770c

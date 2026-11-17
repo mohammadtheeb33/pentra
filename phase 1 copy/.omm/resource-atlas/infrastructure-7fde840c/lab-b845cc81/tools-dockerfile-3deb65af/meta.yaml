@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:48.836Z
+updated: 2026-10-23T19:10:48.837Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: tools-dockerfile-3deb65af
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - lab-b845cc81

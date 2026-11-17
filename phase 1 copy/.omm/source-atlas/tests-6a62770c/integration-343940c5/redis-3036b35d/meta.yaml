@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:15.402Z
+updated: 2026-10-23T19:09:20.268Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: redis-3036b35d
+children:
+  - conftest-101f847d
+  - test-redis-8b665f4b
+parentPath:
+  - tests-6a62770c
+  - integration-343940c5

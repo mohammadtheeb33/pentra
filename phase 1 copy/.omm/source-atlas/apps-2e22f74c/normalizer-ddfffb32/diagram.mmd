@@ -1,0 +1,25 @@
+graph LR
+    package-init-4c7bba38["__init__.py\napps/normalizer/__init__.py"]
+    module-main-f415ba7b["__main__.py\napps/normalizer/__main__.py"]
+    errors-b1d69832["errors.py\napps/normalizer/errors.py"]
+    metrics-25a47636["metrics.py\napps/normalizer/metrics.py"]
+    normalization-2357dde9["normalization.py\napps/normalizer/normalization.py"]
+    pipeline-9912a7de["pipeline.py\napps/normalizer/pipeline.py"]
+    publisher-f8ca5ce4["publisher.py\napps/normalizer/publisher.py"]
+    service-a74e299c["service.py\napps/normalizer/service.py"]
+    settings-132e1e61["settings.py\napps/normalizer/settings.py"]
+    store-ad766e8f["store.py\napps/normalizer/store.py"]
+    module-main-f415ba7b -->|"import"| service-a74e299c
+    module-main-f415ba7b -->|"import"| settings-132e1e61
+    normalization-2357dde9 -->|"import"| errors-b1d69832
+    pipeline-9912a7de -->|"import"| errors-b1d69832
+    pipeline-9912a7de -->|"import"| metrics-25a47636
+    pipeline-9912a7de -->|"import"| normalization-2357dde9
+    pipeline-9912a7de -->|"import"| publisher-f8ca5ce4
+    pipeline-9912a7de -->|"import"| store-ad766e8f
+    publisher-f8ca5ce4 -->|"import"| normalization-2357dde9
+    service-a74e299c -->|"import"| metrics-25a47636
+    service-a74e299c -->|"import"| pipeline-9912a7de
+    service-a74e299c -->|"import"| publisher-f8ca5ce4
+    service-a74e299c -->|"import"| settings-132e1e61
+    service-a74e299c -->|"import"| store-ad766e8f

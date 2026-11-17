@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:26.616Z
+updated: 2026-10-23T19:09:26.617Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-syscall-collectors-ed44d89e
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0
+  - part-2-8d43fc15

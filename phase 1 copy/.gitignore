@@ -1,0 +1,103 @@
+# ---------------------------------------------------------------------------
+# Secrets and local configuration
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ---------------------------------------------------------------------------
+# Machine learning artifacts (models live in MLflow / Supabase Storage)
+# ---------------------------------------------------------------------------
+ml/models/*
+!ml/models/.gitkeep
+ml/datasets/**/*.csv
+ml/datasets/**/*.parquet
+ml/datasets/**/*.pcap
+ml/datasets/**/*.pcapng
+ml/datasets/**/*.zip
+ml/datasets/**/*.gz
+ml/datasets/**/*.jsonl
+mlruns/
+mlartifacts/
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.adis
+*.skops
+*.pkl
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------------
+# Frontend (Next.js)
+# ---------------------------------------------------------------------------
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------------------------------------------------------------------------
+# Testing tools
+# ---------------------------------------------------------------------------
+playwright-report/
+test-results/
+blob-report/
+locust-report*/
+
+# ---------------------------------------------------------------------------
+# Supabase CLI local state
+# ---------------------------------------------------------------------------
+supabase/.branches/
+supabase/.temp/
+
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------------------
+# Verification runs (service logs and raw reports)
+# ---------------------------------------------------------------------------
+.verification/
+
+# Phase 7 evaluation artifacts and score arrays (reproducible, large)
+ml/experiments/phase7/cache/
+
+# Immutable improvement models and large prediction arrays; JSON evidence stays tracked.
+ml/experiments/improvement_20261022/**/cache/
+
+# Phase 1 real-data lab: generated secrets, agent state and results (scripts/lab_phase1.py).
+.adis-lab/
+.adis-demo/
+
+# Local architecture viewer tooling (generated documentation in .omm stays tracked).
+.tools/

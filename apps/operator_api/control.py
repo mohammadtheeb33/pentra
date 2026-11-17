@@ -21,6 +21,7 @@ from apps.operator_api import readers
 from apps.operator_api.app import PageNumber, PageSize, Space, User, _state
 from packages.control.contracts import (
     FINISHED,
+    NETWORK_JOBS,
     NetworkProfileInput,
     NoveltyLearnParams,
     TrainParams,
@@ -142,6 +143,7 @@ def profile_view(row: NetworkProfileRecord) -> dict[str, Any]:
         "cidrs": row.cidrs,
         "settings": row.settings,
         "deployment": row.settings.get("deployment", "this_host"),
+        "scope_mode": row.scope_mode,
         "status": row.status,
         "authorized_by": row.authorized_by,
         "authorization_note": row.authorization_note,
@@ -321,10 +323,10 @@ async def _check_preconditions(
 ) -> UUID | None:
     """Refuse requests the worker could only fail, with a reason the operator can act on.
 
-    Returns the workspace a sensor job belongs to (``None`` for platform jobs).
+    Returns the workspace of the network a network job acts on (``None`` for platform jobs).
     """
     workspace_id = None
-    if kind in {"start_sensor", "stop_sensor"}:
+    if kind in NETWORK_JOBS:
         profile = await session.scalar(
             select(NetworkProfileRecord).where(
                 NetworkProfileRecord.id == UUID(params["network_id"]), in_space.networks(space)
@@ -334,9 +336,13 @@ async def _check_preconditions(
             raise HTTPException(status_code=404, detail="Network not found")
         _require_workspace_admin(space)
         workspace_id = space.id
+        if kind in {"train_network_detectors", "calibrate_network_fusion", "train_known_threat"}:
+            await _check_network_versions(session, kind, params)
         if kind == "start_sensor" and profile.status != "active":
             raise HTTPException(status_code=409, detail="Reactivate the network first")
-        if profile.settings.get("deployment") == "remote_host":
+        if kind in {"start_sensor", "stop_sensor"} and (
+            profile.settings.get("deployment") == "remote_host"
+        ):
             raise HTTPException(
                 status_code=409,
                 detail="This network's sensor runs on another host: use its agent configuration",
@@ -384,6 +390,25 @@ async def _check_preconditions(
     if pending:
         raise HTTPException(status_code=409, detail="The same request is already queued or running")
     return workspace_id
+
+
+async def _check_network_versions(session: AsyncSession, kind: str, params: dict[str, Any]) -> None:
+    """Refuse a network job whose model versions already exist (versions are immutable)."""
+    network = UUID(params["network_id"])
+    prefixes = {
+        "train_network_detectors": ("if", "ae", "novelty"),
+        "calibrate_network_fusion": ("calibration",),
+        "train_known_threat": ("known",),
+    }[kind]
+    names = [f"{prefix}-{network.hex}" for prefix in prefixes]
+    taken = await session.scalar(
+        select(ModelVersionRecord.id).where(
+            ModelVersionRecord.model_name.in_(names),
+            ModelVersionRecord.version == params["model_version"],
+        )
+    )
+    if taken is not None:
+        raise HTTPException(status_code=409, detail="That model version already exists")
 
 
 # --- training -------------------------------------------------------------------------
@@ -498,6 +523,7 @@ async def create_network(
                 settings=settings,
                 authorized_by=user.actor_id,
                 authorization_note=profile.authorization_note,
+                scope_mode=profile.effective_scope_mode,
             )
         except ControlError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
@@ -512,6 +538,7 @@ async def create_network(
                 "source_kind": row.source_kind,
                 "cidrs": row.cidrs,
                 "settings": settings,
+                "scope_mode": row.scope_mode,
             },
             metadata={"authorization_note": row.authorization_note},
         )
@@ -721,6 +748,7 @@ async def connect_this_device(
                 settings=settings,
                 authorized_by=user.actor_id,
                 authorization_note=profile.authorization_note,
+                scope_mode=profile.effective_scope_mode,
             )
         except ControlError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
@@ -735,6 +763,7 @@ async def connect_this_device(
                 "source_kind": row.source_kind,
                 "cidrs": row.cidrs,
                 "settings": settings,
+                "scope_mode": row.scope_mode,
             },
             metadata={"authorization_note": note, "connected_from": "this_device"},
         )

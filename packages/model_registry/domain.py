@@ -2,10 +2,10 @@
 
 import json
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from packages.database.models.model_versions import ModelStatus
 from packages.events.canonical.v1 import UtcDatetime
@@ -65,6 +65,18 @@ class TrainingRun(BaseModel):
     training_dataset: JsonObject
     hyperparameters: JsonObject
     training_started_at: UtcDatetime
+    network_id: UUID | None = None
+    """The network the model is trained for (None: the lab). Immutable once registered;
+    a network's versions are activated only through its detector bundle."""
+    scope_role: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")] | None = None
+    """The address-range role of a network's role model (Step 2.21-a); None: the whole
+    network. Requires ``network_id``; immutable once registered."""
+
+    @model_validator(mode="after")
+    def _role_of_network(self) -> Self:
+        if self.scope_role is not None and self.network_id is None:
+            raise ValueError("a role model belongs to a network")
+        return self
 
     @field_validator("training_dataset", "hyperparameters")
     @classmethod
@@ -97,6 +109,8 @@ class ModelVersion(BaseModel):
     activated_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    network_id: UUID | None = None
+    scope_role: str | None = None
 
     @property
     def key(self) -> ModelKey:

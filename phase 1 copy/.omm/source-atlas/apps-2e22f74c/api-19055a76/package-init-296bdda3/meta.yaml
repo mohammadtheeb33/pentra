@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:42.611Z
+updated: 2026-10-23T19:08:42.612Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: package-init-296bdda3
+children: []
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76

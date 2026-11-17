@@ -20,6 +20,7 @@ class Topic(StrEnum):
     NETWORK_EVENTS = "network_flows"
     SECURITY_EVENTS = "adis.security.events"
     FEATURES = "adis.features"
+    FEATURE_WINDOWS = "adis.features.windows"
     DETECTOR_SCORES = "adis.detector.scores"
     ANOMALIES = "adis.anomalies"
     THREATS = "adis.threats"
@@ -38,6 +39,10 @@ TOPIC_DESCRIPTIONS: Final[dict[Topic, str]] = {
     Topic.FEATURES: (
         "Behavioral feature vectors, one per scored event and feature schema version "
         "(feature generator output)."
+    ),
+    Topic.FEATURE_WINDOWS: (
+        "Feature set 5.0 window vectors, one per active entity of a sensor network per tick "
+        "(feature generator output, Step 2.20)."
     ),
     Topic.DETECTOR_SCORES: (
         "Independent per-detector component scores (Isolation Forest, autoencoder, "
@@ -75,6 +80,9 @@ NORMALIZED_EVENTS_TOPIC: Final = Topic.SECURITY_EVENTS
 
 FEATURE_VECTORS_TOPIC: Final = Topic.FEATURES
 """Per-event feature vectors: the feature generator's output, detection's input."""
+
+FEATURE_WINDOWS_TOPIC: Final = Topic.FEATURE_WINDOWS
+"""Entity window vectors (feature set 5.0): the feature generator's tick output."""
 
 DETECTOR_SCORES_TOPIC: Final = Topic.DETECTOR_SCORES
 """Standalone component scores; consumed by nothing that makes decisions."""

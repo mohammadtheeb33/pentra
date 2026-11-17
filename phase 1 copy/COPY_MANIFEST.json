@@ -1,0 +1,2556 @@
+{
+  "source": "D:\\pentra",
+  "created_utc": "2026-10-23T13:26:23.355204+00:00",
+  "scope": "Phase 1 only: pentra.pdf section 2/pages 4-5",
+  "files": [
+    {
+      "path": ".adis-lab/final/agent.log",
+      "bytes": 38898,
+      "sha256": "c8e6606a6b4472fcfdbba92830470c0562b34b35bc40f0e1e603154393d1071c",
+      "source": ".adis-lab/final/agent.log",
+      "source_sha256": "c8e6606a6b4472fcfdbba92830470c0562b34b35bc40f0e1e603154393d1071c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/api.log",
+      "bytes": 6707956,
+      "sha256": "165b2b57c82b8aa336441ab44ca3cd0953db1abf322eeb4a834e21ea8e2cb57c",
+      "source": ".adis-lab/final/api.log",
+      "source_sha256": "165b2b57c82b8aa336441ab44ca3cd0953db1abf322eeb4a834e21ea8e2cb57c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/capture.log",
+      "bytes": 167,
+      "sha256": "d6ba232b158b593239b5e2605210eedbaf0e433e093319eb076ecbc73f9ba1c6",
+      "source": ".adis-lab/final/capture.log",
+      "source_sha256": "d6ba232b158b593239b5e2605210eedbaf0e433e093319eb076ecbc73f9ba1c6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/goflow2.log",
+      "bytes": 231,
+      "sha256": "a6dc4b95e1c42929c250f866f204743c46d782f5825fb54272c98eedf07a16a7",
+      "source": ".adis-lab/final/goflow2.log",
+      "source_sha256": "a6dc4b95e1c42929c250f866f204743c46d782f5825fb54272c98eedf07a16a7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/normalizer.log",
+      "bytes": 6797212,
+      "sha256": "0f5f72d36263c2fe23174174c1847c5620b73cbbc4a937c94d98cee4b4624bf9",
+      "source": ".adis-lab/final/normalizer.log",
+      "source_sha256": "0f5f72d36263c2fe23174174c1847c5620b73cbbc4a937c94d98cee4b4624bf9",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/results-first-pass.json",
+      "bytes": 11531,
+      "sha256": "3ab9bd748404794fe3110fd48fa8d6fe1e8c6e21bd08242e8130a6c7dade1239",
+      "source": ".adis-lab/final/results-first-pass.json",
+      "source_sha256": "3ab9bd748404794fe3110fd48fa8d6fe1e8c6e21bd08242e8130a6c7dade1239",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/results-same-identity.json",
+      "bytes": 11746,
+      "sha256": "56d5421b87e36d160c04e08b63f63d8d7456ccb005538e558bc7c589f0d205af",
+      "source": ".adis-lab/final/results-same-identity.json",
+      "source_sha256": "56d5421b87e36d160c04e08b63f63d8d7456ccb005538e558bc7c589f0d205af",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/results.json",
+      "bytes": 11752,
+      "sha256": "21b21910685adf52f0a65b42d31d011184e9d6eacdd3c02f4f05838ad731eca0",
+      "source": ".adis-lab/final/results.json",
+      "source_sha256": "21b21910685adf52f0a65b42d31d011184e9d6eacdd3c02f4f05838ad731eca0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/ssh-server.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": ".adis-lab/final/ssh-server.log",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/timeline.json",
+      "bytes": 1411,
+      "sha256": "622d92856f90d92d3546d17728017164b7ea8e3d3c5d627663b35a9ed7114b13",
+      "source": ".adis-lab/final/timeline.json",
+      "source_sha256": "622d92856f90d92d3546d17728017164b7ea8e3d3c5d627663b35a9ed7114b13",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/windows-agent-replay.log",
+      "bytes": 9209,
+      "sha256": "220e587e5a604588a537b5cf28e73fa755b35c8f2a3df65a4c07fce249853901",
+      "source": ".adis-lab/final/windows-agent-replay.log",
+      "source_sha256": "220e587e5a604588a537b5cf28e73fa755b35c8f2a3df65a4c07fce249853901",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/windows-agent-same-id.log",
+      "bytes": 8837,
+      "sha256": "a0c2f3fc4719fd891ee569674077655d556e4cd90184f1832106313169e3eb88",
+      "source": ".adis-lab/final/windows-agent-same-id.log",
+      "source_sha256": "a0c2f3fc4719fd891ee569674077655d556e4cd90184f1832106313169e3eb88",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/final/windows-agent.log",
+      "bytes": 12414,
+      "sha256": "af3497136cda1329ee2e9ae93a789f535d4bf9d06b04b58fcb1f60e621c251c2",
+      "source": ".adis-lab/final/windows-agent.log",
+      "source_sha256": "af3497136cda1329ee2e9ae93a789f535d4bf9d06b04b58fcb1f60e621c251c2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/lab.env",
+      "bytes": 200,
+      "sha256": "f6a245ac28d18ddb444ec087e543e8f0347a3322161813c9d64800449a62e5ba",
+      "source": ".adis-lab/lab.env",
+      "source_sha256": "f6a245ac28d18ddb444ec087e543e8f0347a3322161813c9d64800449a62e5ba",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/run1/results-run1.json",
+      "bytes": 7986,
+      "sha256": "03f205e5b84dc7a83faa585d122da1b6676c13379839f6aa2f66a5b49f28c18d",
+      "source": ".adis-lab/run1/results-run1.json",
+      "source_sha256": "03f205e5b84dc7a83faa585d122da1b6676c13379839f6aa2f66a5b49f28c18d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/scenario.log",
+      "bytes": 11750,
+      "sha256": "cbf7d8226e19935d07b4813ee052beb8a30141288b9e1a61747a226756d84b09",
+      "source": ".adis-lab/scenario.log",
+      "source_sha256": "cbf7d8226e19935d07b4813ee052beb8a30141288b9e1a61747a226756d84b09",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent/agent_id",
+      "bytes": 38,
+      "sha256": "0f22769c310702562679b106d0ffaf60b7202e597b21ce9585da453907b0f3a2",
+      "source": ".adis-lab/windows-agent/agent_id",
+      "source_sha256": "0f22769c310702562679b106d0ffaf60b7202e597b21ce9585da453907b0f3a2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent/spool.key",
+      "bytes": 262,
+      "sha256": "86ca26c17100c3cd6880681ca1ef562909297e5dd6d722a9a27783a42e1b8fdf",
+      "source": ".adis-lab/windows-agent/spool.key",
+      "source_sha256": "86ca26c17100c3cd6880681ca1ef562909297e5dd6d722a9a27783a42e1b8fdf",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent/spool.sqlite3",
+      "bytes": 2523136,
+      "sha256": "30214e38822f9eeee5a8e5acf74e93a65886692b1c9c3339a1012e0b093f70da",
+      "source": ".adis-lab/windows-agent/spool.sqlite3",
+      "source_sha256": "30214e38822f9eeee5a8e5acf74e93a65886692b1c9c3339a1012e0b093f70da",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent/spool.sqlite3-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".adis-lab/windows-agent/spool.sqlite3-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/agent_id",
+      "bytes": 38,
+      "sha256": "5a40c6fc7c1130e7a9eb2e8b6875dd9f5f56ea67978fcc8df9590354addce788",
+      "source": ".adis-lab/windows-agent-replay/agent_id",
+      "source_sha256": "5a40c6fc7c1130e7a9eb2e8b6875dd9f5f56ea67978fcc8df9590354addce788",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/spool.key",
+      "bytes": 262,
+      "sha256": "3acf50ae365be199d86d1dd8d59806a155f8714c50d4aa5c847971f3b2d9d515",
+      "source": ".adis-lab/windows-agent-replay/spool.key",
+      "source_sha256": "3acf50ae365be199d86d1dd8d59806a155f8714c50d4aa5c847971f3b2d9d515",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/spool.sqlite3",
+      "bytes": 786432,
+      "sha256": "9f0d116b3b4420869e00d4ec224c34dfd02192c3852b783d9d9eb7ee71f10915",
+      "source": ".adis-lab/windows-agent-replay/spool.sqlite3",
+      "source_sha256": "9f0d116b3b4420869e00d4ec224c34dfd02192c3852b783d9d9eb7ee71f10915",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/spool.sqlite3-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".adis-lab/windows-agent-replay/spool.sqlite3-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/agent_id",
+      "bytes": 38,
+      "sha256": "0f22769c310702562679b106d0ffaf60b7202e597b21ce9585da453907b0f3a2",
+      "source": ".adis-lab/windows-agent-same-id/agent_id",
+      "source_sha256": "0f22769c310702562679b106d0ffaf60b7202e597b21ce9585da453907b0f3a2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/spool.key",
+      "bytes": 262,
+      "sha256": "71f8c757279d4f59c399c537fbfe3e8918728373a590d1dfbea5c197f646a7d7",
+      "source": ".adis-lab/windows-agent-same-id/spool.key",
+      "source_sha256": "71f8c757279d4f59c399c537fbfe3e8918728373a590d1dfbea5c197f646a7d7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/spool.sqlite3",
+      "bytes": 770048,
+      "sha256": "1065300fa4c5b0abbe7932f4df63ea1d49dd5b603339fd67be7454d4eb29b2f4",
+      "source": ".adis-lab/windows-agent-same-id/spool.sqlite3",
+      "source_sha256": "1065300fa4c5b0abbe7932f4df63ea1d49dd5b603339fd67be7454d4eb29b2f4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/spool.sqlite3-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".adis-lab/windows-agent-same-id/spool.sqlite3-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": ".dockerignore",
+      "bytes": 579,
+      "sha256": "4cc8fb23d8c45de0f58b311df51a06e19df3fa871fd8feeb77005cfecb640121",
+      "source": ".dockerignore",
+      "source_sha256": "0c3dedf87a732f473a5029def936963805caad543be80d28ef73c14acc161e45",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": ".env",
+      "bytes": 2936,
+      "sha256": "22e02de8d2c9fa3d1def906e746df4a6d43e43323dd167b8a07febe21c395725",
+      "source": ".env",
+      "source_sha256": "7fcc8b3dc0876a97d6e0ba9c2ace861146b9fa3a7b3ce9e69eba1959f24ad51f",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": ".env.example",
+      "bytes": 3989,
+      "sha256": "80c0d5476ef1a05bb487ae87250240349f3eb8ba985070b044cc6773e968532d",
+      "source": ".env.example",
+      "source_sha256": "18efdf24d9f8149003a771c321cf2f54db22a580865440a286290d823ccc6489",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": ".gitattributes",
+      "bytes": 262,
+      "sha256": "8eecbd67fb4597f8acb474629ccfb3c876d06859ca87e747293262de839030d1",
+      "source": ".gitattributes",
+      "source_sha256": "8eecbd67fb4597f8acb474629ccfb3c876d06859ca87e747293262de839030d1",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 2613,
+      "sha256": "0ab68659f0f40983d34896fa16da3e10fbe98c42bf97aca58378d7c67e0dbe22",
+      "source": ".gitignore",
+      "source_sha256": "0ab68659f0f40983d34896fa16da3e10fbe98c42bf97aca58378d7c67e0dbe22",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "alembic.ini",
+      "bytes": 1365,
+      "sha256": "dd59238174a92b15865c4d09bb32e758c7363f248524c9479e9dbef28b709613",
+      "source": "alembic.ini",
+      "source_sha256": "0e538109dc41862fecd59b97eafce5c2ac1f97ff174f96fc622ee148f85574fc",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "apps/__init__.py",
+      "bytes": 86,
+      "sha256": "f9e0d72690e05493bff459e6c29c07e1af99b53ee8a300a1ef88baa1ce188361",
+      "source": "apps/__init__.py",
+      "source_sha256": "f9e0d72690e05493bff459e6c29c07e1af99b53ee8a300a1ef88baa1ce188361",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/__init__.py",
+      "bytes": 150,
+      "sha256": "9c1f37aa42b845fb4315bb2f044c036994e2b0f048e4daa100ead56f9c7a8052",
+      "source": "apps/agent/__init__.py",
+      "source_sha256": "9c1f37aa42b845fb4315bb2f044c036994e2b0f048e4daa100ead56f9c7a8052",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/__main__.py",
+      "bytes": 8308,
+      "sha256": "2390ca5599c6df3c3ef23bebf5436e7a1cf38d2729a82da5c0e09daa1e1e676d",
+      "source": "apps/agent/__main__.py",
+      "source_sha256": "2390ca5599c6df3c3ef23bebf5436e7a1cf38d2729a82da5c0e09daa1e1e676d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/agent.py",
+      "bytes": 16907,
+      "sha256": "c46e93dc3e3a024e718e10d967491fae7bd624b111d79a1726dcabd5b5ce5b3f",
+      "source": "apps/agent/agent.py",
+      "source_sha256": "c46e93dc3e3a024e718e10d967491fae7bd624b111d79a1726dcabd5b5ce5b3f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/backoff.py",
+      "bytes": 1731,
+      "sha256": "dfe753f83f71c8ff5a607536f73bc86c9bb6749e743fc04ba3cf62876ad8bed6",
+      "source": "apps/agent/backoff.py",
+      "source_sha256": "dfe753f83f71c8ff5a607536f73bc86c9bb6749e743fc04ba3cf62876ad8bed6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/batcher.py",
+      "bytes": 8689,
+      "sha256": "22646f3ef357ef0d8a0ff38f5d814188a3c759bf59a88e023a7fb3855dc69d31",
+      "source": "apps/agent/batcher.py",
+      "source_sha256": "631b5458a0404937839f7ec27fc1d5c281bf0431b64edd4722917884f09476aa",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "apps/agent/client.py",
+      "bytes": 8155,
+      "sha256": "ea38a6aa251204be3227c51ae3c4491ad08b6cdddaf005853197a052bcb5ed4f",
+      "source": "apps/agent/client.py",
+      "source_sha256": "ea38a6aa251204be3227c51ae3c4491ad08b6cdddaf005853197a052bcb5ed4f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/__init__.py",
+      "bytes": 1720,
+      "sha256": "c2195e7b56f508230395ca036b581b3c6465a0c6a49acb9e3ef4eb45559a2892",
+      "source": "apps/agent/collectors/__init__.py",
+      "source_sha256": "c2195e7b56f508230395ca036b581b3c6465a0c6a49acb9e3ef4eb45559a2892",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/base.py",
+      "bytes": 1733,
+      "sha256": "1ebfc9528ccd84ca9cde182765296de304b01c829a03df6da184cb0463e09937",
+      "source": "apps/agent/collectors/base.py",
+      "source_sha256": "1ebfc9528ccd84ca9cde182765296de304b01c829a03df6da184cb0463e09937",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/flows.py",
+      "bytes": 10980,
+      "sha256": "b21340068ea976fa0e4b7ba2f4420959528b5aeff037831e75b3bf36d6c1906d",
+      "source": "apps/agent/collectors/flows.py",
+      "source_sha256": "b21340068ea976fa0e4b7ba2f4420959528b5aeff037831e75b3bf36d6c1906d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/live_capture.py",
+      "bytes": 18150,
+      "sha256": "fb6e932fa34dbe726e06abec0f74888f1f943933eb38a335e4477c9e78bef365",
+      "source": "apps/agent/collectors/live_capture.py",
+      "source_sha256": "fb6e932fa34dbe726e06abec0f74888f1f943933eb38a335e4477c9e78bef365",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/logfile.py",
+      "bytes": 6385,
+      "sha256": "143bdaa80b9ebab55addbeb91fbff65faf450d30a5d534038b6380b2fb1aac76",
+      "source": "apps/agent/collectors/logfile.py",
+      "source_sha256": "143bdaa80b9ebab55addbeb91fbff65faf450d30a5d534038b6380b2fb1aac76",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/netflow.py",
+      "bytes": 17476,
+      "sha256": "ec8e6270679904c4f7f535c4b58104c07c4dc3109566f87fbc19255605cbfff3",
+      "source": "apps/agent/collectors/netflow.py",
+      "source_sha256": "ec8e6270679904c4f7f535c4b58104c07c4dc3109566f87fbc19255605cbfff3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/packets.py",
+      "bytes": 12404,
+      "sha256": "87099d8e7adf42d34482e87791d92d7b1253937a41b0b7031baa13d5b521ada4",
+      "source": "apps/agent/collectors/packets.py",
+      "source_sha256": "87099d8e7adf42d34482e87791d92d7b1253937a41b0b7031baa13d5b521ada4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/pcap.py",
+      "bytes": 5756,
+      "sha256": "2ccd256f99ea5ca5cd1fbecdeb42b5eb7491d7f93c6116c0ac3eae5dbcdc6f9a",
+      "source": "apps/agent/collectors/pcap.py",
+      "source_sha256": "2ccd256f99ea5ca5cd1fbecdeb42b5eb7491d7f93c6116c0ac3eae5dbcdc6f9a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/sessions.py",
+      "bytes": 8048,
+      "sha256": "e59bb556b98eed923ea10e0f68f5bc3b940907adf1be45aab5e1d1fc6d33ab7c",
+      "source": "apps/agent/collectors/sessions.py",
+      "source_sha256": "e59bb556b98eed923ea10e0f68f5bc3b940907adf1be45aab5e1d1fc6d33ab7c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/simulation.py",
+      "bytes": 8778,
+      "sha256": "8bd2f10f61cac033ad42c9f72da0580daf157feed77846d61dbbd65f385f3ec4",
+      "source": "apps/agent/collectors/simulation.py",
+      "source_sha256": "8bd2f10f61cac033ad42c9f72da0580daf157feed77846d61dbbd65f385f3ec4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/syscalls.py",
+      "bytes": 21545,
+      "sha256": "7de53c328b24ebd7c771b252c9bad0ac06904f091d4116dd029c565a3e619e64",
+      "source": "apps/agent/collectors/syscalls.py",
+      "source_sha256": "7de53c328b24ebd7c771b252c9bad0ac06904f091d4116dd029c565a3e619e64",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/syslog.py",
+      "bytes": 28823,
+      "sha256": "32e30de9ab577f25cfc485e6f2d4aabbbcee0d240b83ce7a33bcd97b83d25929",
+      "source": "apps/agent/collectors/syslog.py",
+      "source_sha256": "32e30de9ab577f25cfc485e6f2d4aabbbcee0d240b83ce7a33bcd97b83d25929",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/tail.py",
+      "bytes": 11653,
+      "sha256": "648e5efeb3bd043976e3018bafbd8c6034c8a2b6c1bf1fc49dd609f5a7c932c8",
+      "source": "apps/agent/collectors/tail.py",
+      "source_sha256": "648e5efeb3bd043976e3018bafbd8c6034c8a2b6c1bf1fc49dd609f5a7c932c8",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/windows_auth.py",
+      "bytes": 15965,
+      "sha256": "c546bd26d466a9540b2fe810b6234b6bcae77106ba8de30e02fc7de926f09cc2",
+      "source": "apps/agent/collectors/windows_auth.py",
+      "source_sha256": "c546bd26d466a9540b2fe810b6234b6bcae77106ba8de30e02fc7de926f09cc2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/collectors/windows_events.py",
+      "bytes": 29903,
+      "sha256": "7cd780375639c6198a31f1c0af0445274d2785f783ecc0bd9b3799f49516a0a3",
+      "source": "apps/agent/collectors/windows_events.py",
+      "source_sha256": "7cd780375639c6198a31f1c0af0445274d2785f783ecc0bd9b3799f49516a0a3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/identity.py",
+      "bytes": 5048,
+      "sha256": "e1ef8f4b4e2c839632c5caa386468dcfdeca44fc892cf0f3483ff4968bd62952",
+      "source": "apps/agent/identity.py",
+      "source_sha256": "e1ef8f4b4e2c839632c5caa386468dcfdeca44fc892cf0f3483ff4968bd62952",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/registration.py",
+      "bytes": 5130,
+      "sha256": "ea44294eb96be24c4a1dadf144666043897cd527952a3cce5e400205da906621",
+      "source": "apps/agent/registration.py",
+      "source_sha256": "ea44294eb96be24c4a1dadf144666043897cd527952a3cce5e400205da906621",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/settings.py",
+      "bytes": 346,
+      "sha256": "e4b5f37cd191c058f61e5336ca155453984768b264d19a667f01c181e50ebd40",
+      "source": "apps/agent/settings.py",
+      "source_sha256": "e4b5f37cd191c058f61e5336ca155453984768b264d19a667f01c181e50ebd40",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/spool.py",
+      "bytes": 18132,
+      "sha256": "cb7aa308b0c840dd86e860da381dbd4b1ae8582221ad8d51f98a09c30c1f4ea7",
+      "source": "apps/agent/spool.py",
+      "source_sha256": "cb7aa308b0c840dd86e860da381dbd4b1ae8582221ad8d51f98a09c30c1f4ea7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/agent/spool_crypto.py",
+      "bytes": 9362,
+      "sha256": "8241bd8385a32c0d30e5626b0efea4e16c41f0f779d8f043ca647b48f3285f7d",
+      "source": "apps/agent/spool_crypto.py",
+      "source_sha256": "8241bd8385a32c0d30e5626b0efea4e16c41f0f779d8f043ca647b48f3285f7d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/__init__.py",
+      "bytes": 188,
+      "sha256": "e4e43bad1d96627febc1958a1e5c09ab7738c048829d99b0fe9e2d4a9510a1c1",
+      "source": "apps/api/__init__.py",
+      "source_sha256": "e4e43bad1d96627febc1958a1e5c09ab7738c048829d99b0fe9e2d4a9510a1c1",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/__main__.py",
+      "bytes": 1552,
+      "sha256": "75f65e983939ea4d9449952c08346f830d4b32d3b18fb9c7fcf7060df3d6cd62",
+      "source": "apps/api/__main__.py",
+      "source_sha256": "75f65e983939ea4d9449952c08346f830d4b32d3b18fb9c7fcf7060df3d6cd62",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/app.py",
+      "bytes": 6177,
+      "sha256": "377204d1f838569ade93009c23ba660f4e52113e9b2d981be63730641d84fd9d",
+      "source": "apps/api/app.py",
+      "source_sha256": "377204d1f838569ade93009c23ba660f4e52113e9b2d981be63730641d84fd9d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/auth.py",
+      "bytes": 3230,
+      "sha256": "10d71cf3b382b0a0f42905fa35d01d8550487e2e20b087c8ee693c2d02e08aea",
+      "source": "apps/api/auth.py",
+      "source_sha256": "10d71cf3b382b0a0f42905fa35d01d8550487e2e20b087c8ee693c2d02e08aea",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/dependencies.py",
+      "bytes": 3642,
+      "sha256": "1885e72cec97e5a033fc1376aa8b8da93c6705fb89c0b07d6a5c6eb46aea1601",
+      "source": "apps/api/dependencies.py",
+      "source_sha256": "1885e72cec97e5a033fc1376aa8b8da93c6705fb89c0b07d6a5c6eb46aea1601",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/errors.py",
+      "bytes": 5664,
+      "sha256": "220c7f7cfa0401f085196d80cd5709e29d1e8abccb148b10c189b9f56326ed53",
+      "source": "apps/api/errors.py",
+      "source_sha256": "220c7f7cfa0401f085196d80cd5709e29d1e8abccb148b10c189b9f56326ed53",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/metrics.py",
+      "bytes": 1277,
+      "sha256": "b4e1aded4b9fbec2183c499abd9883733ccb64e2df0fcf882b6eafc3514a99fd",
+      "source": "apps/api/metrics.py",
+      "source_sha256": "b4e1aded4b9fbec2183c499abd9883733ccb64e2df0fcf882b6eafc3514a99fd",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/publisher.py",
+      "bytes": 7281,
+      "sha256": "18593860df03aa97da9c4a722ad28cfe9767f8b6d1e2066259f59a1bcb07b242",
+      "source": "apps/api/publisher.py",
+      "source_sha256": "18593860df03aa97da9c4a722ad28cfe9767f8b6d1e2066259f59a1bcb07b242",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/rate_limit.py",
+      "bytes": 7688,
+      "sha256": "4a0b08ea747dd6086181415b64bf4dace48a37eb63a8c41f0cda95b525876f23",
+      "source": "apps/api/rate_limit.py",
+      "source_sha256": "4a0b08ea747dd6086181415b64bf4dace48a37eb63a8c41f0cda95b525876f23",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/routes/__init__.py",
+      "bytes": 40,
+      "sha256": "25efc2aef8531c571ea1376f12d767c56c81c72614d2ed1755abe6ba2d65e95e",
+      "source": "apps/api/routes/__init__.py",
+      "source_sha256": "25efc2aef8531c571ea1376f12d767c56c81c72614d2ed1755abe6ba2d65e95e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/routes/events.py",
+      "bytes": 11854,
+      "sha256": "1fdf7dc820903eb26baeff0ecb3df90b336f474da701707480168dbfa10831b3",
+      "source": "apps/api/routes/events.py",
+      "source_sha256": "1fdf7dc820903eb26baeff0ecb3df90b336f474da701707480168dbfa10831b3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/routes/health.py",
+      "bytes": 1738,
+      "sha256": "e21cd443f58b60d0f928332e506d356b424d3eca54fa9d076276669f1eb16030",
+      "source": "apps/api/routes/health.py",
+      "source_sha256": "e21cd443f58b60d0f928332e506d356b424d3eca54fa9d076276669f1eb16030",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/routes/metrics.py",
+      "bytes": 753,
+      "sha256": "c8abf4d4eb5977d4c63de392313449a099e36201068b1f7ff3444aa41a6ef387",
+      "source": "apps/api/routes/metrics.py",
+      "source_sha256": "c8abf4d4eb5977d4c63de392313449a099e36201068b1f7ff3444aa41a6ef387",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/schemas.py",
+      "bytes": 1348,
+      "sha256": "4ddfd96e81a334d48ade7d17634698f0664c0a8417f87e557b5667cd0117071e",
+      "source": "apps/api/schemas.py",
+      "source_sha256": "4ddfd96e81a334d48ade7d17634698f0664c0a8417f87e557b5667cd0117071e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/services.py",
+      "bytes": 1085,
+      "sha256": "48927fe3dbeafcf66ce3c02ee186e3889a3bc4c82e3fccff51b0f334fe2e0c9b",
+      "source": "apps/api/services.py",
+      "source_sha256": "48927fe3dbeafcf66ce3c02ee186e3889a3bc4c82e3fccff51b0f334fe2e0c9b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/api/settings.py",
+      "bytes": 384,
+      "sha256": "a1c7cf0b2ce6b0e536c46f0fd3901461cb95a9134597e48d45a4041f6c1a1f69",
+      "source": "apps/api/settings.py",
+      "source_sha256": "a1c7cf0b2ce6b0e536c46f0fd3901461cb95a9134597e48d45a4041f6c1a1f69",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/__init__.py",
+      "bytes": 323,
+      "sha256": "d6a7d7ff6910ea92f7d65946e4265081c13b0d21fb2d753ceaf2979ca2eb3f05",
+      "source": "apps/normalizer/__init__.py",
+      "source_sha256": "d6a7d7ff6910ea92f7d65946e4265081c13b0d21fb2d753ceaf2979ca2eb3f05",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/__main__.py",
+      "bytes": 1622,
+      "sha256": "8eeb428184772f52abf81796d8f99886d5e1713a630baea938948a07a0aff330",
+      "source": "apps/normalizer/__main__.py",
+      "source_sha256": "8eeb428184772f52abf81796d8f99886d5e1713a630baea938948a07a0aff330",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/errors.py",
+      "bytes": 2228,
+      "sha256": "798f761f7a93a262f446cdb997a2a747d90ce3317d746d71db3e1bfd9f9a42f0",
+      "source": "apps/normalizer/errors.py",
+      "source_sha256": "798f761f7a93a262f446cdb997a2a747d90ce3317d746d71db3e1bfd9f9a42f0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/metrics.py",
+      "bytes": 2305,
+      "sha256": "2f6a5bfec1a4cd210c6aeb54099a1327e316e2e39ea6dea11f138549bf9986b1",
+      "source": "apps/normalizer/metrics.py",
+      "source_sha256": "2f6a5bfec1a4cd210c6aeb54099a1327e316e2e39ea6dea11f138549bf9986b1",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/normalization.py",
+      "bytes": 16962,
+      "sha256": "3ca7a067fe515bf7841ea7758511ca17e83d4179bb46ff5edc2ee311e15738cd",
+      "source": "apps/normalizer/normalization.py",
+      "source_sha256": "3ca7a067fe515bf7841ea7758511ca17e83d4179bb46ff5edc2ee311e15738cd",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/pipeline.py",
+      "bytes": 25342,
+      "sha256": "a05446dfa21fb4cf4a374f1c3e0ef70cf0fa4c057243eb738f59ad70c83e783f",
+      "source": "apps/normalizer/pipeline.py",
+      "source_sha256": "a05446dfa21fb4cf4a374f1c3e0ef70cf0fa4c057243eb738f59ad70c83e783f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/publisher.py",
+      "bytes": 2038,
+      "sha256": "f8b8d4492cad7a1c9f4366a7f7148da7a8b56da23b049e1a9b6c5b68a1a4a49a",
+      "source": "apps/normalizer/publisher.py",
+      "source_sha256": "f8b8d4492cad7a1c9f4366a7f7148da7a8b56da23b049e1a9b6c5b68a1a4a49a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/service.py",
+      "bytes": 9505,
+      "sha256": "6f2fe62b9f6aae7177b69e2220657f740d57f9e584bafb18a2685a757eebb3ab",
+      "source": "apps/normalizer/service.py",
+      "source_sha256": "6f2fe62b9f6aae7177b69e2220657f740d57f9e584bafb18a2685a757eebb3ab",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/settings.py",
+      "bytes": 436,
+      "sha256": "3f445da4e60b745bf60128e45418496f1ca2c725a55a601568199c2e1e0efb9b",
+      "source": "apps/normalizer/settings.py",
+      "source_sha256": "3f445da4e60b745bf60128e45418496f1ca2c725a55a601568199c2e1e0efb9b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "apps/normalizer/store.py",
+      "bytes": 3204,
+      "sha256": "cc9dadecae644ce7b8c665b9df86cf4034a8cd0f0128b48b0a6e0737b754397b",
+      "source": "apps/normalizer/store.py",
+      "source_sha256": "cc9dadecae644ce7b8c665b9df86cf4034a8cd0f0128b48b0a6e0737b754397b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes": 388,
+      "sha256": "87b756df354a8eba764e4d9b6fe835105269991bbac6bae9d74a3861637031e8",
+      "source": "CLAUDE.md",
+      "source_sha256": "391f405ab9904d3eae6a00bd2f44ea7270ebbcccf8ec6320cf44d9351b9e3fc6",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "COPY_STATUS.json",
+      "bytes": 2470,
+      "sha256": "47468bd0c3e58ec11bfa9cea14d22bac859661cdfc94ca696208724f50f201c6",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": "database/schema-phase1.sql",
+      "bytes": 3410,
+      "sha256": "88acc4dc962b238fe4db06968fbe72fd0d1ade2471f4b9a24fff5003b2f60fdd",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 9551,
+      "sha256": "3332587aa48eeef424d8c4e7b4f2711550db602caa498d0056af90ccac6e0b63",
+      "source": "docker-compose.yml",
+      "source_sha256": "1a4bdfcdddb53b5c3ebad8c7a3fda4ef1a03facffb2ebc038f75e2605bad5741",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "docs/AGENT.md",
+      "bytes": 29775,
+      "sha256": "2906cb2635d5bb4382f640f3ad96dc5a4f029f14dbc29872c86bab65c6c93396",
+      "source": "docs/AGENT.md",
+      "source_sha256": "2906cb2635d5bb4382f640f3ad96dc5a4f029f14dbc29872c86bab65c6c93396",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/API.md",
+      "bytes": 12167,
+      "sha256": "9990438ce0997b725898b9096ba052797e456b1b89e047347b360af7244c63a7",
+      "source": "docs/API.md",
+      "source_sha256": "9990438ce0997b725898b9096ba052797e456b1b89e047347b360af7244c63a7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "bytes": 939,
+      "sha256": "99e2e1dd5e356567c0ea58dcc353aff574002b302b4ef9b0e6a41eeb0bd1688f",
+      "source": "docs/ARCHITECTURE.md",
+      "source_sha256": "cbfbd99c6c3c363c76241c1b40e164b14fac1488ccdfff1461bc38c4e5077471",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "docs/DATA_MODEL.md",
+      "bytes": 610,
+      "sha256": "8a045319118aa50dfc3c16496e042326dd261439bd017f554c94ecc90cdb46e5",
+      "source": "docs/DATA_MODEL.md",
+      "source_sha256": "a18a504f20da23a62332d94fb0f62ae95ad0eadde8ea480ee2eb0c1411b12a55",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "bytes": 4818,
+      "sha256": "5fed2cf78a7fc8196e41d639424c3347b0e4de5b53b70603f88ca38dd96ec38b",
+      "source": "docs/DEVELOPMENT.md",
+      "source_sha256": "25a4b71e9d203b6d4c598823be3be3b2ae30d8aef6fef885a6662e4159be8d93",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "docs/EVENT_SCHEMA.md",
+      "bytes": 13887,
+      "sha256": "a6943023066c6faa8c848c5b7d103739ae2d75c68579e23a361123169e10dfd8",
+      "source": "docs/EVENT_SCHEMA.md",
+      "source_sha256": "a6943023066c6faa8c848c5b7d103739ae2d75c68579e23a361123169e10dfd8",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "bytes": 1099,
+      "sha256": "2c85d09d2ef53ece5f17e023c71d056679cf937ce0a3b56035355154512a00d3",
+      "source": "docs/IMPLEMENTATION_STATUS.md",
+      "source_sha256": "cb61474de95090b8f0d5e1909fab3104419674b6c28cf02c205bc77c91e38b9b",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "docs/NORMALIZER.md",
+      "bytes": 16722,
+      "sha256": "000874a36ba49be075eae80858b0d7946d8c50f593595b8c841dbc13874f7ab7",
+      "source": "docs/NORMALIZER.md",
+      "source_sha256": "000874a36ba49be075eae80858b0d7946d8c50f593595b8c841dbc13874f7ab7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/PHASE1_REAL_DATA_VERIFICATION.md",
+      "bytes": 8849,
+      "sha256": "d9b8f94a14bf66407a679e049c38a57d17b379266dd355fd221484e7087ba599",
+      "source": "docs/PHASE1_REAL_DATA_VERIFICATION.md",
+      "source_sha256": "d9b8f94a14bf66407a679e049c38a57d17b379266dd355fd221484e7087ba599",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/PHASE1_VERIFICATION_REPORT.md",
+      "bytes": 8000,
+      "sha256": "06e363195d6d2320bdef046900888b3f0cdedf1267bdb4a8c6e293830f996a24",
+      "source": "docs/PHASE1_VERIFICATION_REPORT.md",
+      "source_sha256": "06e363195d6d2320bdef046900888b3f0cdedf1267bdb4a8c6e293830f996a24",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/PHASE_0_1_AUDIT.md",
+      "bytes": 76321,
+      "sha256": "9398b5d63d9d0c219cb21ccbf72b702f6ef1195ecb42fdf3f6b36b755b0ec917",
+      "source": "docs/PHASE_0_1_AUDIT.md",
+      "source_sha256": "9398b5d63d9d0c219cb21ccbf72b702f6ef1195ecb42fdf3f6b36b755b0ec917",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/PHASE_0_1_REMEDIATION.md",
+      "bytes": 22261,
+      "sha256": "66d5b0e57797c00229a1e7357179da07265d8e537d55709c609ded14e6ab2715",
+      "source": "docs/PHASE_0_1_REMEDIATION.md",
+      "source_sha256": "66d5b0e57797c00229a1e7357179da07265d8e537d55709c609ded14e6ab2715",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "bytes": 7607,
+      "sha256": "24856c01cf41609b68be135c4da5e382e1daffe66158ce866d51645235796cfa",
+      "source": "docs/VERIFICATION.md",
+      "source_sha256": "0da77eff2ef2da50c81c192274e477f82232138403cc2759c121abb3d8713787",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "infrastructure/auditd/adis.rules",
+      "bytes": 1563,
+      "sha256": "6bce2fc65f244837c455d2aa40b617f44fb7ec0f61de4987289b540d41ee2ca2",
+      "source": "infrastructure/auditd/adis.rules",
+      "source_sha256": "6bce2fc65f244837c455d2aa40b617f44fb7ec0f61de4987289b540d41ee2ca2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/docker/.gitkeep",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "infrastructure/docker/.gitkeep",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/docker/Dockerfile",
+      "bytes": 1160,
+      "sha256": "dea1cc5c4a6aacb423565b10a85a014f84785384afe923ccb24aae1c3404542f",
+      "source": "infrastructure/docker/Dockerfile",
+      "source_sha256": "d8547efbad552ec0f605ade3477e06bd7ba0ce7f8e5a9ba3043e44220e39ba4a",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "infrastructure/ebpf/adis-syscalls.bt",
+      "bytes": 2920,
+      "sha256": "ff29b32b1bb55b3e2396502b7dd5810f4bbe7fe813b3b59ad7029859f5198877",
+      "source": "infrastructure/ebpf/adis-syscalls.bt",
+      "source_sha256": "ff29b32b1bb55b3e2396502b7dd5810f4bbe7fe813b3b59ad7029859f5198877",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/goflow2/adis-mapping.yaml",
+      "bytes": 4716,
+      "sha256": "24ff65416a696d6bd74c3ac455f512e35df5f0a1dac8602c4e2ffa3573d4917f",
+      "source": "infrastructure/goflow2/adis-mapping.yaml",
+      "source_sha256": "24ff65416a696d6bd74c3ac455f512e35df5f0a1dac8602c4e2ffa3573d4917f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/grafana/provisioning/dashboards/adis.yml",
+      "bytes": 324,
+      "sha256": "d11e2c5b21ff69b7f137bbb49fe94667dc05bfa5a4a1a449b59c731b58b24e06",
+      "source": "infrastructure/grafana/provisioning/dashboards/adis.yml",
+      "source_sha256": "d11e2c5b21ff69b7f137bbb49fe94667dc05bfa5a4a1a449b59c731b58b24e06",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/grafana/provisioning/dashboards/json/adis-pipeline.json",
+      "bytes": 10299,
+      "sha256": "0097153e4b46feb1321a9bcd602c249fe219d8b635a67daca30a234d2518a202",
+      "source": "infrastructure/grafana/provisioning/dashboards/json/adis-pipeline.json",
+      "source_sha256": "03d479fb39f2fcad0f85ac28ce113cbf12a35579719f62ae7ab05a7b5747fa1b",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "infrastructure/grafana/provisioning/datasources/prometheus.yml",
+      "bytes": 253,
+      "sha256": "8fec3e19356597d085252198e1f1338ee92e3e0315c638352c23a7b7b02c05e8",
+      "source": "infrastructure/grafana/provisioning/datasources/prometheus.yml",
+      "source_sha256": "8fec3e19356597d085252198e1f1338ee92e3e0315c638352c23a7b7b02c05e8",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/kafka/.gitkeep",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "infrastructure/kafka/.gitkeep",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/compose.yaml",
+      "bytes": 9507,
+      "sha256": "338b98d61f674b763c5bf2aa133ca8603dcf0e1311587bedcaf3475e2b06b98a",
+      "source": "infrastructure/lab/compose.yaml",
+      "source_sha256": "b0644960c1b14bf57f8d1f53be8af0f378ad6ab426cf20d950b761f48bd95593",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "infrastructure/lab/ebpf.Dockerfile",
+      "bytes": 218,
+      "sha256": "7d5e4ac174903894eb345c41aa7a14633146b2a46898097b7e76d12acb9f9c4c",
+      "source": "infrastructure/lab/ebpf.Dockerfile",
+      "source_sha256": "7d5e4ac174903894eb345c41aa7a14633146b2a46898097b7e76d12acb9f9c4c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/scripts/ssh-client.sh",
+      "bytes": 949,
+      "sha256": "9145ba8a93cf09df5c0796f2673842046a74944fb8d9d21ab9cb172d394e9ee2",
+      "source": "infrastructure/lab/scripts/ssh-client.sh",
+      "source_sha256": "9145ba8a93cf09df5c0796f2673842046a74944fb8d9d21ab9cb172d394e9ee2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/scripts/web-client.sh",
+      "bytes": 678,
+      "sha256": "aea0778a8f4c473466c0272ec381cb7a905ce9adfc2e4c20df81e9c9dec6d655",
+      "source": "infrastructure/lab/scripts/web-client.sh",
+      "source_sha256": "aea0778a8f4c473466c0272ec381cb7a905ce9adfc2e4c20df81e9c9dec6d655",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/sshd/adis-lab.conf",
+      "bytes": 253,
+      "sha256": "77b559f61c100b49c7ee5229b2e686d2517d9441541f6d7ffc40b61dcc813328",
+      "source": "infrastructure/lab/sshd/adis-lab.conf",
+      "source_sha256": "77b559f61c100b49c7ee5229b2e686d2517d9441541f6d7ffc40b61dcc813328",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/sshd/entrypoint.sh",
+      "bytes": 421,
+      "sha256": "87d5b5d3b4ddd3a9332752d222393daf593f422061e0c493b8360fa3f4e8e8b2",
+      "source": "infrastructure/lab/sshd/entrypoint.sh",
+      "source_sha256": "87d5b5d3b4ddd3a9332752d222393daf593f422061e0c493b8360fa3f4e8e8b2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/sshd/forward.conf",
+      "bytes": 502,
+      "sha256": "602cc1ef703a3d49248ea97fc8ee1d65d41a5913e66e68199f06e715121beea5",
+      "source": "infrastructure/lab/sshd/forward.conf",
+      "source_sha256": "602cc1ef703a3d49248ea97fc8ee1d65d41a5913e66e68199f06e715121beea5",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/sshd.Dockerfile",
+      "bytes": 796,
+      "sha256": "22cbdd0d772dafde36daac8d6cb64ea87e4c7a8ba01ba6b10ec178c1ec7ce40e",
+      "source": "infrastructure/lab/sshd.Dockerfile",
+      "source_sha256": "22cbdd0d772dafde36daac8d6cb64ea87e4c7a8ba01ba6b10ec178c1ec7ce40e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/lab/tools.Dockerfile",
+      "bytes": 208,
+      "sha256": "e8ef56d153d07864f1cd432035a70dc3656909525c47c8f2c6f08a54acccb912",
+      "source": "infrastructure/lab/tools.Dockerfile",
+      "source_sha256": "e8ef56d153d07864f1cd432035a70dc3656909525c47c8f2c6f08a54acccb912",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "infrastructure/prometheus/prometheus.yml",
+      "bytes": 424,
+      "sha256": "bb5e3e250033e2b094930966fc0c133a1b93a45b0dff9b03672524f2f2d2fad5",
+      "source": "infrastructure/prometheus/prometheus.yml",
+      "source_sha256": "fa945e1af4352d5523449f9352b5b4e3174b7d4856ba981cf8a43320351d4380",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "Makefile",
+      "bytes": 4941,
+      "sha256": "6112415d0c8db9c09139a7e604ed4927dd87a04ca039b3f8e9141bae8b7f5297",
+      "source": "Makefile",
+      "source_sha256": "cc8a08db03fdb207474e0f99881176efb0ed2e299259df21ec8832798755378a",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/__init__.py",
+      "bytes": 85,
+      "sha256": "72bf2ef0c09e991b057d66d807ae45b792eefb75aab342f9811bb4b8ed57fb0e",
+      "source": "packages/__init__.py",
+      "source_sha256": "72bf2ef0c09e991b057d66d807ae45b792eefb75aab342f9811bb4b8ed57fb0e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/config/__init__.py",
+      "bytes": 1463,
+      "sha256": "07f43091139574589e7f807921ea24953f147016eae1350dcb9758610ad2c17e",
+      "source": "packages/config/__init__.py",
+      "source_sha256": "410e7b274ea563346022c5698b9b15860bc365f39c0bac11c74b5577d2ead2e0",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/config/base.py",
+      "bytes": 5435,
+      "sha256": "621a97ab854210cf8a70170f4425a885a884387ffd044057c216e3e1e7e155f9",
+      "source": "packages/config/base.py",
+      "source_sha256": "621a97ab854210cf8a70170f4425a885a884387ffd044057c216e3e1e7e155f9",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/config/loader.py",
+      "bytes": 3004,
+      "sha256": "27829feadaf48e738c81de59d7cf78d2c235774a7eec8e8bb98458e448dd3e1e",
+      "source": "packages/config/loader.py",
+      "source_sha256": "27829feadaf48e738c81de59d7cf78d2c235774a7eec8e8bb98458e448dd3e1e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/config/sections.py",
+      "bytes": 34126,
+      "sha256": "09ab21b0724442fe00e1ac31f896a78e9515628fefed5415913f8cd6a5b9b1e5",
+      "source": "packages/config/sections.py",
+      "source_sha256": "cdfa09a39df94c622c39c6a9ad713807d8e11b492a7b2255bbc45e6698bd8dca",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/database/__init__.py",
+      "bytes": 1053,
+      "sha256": "8dd4dc9a84f775d155c21e75f2357d1cd2cd9878ec721ec5965235c1892aae33",
+      "source": "packages/database/__init__.py",
+      "source_sha256": "8dd4dc9a84f775d155c21e75f2357d1cd2cd9878ec721ec5965235c1892aae33",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/base.py",
+      "bytes": 1520,
+      "sha256": "757abd34a2f19d70037fea6fd0c16c47dde13aa11d61176a5c13a36648e13715",
+      "source": "packages/database/base.py",
+      "source_sha256": "757abd34a2f19d70037fea6fd0c16c47dde13aa11d61176a5c13a36648e13715",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/database.py",
+      "bytes": 4262,
+      "sha256": "c5bfb7f862b6239f98c4257d6e398439c675d3685a0922aa84823827be0bdeb6",
+      "source": "packages/database/database.py",
+      "source_sha256": "c5bfb7f862b6239f98c4257d6e398439c675d3685a0922aa84823827be0bdeb6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/engine.py",
+      "bytes": 3485,
+      "sha256": "ff3db3c0fb17a5b7a5aa221cce7621803f29f0114455b3bf4ac69cedcfc0906a",
+      "source": "packages/database/engine.py",
+      "source_sha256": "ff3db3c0fb17a5b7a5aa221cce7621803f29f0114455b3bf4ac69cedcfc0906a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/errors.py",
+      "bytes": 1574,
+      "sha256": "36bfbd48b134393dc05eda65c7b01c8428c339c025bf47d6c71472d47c76d06a",
+      "source": "packages/database/errors.py",
+      "source_sha256": "36bfbd48b134393dc05eda65c7b01c8428c339c025bf47d6c71472d47c76d06a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/health.py",
+      "bytes": 1925,
+      "sha256": "787390906df0a9f80958e519ec1c898bbcc8a54c844ddc56d26b1ae38598b92f",
+      "source": "packages/database/health.py",
+      "source_sha256": "787390906df0a9f80958e519ec1c898bbcc8a54c844ddc56d26b1ae38598b92f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/ids.py",
+      "bytes": 813,
+      "sha256": "f848598f440e5d668b95b3c8fb65f04ccb8e5d997fe1f48ea81b4a192116d536",
+      "source": "packages/database/ids.py",
+      "source_sha256": "f848598f440e5d668b95b3c8fb65f04ccb8e5d997fe1f48ea81b4a192116d536",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/migrations/env.py",
+      "bytes": 3848,
+      "sha256": "e4a808ad1c22f4c06ee2c4849fa1d689b011614eb0ed133a25baabf47fc6c8ad",
+      "source": "packages/database/migrations/env.py",
+      "source_sha256": "e4a808ad1c22f4c06ee2c4849fa1d689b011614eb0ed133a25baabf47fc6c8ad",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/migrations/script.py.mako",
+      "bytes": 659,
+      "sha256": "daf6ec54ba756d2b190cfb5c4c2d1acb8382c1ad10ce4d7ed2654cf4d729f85d",
+      "source": "packages/database/migrations/script.py.mako",
+      "source_sha256": "daf6ec54ba756d2b190cfb5c4c2d1acb8382c1ad10ce4d7ed2654cf4d729f85d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/migrations/versions/.gitkeep",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "packages/database/migrations/versions/.gitkeep",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/migrations/versions/20260925_0757_23e849fe26bd_create_agents_and_security_events.py",
+      "bytes": 5545,
+      "sha256": "bbd14cf8c429c7a926f2589afe4e007b26ecb2fd1732ab3457350f124076338c",
+      "source": "packages/database/migrations/versions/20260925_0757_23e849fe26bd_create_agents_and_security_events.py",
+      "source_sha256": "bbd14cf8c429c7a926f2589afe4e007b26ecb2fd1732ab3457350f124076338c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/migrations/versions/20260926_1900_5b8e2c4f1a93_enable_rls_on_alembic_version.py",
+      "bytes": 1052,
+      "sha256": "33ed884677407f537a4369a42ad23942be66f3a2ed2cfcb110c67bba9955d708",
+      "source": "packages/database/migrations/versions/20260926_1900_5b8e2c4f1a93_enable_rls_on_alembic_version.py",
+      "source_sha256": "33ed884677407f537a4369a42ad23942be66f3a2ed2cfcb110c67bba9955d708",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/models/__init__.py",
+      "bytes": 307,
+      "sha256": "2347c2fb5d8f582d180efc1e049cb223e2b0b884d9a9b4924cf63173e256bfad",
+      "source": "packages/database/models/__init__.py",
+      "source_sha256": "c9728bb732501111c07562a6863ad103180db55b09993048da307ceb4b580d59",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/database/models/agents.py",
+      "bytes": 2554,
+      "sha256": "35f1c8f017bf5bf0121d8190e381ba63c6a534e5781fab73efe79a65746c3ffc",
+      "source": "packages/database/models/agents.py",
+      "source_sha256": "35f1c8f017bf5bf0121d8190e381ba63c6a534e5781fab73efe79a65746c3ffc",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/models/security_events.py",
+      "bytes": 3974,
+      "sha256": "53432c1b61568602e6686b700b45cbc86f62e040d7ee0777e1204c55025ccf7d",
+      "source": "packages/database/models/security_events.py",
+      "source_sha256": "53432c1b61568602e6686b700b45cbc86f62e040d7ee0777e1204c55025ccf7d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/repositories/__init__.py",
+      "bytes": 582,
+      "sha256": "b322b8cf1780d5039091665bdf6f9c4d569e6a57f9840a9ca43f75db38beb187",
+      "source": "packages/database/repositories/__init__.py",
+      "source_sha256": "40a8f1494660a298473bcc448afbd3032b420a5dc9eae498cb49176af24ff3f3",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/database/repositories/agents.py",
+      "bytes": 4073,
+      "sha256": "470194f80a8d17a044d1078f2a3d795a84ccae49667ecd60bc46ff142ec34830",
+      "source": "packages/database/repositories/agents.py",
+      "source_sha256": "470194f80a8d17a044d1078f2a3d795a84ccae49667ecd60bc46ff142ec34830",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/repositories/security_events.py",
+      "bytes": 11933,
+      "sha256": "5a730c933e73705b39bf35488372577d3d0d0b7e2120ea59568128c68d390a1a",
+      "source": "packages/database/repositories/security_events.py",
+      "source_sha256": "5a730c933e73705b39bf35488372577d3d0d0b7e2120ea59568128c68d390a1a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/repository.py",
+      "bytes": 1718,
+      "sha256": "ff274c9198bfc3abddfb0bda1e57d6e941c03cd2fedaf5df1f532b1c1f64a815",
+      "source": "packages/database/repository.py",
+      "source_sha256": "ff274c9198bfc3abddfb0bda1e57d6e941c03cd2fedaf5df1f532b1c1f64a815",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/database/session.py",
+      "bytes": 595,
+      "sha256": "0026ec3a47c4cc1762fff477c1d2b8a150660ad21431b96eef40fa2d786bcceb",
+      "source": "packages/database/session.py",
+      "source_sha256": "0026ec3a47c4cc1762fff477c1d2b8a150660ad21431b96eef40fa2d786bcceb",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/__init__.py",
+      "bytes": 487,
+      "sha256": "c0eb987454491b083cc2464b1ff4e965d999554eff144a911fed7c45e6353c4f",
+      "source": "packages/events/__init__.py",
+      "source_sha256": "c0eb987454491b083cc2464b1ff4e965d999554eff144a911fed7c45e6353c4f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/agents.py",
+      "bytes": 569,
+      "sha256": "8313757934c36956ae4d678e74b9b1177b636960c63e0ef3c1e51e00871ee9af",
+      "source": "packages/events/agents.py",
+      "source_sha256": "8313757934c36956ae4d678e74b9b1177b636960c63e0ef3c1e51e00871ee9af",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/canonical/__init__.py",
+      "bytes": 1339,
+      "sha256": "1b29f02eaebb0c43f2c49e04e3b92e02ce73db1d0efa3b8cef1ef5ffd4e82261",
+      "source": "packages/events/canonical/__init__.py",
+      "source_sha256": "1b29f02eaebb0c43f2c49e04e3b92e02ce73db1d0efa3b8cef1ef5ffd4e82261",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/canonical/codec.py",
+      "bytes": 6466,
+      "sha256": "5bd77531d20f7c092eedb02263df169958b25bcb74ecd5778bde77d53f050df3",
+      "source": "packages/events/canonical/codec.py",
+      "source_sha256": "5bd77531d20f7c092eedb02263df169958b25bcb74ecd5778bde77d53f050df3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/canonical/schemas/canonical-event-1.0.schema.json",
+      "bytes": 32108,
+      "sha256": "fb53fd0c2cf428b8362e43111deb833d95c49a11f26c847aaf37fad9fd4917c5",
+      "source": "packages/events/canonical/schemas/canonical-event-1.0.schema.json",
+      "source_sha256": "fb53fd0c2cf428b8362e43111deb833d95c49a11f26c847aaf37fad9fd4917c5",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/canonical/v1.py",
+      "bytes": 16570,
+      "sha256": "053690e794b5d6cfd2dc2030dbe78bc340ccbfb9086d1f08b1dfd7e8c2c81762",
+      "source": "packages/events/canonical/v1.py",
+      "source_sha256": "053690e794b5d6cfd2dc2030dbe78bc340ccbfb9086d1f08b1dfd7e8c2c81762",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/envelope.py",
+      "bytes": 2774,
+      "sha256": "4e42730dd1f83b55ab60e3c6584d270aa19a1eff9a64288a8b054b16ed096198",
+      "source": "packages/events/envelope.py",
+      "source_sha256": "4e42730dd1f83b55ab60e3c6584d270aa19a1eff9a64288a8b054b16ed096198",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/events/validation.py",
+      "bytes": 7841,
+      "sha256": "99231fc98f44fdd535a38e3decf371a0e43dd4a098e613a13c9b7a445faf54f3",
+      "source": "packages/events/validation.py",
+      "source_sha256": "99231fc98f44fdd535a38e3decf371a0e43dd4a098e613a13c9b7a445faf54f3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/__init__.py",
+      "bytes": 2503,
+      "sha256": "d303712bec798330ee85a293da45fa6487056705fd8890ed1589fc663eb46744",
+      "source": "packages/kafka/__init__.py",
+      "source_sha256": "2264424e12a397f3d114b56ebb0a0ddd917b98c4a3f3c80d77870be6d59602e2",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/kafka/admin.py",
+      "bytes": 3571,
+      "sha256": "a1847122f44aa2deb6d1b1a1c514ed84fcba66de7dac5d0a438136358a9a418b",
+      "source": "packages/kafka/admin.py",
+      "source_sha256": "a1847122f44aa2deb6d1b1a1c514ed84fcba66de7dac5d0a438136358a9a418b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/batch_consumer.py",
+      "bytes": 14408,
+      "sha256": "71fcd9f2841c2ca395f1033b7f169e785a27296745bcfcebf7b4837bdfd837d6",
+      "source": "packages/kafka/batch_consumer.py",
+      "source_sha256": "71fcd9f2841c2ca395f1033b7f169e785a27296745bcfcebf7b4837bdfd837d6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/clients.py",
+      "bytes": 4181,
+      "sha256": "92ba0fea801b75631ffc9f9fdf93cfa99aaaf45ec9cbd1209c2b52f6da040135",
+      "source": "packages/kafka/clients.py",
+      "source_sha256": "92ba0fea801b75631ffc9f9fdf93cfa99aaaf45ec9cbd1209c2b52f6da040135",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/consumer.py",
+      "bytes": 16226,
+      "sha256": "6f5e2b02b6c20adb2b97f88a21d96b7e18488bc647fcd67d09589a56557bc624",
+      "source": "packages/kafka/consumer.py",
+      "source_sha256": "6f5e2b02b6c20adb2b97f88a21d96b7e18488bc647fcd67d09589a56557bc624",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/dead_letter.py",
+      "bytes": 6725,
+      "sha256": "1a38b3a468c6b98b889062256c03bbee475aba7f24ae01e36c4d2c55cbda8a99",
+      "source": "packages/kafka/dead_letter.py",
+      "source_sha256": "1a38b3a468c6b98b889062256c03bbee475aba7f24ae01e36c4d2c55cbda8a99",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/errors.py",
+      "bytes": 1225,
+      "sha256": "d6ed6f2668efc89161ae84741b0f04ad39eaa1fedb88564a98489d5de9dd9e65",
+      "source": "packages/kafka/errors.py",
+      "source_sha256": "d6ed6f2668efc89161ae84741b0f04ad39eaa1fedb88564a98489d5de9dd9e65",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/producer.py",
+      "bytes": 9589,
+      "sha256": "373ae2aa3f6ed11d056d8d87c604458993c4198767750c7820d9b19f31b30dd6",
+      "source": "packages/kafka/producer.py",
+      "source_sha256": "373ae2aa3f6ed11d056d8d87c604458993c4198767750c7820d9b19f31b30dd6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/rebalance.py",
+      "bytes": 1642,
+      "sha256": "48ff725a5346c39fdeed5f226c801a2e989e4114a5914a55f0b2922e2dc165ed",
+      "source": "packages/kafka/rebalance.py",
+      "source_sha256": "48ff725a5346c39fdeed5f226c801a2e989e4114a5914a55f0b2922e2dc165ed",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/retry.py",
+      "bytes": 3912,
+      "sha256": "0c467d47ce78faadd5f547c7307d6ee12bd79fd342b43f7a4653a1561dc41262",
+      "source": "packages/kafka/retry.py",
+      "source_sha256": "0c467d47ce78faadd5f547c7307d6ee12bd79fd342b43f7a4653a1561dc41262",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/serialization.py",
+      "bytes": 3964,
+      "sha256": "0bf2de883e81e3f16459f9e8ed5ecd99f24d4e803389477630fe99e45a431b0a",
+      "source": "packages/kafka/serialization.py",
+      "source_sha256": "0bf2de883e81e3f16459f9e8ed5ecd99f24d4e803389477630fe99e45a431b0a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/kafka/topics.py",
+      "bytes": 3726,
+      "sha256": "8aefe5a331a1b9f95cf035004c2766eebf16ce4f848460fa5199f4d3cd3d8afe",
+      "source": "packages/kafka/topics.py",
+      "source_sha256": "a3405e53e906ca4163927b6d62fa4ba7886529c8feb24e8aa47effaae207d617",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/observability/__init__.py",
+      "bytes": 1653,
+      "sha256": "e52d7e8c1a14881e52829813de792cc02793eb237badb81105deccf4dd8db9c0",
+      "source": "packages/observability/__init__.py",
+      "source_sha256": "e52d7e8c1a14881e52829813de792cc02793eb237badb81105deccf4dd8db9c0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/asgi.py",
+      "bytes": 6339,
+      "sha256": "8ac45873d25adc21869a0dfa439f163bb1f3025663011d4be5e2fb7adbe85077",
+      "source": "packages/observability/asgi.py",
+      "source_sha256": "8ac45873d25adc21869a0dfa439f163bb1f3025663011d4be5e2fb7adbe85077",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/context.py",
+      "bytes": 4625,
+      "sha256": "2bac1b83c3935543dd34be3b8cd35d6f29986336e035f7a6e73263942260be67",
+      "source": "packages/observability/context.py",
+      "source_sha256": "2bac1b83c3935543dd34be3b8cd35d6f29986336e035f7a6e73263942260be67",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/formatting.py",
+      "bytes": 3301,
+      "sha256": "a3970c316cfe7cfd140d5da2a436d880b3c02c714be98a6213cbd265130bfeac",
+      "source": "packages/observability/formatting.py",
+      "source_sha256": "a3970c316cfe7cfd140d5da2a436d880b3c02c714be98a6213cbd265130bfeac",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/health_server.py",
+      "bytes": 5809,
+      "sha256": "9bbfb78aab8400307fe82236816b025035778a8de897575e1e7c152e8978eac7",
+      "source": "packages/observability/health_server.py",
+      "source_sha256": "9bbfb78aab8400307fe82236816b025035778a8de897575e1e7c152e8978eac7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/logging_config.py",
+      "bytes": 1431,
+      "sha256": "69a34752c65cda6d76b6df2fca4c550ace9573e3b56b27ec8dc2be56cd709ce5",
+      "source": "packages/observability/logging_config.py",
+      "source_sha256": "69a34752c65cda6d76b6df2fca4c550ace9573e3b56b27ec8dc2be56cd709ce5",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/metrics.py",
+      "bytes": 3016,
+      "sha256": "7a03edb7a462d67cc1302dc1ee748de3f4edde0e0898990988c47d9d1610b1a4",
+      "source": "packages/observability/metrics.py",
+      "source_sha256": "7a03edb7a462d67cc1302dc1ee748de3f4edde0e0898990988c47d9d1610b1a4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/observability/redaction.py",
+      "bytes": 4751,
+      "sha256": "1e7814884b6e367343827d0b3019a23abf2b1f3535157cbd975fc5b0d53f0363",
+      "source": "packages/observability/redaction.py",
+      "source_sha256": "1e7814884b6e367343827d0b3019a23abf2b1f3535157cbd975fc5b0d53f0363",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "packages/redis/__init__.py",
+      "bytes": 500,
+      "sha256": "ad5e54a47d26f98fb67cf225d6f7be5cad695fb3d0806a2a9114fba90c6f7d05",
+      "source": "packages/redis/__init__.py",
+      "source_sha256": "70154892f904d8794651a4bb61e9cd0c00132f122c288cfea145af7f1021b78b",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "packages/redis/client.py",
+      "bytes": 10816,
+      "sha256": "10e2ccdf416b9ac345e12aa0412fa387357f20ac6f58804cd73f2cfcd703c87a",
+      "source": "packages/redis/client.py",
+      "source_sha256": "10e2ccdf416b9ac345e12aa0412fa387357f20ac6f58804cd73f2cfcd703c87a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "pentra.pdf",
+      "bytes": 89307,
+      "sha256": "26a379d14c4c4a01bdfdd531df5ee871f0b06d367797a73f359e0b2bde75cced",
+      "source": "pentra.pdf",
+      "source_sha256": "26a379d14c4c4a01bdfdd531df5ee871f0b06d367797a73f359e0b2bde75cced",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "PHASE1_FILE_AUDIT_AR.md",
+      "bytes": 6919,
+      "sha256": "2095a821161f12d60661301ddccf35486ad65b5467dc524e819d6ebb72450c2c",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 5057,
+      "sha256": "c6c5a41410bb8aaaa9bb4d7eb288e27ce1663c41c6d017af709f334cda9be283",
+      "source": "pyproject.toml",
+      "source_sha256": "ca07afd26d20f2010658b392bd75fcdfc15645597e0c1b2816c81fd7faa56de8",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "README.md",
+      "bytes": 730,
+      "sha256": "e1f7387f52ad828faae3c0e550782386274f7e4d201e5e8520e0e3180719a5de",
+      "source": "README.md",
+      "source_sha256": "a532a0e5e6cdab09e2194b9b243c725e19474ec07e9fad62e83e75e0656f21e7",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "reports/COMPLETED_VERSION_REPORT.html",
+      "bytes": 77727,
+      "sha256": "fc41c104dc22b3da659ba84988bfd3023e8ae8c89f08e7df80be36fed3ba536b",
+      "source": "phase 1/COMPLETED_VERSION_REPORT.html",
+      "source_sha256": "fc41c104dc22b3da659ba84988bfd3023e8ae8c89f08e7df80be36fed3ba536b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "reports/DEEP_COMPARISON_REPORT.html",
+      "bytes": 94552,
+      "sha256": "e631e4d33c58a377820f40639a31480b43aa36a60fa561e49b1ea7ec569226e5",
+      "source": "phase 1/DEEP_COMPARISON_REPORT.html",
+      "source_sha256": "e631e4d33c58a377820f40639a31480b43aa36a60fa561e49b1ea7ec569226e5",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "reports/PENTRA_PDF_COMPARISON.html",
+      "bytes": 53629,
+      "sha256": "05f210748493d98d2333bcf239888bb552fb68b3517c5c722fe632de8212a821",
+      "source": "phase 1/PENTRA_PDF_COMPARISON.html",
+      "source_sha256": "05f210748493d98d2333bcf239888bb552fb68b3517c5c722fe632de8212a821",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "reports/PHASE_1_COMPARISON_REPORT.html",
+      "bytes": 122423,
+      "sha256": "0e124a9e4ba384c355a38b59dfcd3981166bda9dc5957ad2d481b996f1f1089f",
+      "source": "phase 1/PHASE_1_COMPARISON_REPORT.html",
+      "source_sha256": "0e124a9e4ba384c355a38b59dfcd3981166bda9dc5957ad2d481b996f1f1089f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "reports/PHASE_1_IMPLEMENTATION_REPORT.html",
+      "bytes": 44904,
+      "sha256": "4a1e7d9ec6cfc224e50356c0631a9351ccb692ad61df3c446e6cee6dc29e2d46",
+      "source": "phase 1/PHASE_1_IMPLEMENTATION_REPORT.html",
+      "source_sha256": "4a1e7d9ec6cfc224e50356c0631a9351ccb692ad61df3c446e6cee6dc29e2d46",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "scripts/generate_event_schemas.py",
+      "bytes": 1414,
+      "sha256": "73ed04bda60088896bad280572b81a0ddd1bc2335ee151fe926a0dd973dba30b",
+      "source": "scripts/generate_event_schemas.py",
+      "source_sha256": "73ed04bda60088896bad280572b81a0ddd1bc2335ee151fe926a0dd973dba30b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "scripts/kafka_create_topics.py",
+      "bytes": 1439,
+      "sha256": "2193afec11f4980e211cfc5eb003563f258ed3c30b1926dccfce8d65c398a828",
+      "source": "scripts/kafka_create_topics.py",
+      "source_sha256": "2193afec11f4980e211cfc5eb003563f258ed3c30b1926dccfce8d65c398a828",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "scripts/lab_phase1.py",
+      "bytes": 15988,
+      "sha256": "998fcb580c927269c22a02fc79456986d5f9db3ac3cdc1e3e1dd05aef7984b61",
+      "source": "scripts/lab_phase1.py",
+      "source_sha256": "985be3b7e49be6e9da7a4b346ad7605ad12e6d400b45235253e56986a4b6ce3c",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "START_HERE_AR.md",
+      "bytes": 5253,
+      "sha256": "549b8283885e67531802e96fbc5f4f2b897339ac187000c7176f26dab81391e1",
+      "provenance": "generated_copy_documentation_or_schema"
+    },
+    {
+      "path": "tests/e2e/conftest.py",
+      "bytes": 502,
+      "sha256": "3410df0164ac75271a0e032195f17cd8e42f1c76c2071506725d9dd5a75e2458",
+      "source": "tests/e2e/conftest.py",
+      "source_sha256": "3410df0164ac75271a0e032195f17cd8e42f1c76c2071506725d9dd5a75e2458",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/phase1/__init__.py",
+      "bytes": 352,
+      "sha256": "4fdf3f02a54a474b4590bc046200118731acc1eb1b4ab374c44bd62e09499c63",
+      "source": "tests/e2e/phase1/__init__.py",
+      "source_sha256": "4fdf3f02a54a474b4590bc046200118731acc1eb1b4ab374c44bd62e09499c63",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/phase1/__main__.py",
+      "bytes": 3331,
+      "sha256": "f1129a19d1466132e4d10f684ea746ffcf785d33eccd1fd89e1bd299c8f4c8da",
+      "source": "tests/e2e/phase1/__main__.py",
+      "source_sha256": "ce4e969110323c2098c075754ab23d7852212f62888190f7040e2c1da00a68cf",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/e2e/phase1/generator.py",
+      "bytes": 9573,
+      "sha256": "1940e84bd98f00f5c196545a5e68e317ca0bac0e263dc9e96ce6068e7e2e07d8",
+      "source": "tests/e2e/phase1/generator.py",
+      "source_sha256": "1940e84bd98f00f5c196545a5e68e317ca0bac0e263dc9e96ce6068e7e2e07d8",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/phase1/infrastructure.py",
+      "bytes": 17398,
+      "sha256": "efd08321e53fecd7bd9d8a1f41faa8b83337c99781f030aaad81e54c05b6c2df",
+      "source": "tests/e2e/phase1/infrastructure.py",
+      "source_sha256": "5c6869441c5df1740d75a3fa9a908759120bbcedf7f54aacc445977e958e0f2e",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/e2e/phase1/ledger.py",
+      "bytes": 7050,
+      "sha256": "04259ff164d918d981c7944eeea97912a5faf5ee6bec3e62f917e94c9d51ca7f",
+      "source": "tests/e2e/phase1/ledger.py",
+      "source_sha256": "04259ff164d918d981c7944eeea97912a5faf5ee6bec3e62f917e94c9d51ca7f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/phase1/report.py",
+      "bytes": 7081,
+      "sha256": "54314095058e4c0800fc449f2121ef910c5add3c2964036ac4aa2f5505fb0316",
+      "source": "tests/e2e/phase1/report.py",
+      "source_sha256": "54314095058e4c0800fc449f2121ef910c5add3c2964036ac4aa2f5505fb0316",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/phase1/verification.py",
+      "bytes": 37534,
+      "sha256": "552ae8bc877627d887162eca54b8d472a82ead919e95ff4e6e039b8237ecd733",
+      "source": "tests/e2e/phase1/verification.py",
+      "source_sha256": "552ae8bc877627d887162eca54b8d472a82ead919e95ff4e6e039b8237ecd733",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/e2e/test_phase1_pipeline.py",
+      "bytes": 1741,
+      "sha256": "8712b3227af1d944110a17434923ca33547145592d337df99def0b14543e51a0",
+      "source": "tests/e2e/test_phase1_pipeline.py",
+      "source_sha256": "9b75c3c92896faae406f4ededc6175380b0ebbbb9043ae46acdb40507b6409ee",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/integration/api/conftest.py",
+      "bytes": 1709,
+      "sha256": "29e363f4a744cc4de164d4749172506f77969c0169ddf82550f9df1695ff7e50",
+      "source": "tests/integration/api/conftest.py",
+      "source_sha256": "29e363f4a744cc4de164d4749172506f77969c0169ddf82550f9df1695ff7e50",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/api/helpers.py",
+      "bytes": 138,
+      "sha256": "3939c881477b48f970e8f72a34cbc3cf787ce3e73fc0ac37be624a552e276de4",
+      "source": "tests/integration/api/helpers.py",
+      "source_sha256": "3939c881477b48f970e8f72a34cbc3cf787ce3e73fc0ac37be624a552e276de4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/api/test_ingestion.py",
+      "bytes": 3043,
+      "sha256": "c944b9564bb97ec00e914a0f4c0ab79465456563fe886832ea955ed9f1fd0e04",
+      "source": "tests/integration/api/test_ingestion.py",
+      "source_sha256": "c944b9564bb97ec00e914a0f4c0ab79465456563fe886832ea955ed9f1fd0e04",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/conftest.py",
+      "bytes": 2935,
+      "sha256": "43cd844b01dabe863420ffb12721ff330c0cd1eb20f1bf1406fe0414fbd51201",
+      "source": "tests/integration/database/conftest.py",
+      "source_sha256": "124aee722ecafbe8d4e6b8c3c94f49b0786628906826822e35a4cf7341e301c9",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/integration/database/test_agent_registry.py",
+      "bytes": 5501,
+      "sha256": "d0cd671e153050a61d443832493126d6a1b5b90389cc1b8fd075c40ecd63480d",
+      "source": "tests/integration/database/test_agent_registry.py",
+      "source_sha256": "d0cd671e153050a61d443832493126d6a1b5b90389cc1b8fd075c40ecd63480d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/test_connectivity.py",
+      "bytes": 4487,
+      "sha256": "bf4170ecf6a72ce5ddc7a5b5184282020649ddf59dcecf2f4dff1c9a94930917",
+      "source": "tests/integration/database/test_connectivity.py",
+      "source_sha256": "bf4170ecf6a72ce5ddc7a5b5184282020649ddf59dcecf2f4dff1c9a94930917",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/test_event_pagination.py",
+      "bytes": 4292,
+      "sha256": "0915ee268d1494bd7ffecbd7a5856c36449000ebfc86bf42543e3d486a724b46",
+      "source": "tests/integration/database/test_event_pagination.py",
+      "source_sha256": "0915ee268d1494bd7ffecbd7a5856c36449000ebfc86bf42543e3d486a724b46",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/test_migrations.py",
+      "bytes": 2260,
+      "sha256": "09c1c089e1c3e568a77f9385471b60a512f93ed991911fec0e9cda991a238b91",
+      "source": "tests/integration/database/test_migrations.py",
+      "source_sha256": "09c1c089e1c3e568a77f9385471b60a512f93ed991911fec0e9cda991a238b91",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/test_security_events.py",
+      "bytes": 14224,
+      "sha256": "64ad673ff922a82817de5a6021e02bea97ed98728fc0f9ef7ce335951476d9bb",
+      "source": "tests/integration/database/test_security_events.py",
+      "source_sha256": "64ad673ff922a82817de5a6021e02bea97ed98728fc0f9ef7ce335951476d9bb",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/database/test_supabase_roles.py",
+      "bytes": 4137,
+      "sha256": "3019cf645f40fe6d787b45cdf632b8a1a9bfbef8f86ae59cccb4e0ad3afdcbff",
+      "source": "tests/integration/database/test_supabase_roles.py",
+      "source_sha256": "e4fff6e3477e79d58ba07161cff83e4e16cbf1900930386857dad1f222b531c1",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/integration/kafka/conftest.py",
+      "bytes": 1960,
+      "sha256": "66616d7524f8e5b08fcaf7173d1fb948832a1edea4b3554e510306aa838f6261",
+      "source": "tests/integration/kafka/conftest.py",
+      "source_sha256": "66616d7524f8e5b08fcaf7173d1fb948832a1edea4b3554e510306aa838f6261",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/kafka/helpers.py",
+      "bytes": 5138,
+      "sha256": "6f20c69e64b92e9ec132dc9951a83fbd9497a7b72db55e98f130c0fcd19b1969",
+      "source": "tests/integration/kafka/helpers.py",
+      "source_sha256": "6f20c69e64b92e9ec132dc9951a83fbd9497a7b72db55e98f130c0fcd19b1969",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/kafka/test_caught_up.py",
+      "bytes": 2518,
+      "sha256": "0d2cdea669a2d8a4194dc1c4427e01e49df083e7936781ca2a51cd2f3e46288f",
+      "source": "tests/integration/kafka/test_caught_up.py",
+      "source_sha256": "0d2cdea669a2d8a4194dc1c4427e01e49df083e7936781ca2a51cd2f3e46288f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/kafka/test_kafka.py",
+      "bytes": 7398,
+      "sha256": "a44838e82b26acf8fa5f8bd0d0313b2fa3aa512e6d196e5f63faa2ff92a29c60",
+      "source": "tests/integration/kafka/test_kafka.py",
+      "source_sha256": "a44838e82b26acf8fa5f8bd0d0313b2fa3aa512e6d196e5f63faa2ff92a29c60",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/normalizer/conftest.py",
+      "bytes": 554,
+      "sha256": "1863d366d632c9aa816ba5820d71445802f0de68f5e613c21c3e66094ed7c464",
+      "source": "tests/integration/normalizer/conftest.py",
+      "source_sha256": "1863d366d632c9aa816ba5820d71445802f0de68f5e613c21c3e66094ed7c464",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/normalizer/test_normalizer.py",
+      "bytes": 13795,
+      "sha256": "4e42e54d95390a3109a76ed86e9b3888a4fb25fa0a9f9a7624d3f200e5bf4095",
+      "source": "tests/integration/normalizer/test_normalizer.py",
+      "source_sha256": "4e42e54d95390a3109a76ed86e9b3888a4fb25fa0a9f9a7624d3f200e5bf4095",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/redis/conftest.py",
+      "bytes": 1745,
+      "sha256": "74953e4f15daeeb4556a7a52d3f1dc1da790735cc72d56a903e295f4c4cd70d3",
+      "source": "tests/integration/redis/conftest.py",
+      "source_sha256": "74953e4f15daeeb4556a7a52d3f1dc1da790735cc72d56a903e295f4c4cd70d3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/integration/redis/test_redis.py",
+      "bytes": 7367,
+      "sha256": "f6d89c559777f91b3127955f6d905424eafb0f0a3f5dce953b55df8869094295",
+      "source": "tests/integration/redis/test_redis.py",
+      "source_sha256": "f6d89c559777f91b3127955f6d905424eafb0f0a3f5dce953b55df8869094295",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/services.py",
+      "bytes": 1030,
+      "sha256": "d302aab794544396e16c26cb5dc1cac7ea9e085e951bd3c50592b41eb1993d6a",
+      "source": "tests/services.py",
+      "source_sha256": "d302aab794544396e16c26cb5dc1cac7ea9e085e951bd3c50592b41eb1993d6a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fakes.py",
+      "bytes": 5439,
+      "sha256": "00d74f16a9811eaac8c447e21933cb02c711090db43e11c61f8eb0f40037635b",
+      "source": "tests/unit/agent/fakes.py",
+      "source_sha256": "00d74f16a9811eaac8c447e21933cb02c711090db43e11c61f8eb0f40037635b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/goflow2/goflow2_synthetic_lab.jsonl",
+      "bytes": 14158,
+      "sha256": "d47728e68c392032aae1aa5ee113d3f400256331c71ed0201c1069e653eaa006",
+      "source": "tests/unit/agent/fixtures/goflow2/goflow2_synthetic_lab.jsonl",
+      "source_sha256": "d47728e68c392032aae1aa5ee113d3f400256331c71ed0201c1069e653eaa006",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/pcap/lab_sample.pcap",
+      "bytes": 2554,
+      "sha256": "d8e70d687fa6e838cc3f2a6e8540b694c693c952a1101884b03bcc92a036cad6",
+      "source": "tests/unit/agent/fixtures/pcap/lab_sample.pcap",
+      "source_sha256": "d8e70d687fa6e838cc3f2a6e8540b694c693c952a1101884b03bcc92a036cad6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/pcap/lab_sample.pcapng",
+      "bytes": 3000,
+      "sha256": "4151e4cf13206edcce29392e65a28bc1b4d1f304ed0ff70e7e9a70c0573d1f18",
+      "source": "tests/unit/agent/fixtures/pcap/lab_sample.pcapng",
+      "source_sha256": "4151e4cf13206edcce29392e65a28bc1b4d1f304ed0ff70e7e9a70c0573d1f18",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/application_1000_application_crash.xml",
+      "bytes": 1370,
+      "sha256": "c0cbee9cdc15a2b779e60b47c029d89859200ab583369006948128bedd3601f0",
+      "source": "tests/unit/agent/fixtures/windows/application_1000_application_crash.xml",
+      "source_sha256": "c0cbee9cdc15a2b779e60b47c029d89859200ab583369006948128bedd3601f0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/application_11707_software_installed.xml",
+      "bytes": 859,
+      "sha256": "d9d39f7a038e4cfded9335f690d7a1e7426d0b367581355f886f0e3c6551f9e3",
+      "source": "tests/unit/agent/fixtures/windows/application_11707_software_installed.xml",
+      "source_sha256": "d9d39f7a038e4cfded9335f690d7a1e7426d0b367581355f886f0e3c6551f9e3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/application_warning_with_secrets.xml",
+      "bytes": 886,
+      "sha256": "79d38eb9524c564b922a9b70e3fbdf8cff26e4734bb8ab4a3d6ca62174d011ef",
+      "source": "tests/unit/agent/fixtures/windows/application_warning_with_secrets.xml",
+      "source_sha256": "79d38eb9524c564b922a9b70e3fbdf8cff26e4734bb8ab4a3d6ca62174d011ef",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4624_interactive_logon.xml",
+      "bytes": 2054,
+      "sha256": "173bfd15ed6e3d71c8a5c0a360209219bbd3d361534b2334ed2cfebd36314024",
+      "source": "tests/unit/agent/fixtures/windows/security_4624_interactive_logon.xml",
+      "source_sha256": "173bfd15ed6e3d71c8a5c0a360209219bbd3d361534b2334ed2cfebd36314024",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4624_network_logon.xml",
+      "bytes": 1956,
+      "sha256": "21c8e3c8f76bba22feafaf9aa6089963f39b66eb21d3f6351c0fe4ab81414c19",
+      "source": "tests/unit/agent/fixtures/windows/security_4624_network_logon.xml",
+      "source_sha256": "21c8e3c8f76bba22feafaf9aa6089963f39b66eb21d3f6351c0fe4ab81414c19",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4624_service_logon.xml",
+      "bytes": 1938,
+      "sha256": "8d38efa42356e5da1a5fae03595303606f737d992be9930092d9963351d1cb7a",
+      "source": "tests/unit/agent/fixtures/windows/security_4624_service_logon.xml",
+      "source_sha256": "8d38efa42356e5da1a5fae03595303606f737d992be9930092d9963351d1cb7a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4624_window_manager_logon.xml",
+      "bytes": 1945,
+      "sha256": "e7eef0566f3ccd33314d7db9ecf349befb8115465f7b04fd1bc1ca1d997dce30",
+      "source": "tests/unit/agent/fixtures/windows/security_4624_window_manager_logon.xml",
+      "source_sha256": "e7eef0566f3ccd33314d7db9ecf349befb8115465f7b04fd1bc1ca1d997dce30",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4625_unknown_account.xml",
+      "bytes": 1594,
+      "sha256": "4b379e0d197c692f2bf1e4d41822f1ed6876d02a5b6d3c4d0027d091b9949bc0",
+      "source": "tests/unit/agent/fixtures/windows/security_4625_unknown_account.xml",
+      "source_sha256": "4b379e0d197c692f2bf1e4d41822f1ed6876d02a5b6d3c4d0027d091b9949bc0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4625_wrong_password.xml",
+      "bytes": 1687,
+      "sha256": "52b243d0a17b4861df2c4da24038a14d260d53ac86c08cf379794087df0672a2",
+      "source": "tests/unit/agent/fixtures/windows/security_4625_wrong_password.xml",
+      "source_sha256": "52b243d0a17b4861df2c4da24038a14d260d53ac86c08cf379794087df0672a2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4634_logoff.xml",
+      "bytes": 925,
+      "sha256": "bbeaef7ff26eb0016be93d5a947164672cdb4760f3a81bef1780c2dafc964731",
+      "source": "tests/unit/agent/fixtures/windows/security_4634_logoff.xml",
+      "source_sha256": "bbeaef7ff26eb0016be93d5a947164672cdb4760f3a81bef1780c2dafc964731",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4647_user_logoff.xml",
+      "bytes": 889,
+      "sha256": "4801936fcda11836451c9c041ced204904db5862b84ebb37ae91adc628109536",
+      "source": "tests/unit/agent/fixtures/windows/security_4647_user_logoff.xml",
+      "source_sha256": "4801936fcda11836451c9c041ced204904db5862b84ebb37ae91adc628109536",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4648_explicit_credentials.xml",
+      "bytes": 1473,
+      "sha256": "1d2ac32e4e3cf4a61b823c3e49278324483ba14450930766b86ea9160ddee92e",
+      "source": "tests/unit/agent/fixtures/windows/security_4648_explicit_credentials.xml",
+      "source_sha256": "1d2ac32e4e3cf4a61b823c3e49278324483ba14450930766b86ea9160ddee92e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4672_special_privileges.xml",
+      "bytes": 972,
+      "sha256": "e841a10e1afd2e4677f95b036386bdcc43b436fb8ba0abd754fc2ed826a5e07e",
+      "source": "tests/unit/agent/fixtures/windows/security_4672_special_privileges.xml",
+      "source_sha256": "e841a10e1afd2e4677f95b036386bdcc43b436fb8ba0abd754fc2ed826a5e07e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/security_4740_account_locked_out.xml",
+      "bytes": 1035,
+      "sha256": "eb9e3f470a4c4cf66791bf7f3fe17fad621303e475dfd231481ffbddd4e1c76c",
+      "source": "tests/unit/agent/fixtures/windows/security_4740_account_locked_out.xml",
+      "source_sha256": "eb9e3f470a4c4cf66791bf7f3fe17fad621303e475dfd231481ffbddd4e1c76c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_10016_dcom.xml",
+      "bytes": 833,
+      "sha256": "ee9533be551566c14fd67fde6f8fae97916a8423c41d38faf125f7b1a403dfb9",
+      "source": "tests/unit/agent/fixtures/windows/system_10016_dcom.xml",
+      "source_sha256": "ee9533be551566c14fd67fde6f8fae97916a8423c41d38faf125f7b1a403dfb9",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_104_log_cleared.xml",
+      "bytes": 982,
+      "sha256": "dea9f181ff7c9960622bd197cc6ce6f6090a7d04bd6677ad1e1c98c40f82ed09",
+      "source": "tests/unit/agent/fixtures/windows/system_104_log_cleared.xml",
+      "source_sha256": "dea9f181ff7c9960622bd197cc6ce6f6090a7d04bd6677ad1e1c98c40f82ed09",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_41_kernel_power.xml",
+      "bytes": 963,
+      "sha256": "91cfd0927da89cb7fe82abb506bdf494273966f3a2a447f8eb72c764ebc3ce5d",
+      "source": "tests/unit/agent/fixtures/windows/system_41_kernel_power.xml",
+      "source_sha256": "91cfd0927da89cb7fe82abb506bdf494273966f3a2a447f8eb72c764ebc3ce5d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_6008_unexpected_shutdown.xml",
+      "bytes": 748,
+      "sha256": "9a18012191d80042e86764077f06f4f0aef75698d82d9040654e19c200ab2dfb",
+      "source": "tests/unit/agent/fixtures/windows/system_6008_unexpected_shutdown.xml",
+      "source_sha256": "9a18012191d80042e86764077f06f4f0aef75698d82d9040654e19c200ab2dfb",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_7036_service_state_changed.xml",
+      "bytes": 781,
+      "sha256": "6850854f5ef2c5821b152ff5de6c873fb33b54c763491b118e019e31a2c45a38",
+      "source": "tests/unit/agent/fixtures/windows/system_7036_service_state_changed.xml",
+      "source_sha256": "6850854f5ef2c5821b152ff5de6c873fb33b54c763491b118e019e31a2c45a38",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/fixtures/windows/system_7045_service_installed.xml",
+      "bytes": 1034,
+      "sha256": "dc73ffbcfe515b8f7386caab59f5e6c66d943385dc738d4077ed6617f7e66695",
+      "source": "tests/unit/agent/fixtures/windows/system_7045_service_installed.xml",
+      "source_sha256": "dc73ffbcfe515b8f7386caab59f5e6c66d943385dc738d4077ed6617f7e66695",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_agent.py",
+      "bytes": 10668,
+      "sha256": "f847059337c0d66ba973570c2cc160f73277c08ee76fba3e15331ae5e347392a",
+      "source": "tests/unit/agent/test_agent.py",
+      "source_sha256": "f847059337c0d66ba973570c2cc160f73277c08ee76fba3e15331ae5e347392a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_batcher.py",
+      "bytes": 9120,
+      "sha256": "237853b23af5da3254ea303e322b49b93e2c71de4778d1226c7168c4f0c00511",
+      "source": "tests/unit/agent/test_batcher.py",
+      "source_sha256": "237853b23af5da3254ea303e322b49b93e2c71de4778d1226c7168c4f0c00511",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_cli.py",
+      "bytes": 2802,
+      "sha256": "c237ec158ecf1c5effb3e8fde1f6b03344dca15d617502e2b91b9f2dc116c61c",
+      "source": "tests/unit/agent/test_cli.py",
+      "source_sha256": "c237ec158ecf1c5effb3e8fde1f6b03344dca15d617502e2b91b9f2dc116c61c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_client.py",
+      "bytes": 6314,
+      "sha256": "881c8a6f53487d613b2820183826a0676f0f7aa67355f96b1148eca52028ec5f",
+      "source": "tests/unit/agent/test_client.py",
+      "source_sha256": "881c8a6f53487d613b2820183826a0676f0f7aa67355f96b1148eca52028ec5f",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_collector_settings.py",
+      "bytes": 4764,
+      "sha256": "d55a018415bd65d8a994d45e07a66463238e58362071d10fe2d4df8d2782747c",
+      "source": "tests/unit/agent/test_collector_settings.py",
+      "source_sha256": "d55a018415bd65d8a994d45e07a66463238e58362071d10fe2d4df8d2782747c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_collectors.py",
+      "bytes": 11675,
+      "sha256": "25410e64f74d93537b6cc10d635d71eb2170b443e34267f8a64d54adedfc9e27",
+      "source": "tests/unit/agent/test_collectors.py",
+      "source_sha256": "25410e64f74d93537b6cc10d635d71eb2170b443e34267f8a64d54adedfc9e27",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_contract.py",
+      "bytes": 4187,
+      "sha256": "49e7a51c375bf1e2c57acd1d801737b41295710f6277113983fda59332708ba2",
+      "source": "tests/unit/agent/test_contract.py",
+      "source_sha256": "49e7a51c375bf1e2c57acd1d801737b41295710f6277113983fda59332708ba2",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_identity_and_backoff.py",
+      "bytes": 3697,
+      "sha256": "7b4a830518478339ed4c1572785c0fa6ededacd5db5c4e4fa8c05fca0f60e30c",
+      "source": "tests/unit/agent/test_identity_and_backoff.py",
+      "source_sha256": "7b4a830518478339ed4c1572785c0fa6ededacd5db5c4e4fa8c05fca0f60e30c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_network_collectors.py",
+      "bytes": 14986,
+      "sha256": "08140f3bd0f8ccb541eba422423460d06ebc92e3975644f0f6839d29a9195b8b",
+      "source": "tests/unit/agent/test_network_collectors.py",
+      "source_sha256": "08140f3bd0f8ccb541eba422423460d06ebc92e3975644f0f6839d29a9195b8b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_spool.py",
+      "bytes": 6521,
+      "sha256": "8a7e860909f77ca4926a2c518974ba9db9da3b3959767f50e46cdf224f156bd4",
+      "source": "tests/unit/agent/test_spool.py",
+      "source_sha256": "8a7e860909f77ca4926a2c518974ba9db9da3b3959767f50e46cdf224f156bd4",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_spool_crypto.py",
+      "bytes": 8994,
+      "sha256": "506e6acaf12b5f1d234b26b8dd0d18d161dff05c226134938db4d8a203c911d7",
+      "source": "tests/unit/agent/test_spool_crypto.py",
+      "source_sha256": "506e6acaf12b5f1d234b26b8dd0d18d161dff05c226134938db4d8a203c911d7",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_syscall_collectors.py",
+      "bytes": 13544,
+      "sha256": "d4e576566cc6a142044592d18fdc3515d51682ff98ae08b4f22450bd51ba084e",
+      "source": "tests/unit/agent/test_syscall_collectors.py",
+      "source_sha256": "f8c3e83fca573119b806d602cd8d2a0129d6a694fd4fc69bc6e35688e9f5e8a5",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/agent/test_syslog_collector.py",
+      "bytes": 14732,
+      "sha256": "86db380ddc2f083adb307eedb883a6c71c91cb06dfe92e1f1b89f1f4073f09df",
+      "source": "tests/unit/agent/test_syslog_collector.py",
+      "source_sha256": "86db380ddc2f083adb307eedb883a6c71c91cb06dfe92e1f1b89f1f4073f09df",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_tail.py",
+      "bytes": 4084,
+      "sha256": "e4f32e2337c1fbaffd5499141739eded8214f49d95d9dd659eaea98f8ab762bd",
+      "source": "tests/unit/agent/test_tail.py",
+      "source_sha256": "e4f32e2337c1fbaffd5499141739eded8214f49d95d9dd659eaea98f8ab762bd",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/agent/test_windows_collectors.py",
+      "bytes": 14990,
+      "sha256": "14ea18a1aecf4650782485ef7910a1acfacc6496ed51b8e797fe59fdefe1dc0e",
+      "source": "tests/unit/agent/test_windows_collectors.py",
+      "source_sha256": "14ea18a1aecf4650782485ef7910a1acfacc6496ed51b8e797fe59fdefe1dc0e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/fakes.py",
+      "bytes": 2477,
+      "sha256": "3a2b01e67e7d272235a231f288579206f0e9904dc47c56ba2121cfe4f75a5d5e",
+      "source": "tests/unit/api/fakes.py",
+      "source_sha256": "3a2b01e67e7d272235a231f288579206f0e9904dc47c56ba2121cfe4f75a5d5e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_app.py",
+      "bytes": 3263,
+      "sha256": "ebe3318eef499f9b91e8eb389347b34d96b733e799dc6d830b2d9819e49f228c",
+      "source": "tests/unit/api/test_app.py",
+      "source_sha256": "ebe3318eef499f9b91e8eb389347b34d96b733e799dc6d830b2d9819e49f228c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_components.py",
+      "bytes": 7745,
+      "sha256": "0464be85cd64b10298dfaf0aba8e1ee55315786c172db12783426532327ea4ba",
+      "source": "tests/unit/api/test_components.py",
+      "source_sha256": "0464be85cd64b10298dfaf0aba8e1ee55315786c172db12783426532327ea4ba",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_errors.py",
+      "bytes": 821,
+      "sha256": "722554d8938847749416b40ae3e5a18297c7f029ae4974f91809a917dbb76cdd",
+      "source": "tests/unit/api/test_errors.py",
+      "source_sha256": "722554d8938847749416b40ae3e5a18297c7f029ae4974f91809a917dbb76cdd",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_host_binding.py",
+      "bytes": 6607,
+      "sha256": "495e341e8c0ccf61f6084d3b37c530bfab8f04ebf4c0d815cbabd4e7be5f7a21",
+      "source": "tests/unit/api/test_host_binding.py",
+      "source_sha256": "495e341e8c0ccf61f6084d3b37c530bfab8f04ebf4c0d815cbabd4e7be5f7a21",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_ingest_batch.py",
+      "bytes": 4868,
+      "sha256": "139f94a48f6164d4fc2846895f21843770cb9adb366a788b6b358ca488d80bcd",
+      "source": "tests/unit/api/test_ingest_batch.py",
+      "source_sha256": "139f94a48f6164d4fc2846895f21843770cb9adb366a788b6b358ca488d80bcd",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_ingest_event.py",
+      "bytes": 8822,
+      "sha256": "7cd98ee9b9e86f750909e2ab455bd957eb3df75dd8727f77ff2c373ee1a6a589",
+      "source": "tests/unit/api/test_ingest_event.py",
+      "source_sha256": "7cd98ee9b9e86f750909e2ab455bd957eb3df75dd8727f77ff2c373ee1a6a589",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_ingestion_validation.py",
+      "bytes": 1805,
+      "sha256": "87e723cb6c690118802aaca94e3ffef899b73f82360ae5a2f650cbb25e8a1506",
+      "source": "tests/unit/api/test_phase7_input_validation.py",
+      "source_sha256": "ba65eb1c6d5dceeb9936dbd0732689994d6e3079295b7324dbd666d667a5467e",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/api/test_openapi.py",
+      "bytes": 3243,
+      "sha256": "6a6bf0dc66dc6bb6d4b222a80331640e19362f74356773481be6a2dc9dcb2e60",
+      "source": "tests/unit/api/test_openapi.py",
+      "source_sha256": "6a6bf0dc66dc6bb6d4b222a80331640e19362f74356773481be6a2dc9dcb2e60",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/api/test_resilience.py",
+      "bytes": 10414,
+      "sha256": "8f805334b9739e77a582cc9b9ee94e64541a804a5ff1f141efb22dda2a73b207",
+      "source": "tests/unit/api/test_resilience.py",
+      "source_sha256": "8f805334b9739e77a582cc9b9ee94e64541a804a5ff1f141efb22dda2a73b207",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/config/conftest.py",
+      "bytes": 2595,
+      "sha256": "139257973005016b3638a9e1989c6120f28ee2409c29d286194ad2acf740b16d",
+      "source": "tests/unit/config/conftest.py",
+      "source_sha256": "5ff13ddeec93737b0f150b97387851c1afad0f5262e32b61fd98d9579993d5e3",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/config/test_documentation.py",
+      "bytes": 1797,
+      "sha256": "bc1eb939fc3a6376f45a66aef14c42ad73c20cf50830f3f62dbd30c0f667a5fd",
+      "source": "tests/unit/config/test_documentation.py",
+      "source_sha256": "84346776fee14006b2b4f9f6ee0970976c1d3bdf7e315cde01a31b692cf6e256",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/config/test_environments.py",
+      "bytes": 7052,
+      "sha256": "0f1625b525ca318a56d2bc2b8ce42674d1b8712c4bcc636d68ca0e2ca32b0fbe",
+      "source": "tests/unit/config/test_environments.py",
+      "source_sha256": "f21051bd578708ac810dc8065da63689e482935f16ac2ef6ac07a82b5ef0094a",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/config/test_ingest_client_hosts.py",
+      "bytes": 4983,
+      "sha256": "83ab5ae092c710a6ad1979de88e0d4ab3620e7eb6888846c0810a2e3097eda67",
+      "source": "tests/unit/config/test_ingest_client_hosts.py",
+      "source_sha256": "4ef6249876bbf327e96aafcba95eaa3d70eb0364574e4f8b5cf22201ac62c48b",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/config/test_secret_safety.py",
+      "bytes": 2901,
+      "sha256": "90a2437673f7ac38c72180d455645a56b0c93fd4aac087190cfafb7760299a63",
+      "source": "tests/unit/config/test_secret_safety.py",
+      "source_sha256": "9e67b0131a133afd9568e1fe68dc3d2f3250914e854ace7b780d7255b77d0db5",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/config/test_sections.py",
+      "bytes": 20295,
+      "sha256": "39dda51eeedda54ea9e13a191f91b5e69e3ce2ae47606b490fe648e27037c59c",
+      "source": "tests/unit/config/test_sections.py",
+      "source_sha256": "585eb6352951440d5b3bc47cf151dfd98a7b448d05000cf75ee8df91f14faf25",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/conftest.py",
+      "bytes": 764,
+      "sha256": "c4d621206920b16adc3a64e8ac8db3393ad74ca15d32543c173ae1a61ad4c3a8",
+      "source": "tests/unit/conftest.py",
+      "source_sha256": "c4d621206920b16adc3a64e8ac8db3393ad74ca15d32543c173ae1a61ad4c3a8",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/conftest.py",
+      "bytes": 1207,
+      "sha256": "d2242466480c04b1b29861a8beb44a3a1b0ddc684608548144218c511e6a0e43",
+      "source": "tests/unit/database/conftest.py",
+      "source_sha256": "d2242466480c04b1b29861a8beb44a3a1b0ddc684608548144218c511e6a0e43",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_base.py",
+      "bytes": 691,
+      "sha256": "f284796ba895853357c3f1f3a53ff12ffbdd9ad2842dbad82851038700375751",
+      "source": "tests/unit/database/test_base.py",
+      "source_sha256": "f284796ba895853357c3f1f3a53ff12ffbdd9ad2842dbad82851038700375751",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_database.py",
+      "bytes": 3003,
+      "sha256": "ca58d8961448a78335db814fa88cc442a1f03252c90334d7310a0f242ad1e3e0",
+      "source": "tests/unit/database/test_database.py",
+      "source_sha256": "ca58d8961448a78335db814fa88cc442a1f03252c90334d7310a0f242ad1e3e0",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_engine.py",
+      "bytes": 3691,
+      "sha256": "a602f823f55f33ddce08c13e5b8b236a1f88e60b553d6a826287868ed8b3dcae",
+      "source": "tests/unit/database/test_engine.py",
+      "source_sha256": "a602f823f55f33ddce08c13e5b8b236a1f88e60b553d6a826287868ed8b3dcae",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_ids.py",
+      "bytes": 723,
+      "sha256": "780c85ffe022bfc388348048b25f0bc341e5f7616c547cb387e49c17dd6a8072",
+      "source": "tests/unit/database/test_ids.py",
+      "source_sha256": "780c85ffe022bfc388348048b25f0bc341e5f7616c547cb387e49c17dd6a8072",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_models.py",
+      "bytes": 3824,
+      "sha256": "4d8bd9d2da31e7c3af12483d459f183655e6f11cf33fc975faa0b66f8118d50a",
+      "source": "tests/unit/database/test_models.py",
+      "source_sha256": "4d8bd9d2da31e7c3af12483d459f183655e6f11cf33fc975faa0b66f8118d50a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_repository.py",
+      "bytes": 2264,
+      "sha256": "45a7414b71ab638f89fe3604f159fc296dd669dd210babb164651f1900df773b",
+      "source": "tests/unit/database/test_repository.py",
+      "source_sha256": "45a7414b71ab638f89fe3604f159fc296dd669dd210babb164651f1900df773b",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/database/test_schema_migration.py",
+      "bytes": 4676,
+      "sha256": "73ee973fe665528b9a6b37fdaf12b5cffdeb33c051eeb0c27401c405aefcc613",
+      "source": "tests/unit/database/test_schema_migration.py",
+      "source_sha256": "13151b6eabb9409a114640548b2c7206040c7b09f1a7a4db71724db8fe7deadc",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/database/test_security_event_repository.py",
+      "bytes": 8694,
+      "sha256": "5b80a92b7292734e73a6c534b81491cb6eeff9a9bd455c03cde2865541080533",
+      "source": "tests/unit/database/test_security_event_repository.py",
+      "source_sha256": "5b80a92b7292734e73a6c534b81491cb6eeff9a9bd455c03cde2865541080533",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/canonical/samples.py",
+      "bytes": 2565,
+      "sha256": "65ca948d7b8749ab2b85eb7695977d45436b0de831e5f2b1973cf5232f80ae72",
+      "source": "tests/unit/events/canonical/samples.py",
+      "source_sha256": "65ca948d7b8749ab2b85eb7695977d45436b0de831e5f2b1973cf5232f80ae72",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/canonical/test_codec.py",
+      "bytes": 6610,
+      "sha256": "eb90545ca3973f456dbaf0c71bf887096d3a354bceef83b18a53a78957c117d3",
+      "source": "tests/unit/events/canonical/test_codec.py",
+      "source_sha256": "eb90545ca3973f456dbaf0c71bf887096d3a354bceef83b18a53a78957c117d3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/canonical/test_metadata.py",
+      "bytes": 4950,
+      "sha256": "04e9994ab19c1e67a4c05db9fd1fe44ddbeed4843b2088f6ec10b855105d8855",
+      "source": "tests/unit/events/canonical/test_metadata.py",
+      "source_sha256": "04e9994ab19c1e67a4c05db9fd1fe44ddbeed4843b2088f6ec10b855105d8855",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/canonical/test_models.py",
+      "bytes": 17531,
+      "sha256": "594aeb9f57675f3609f39158baaa6439207bbf36a83165a1fa4f6e0e1a4aa99a",
+      "source": "tests/unit/events/canonical/test_models.py",
+      "source_sha256": "594aeb9f57675f3609f39158baaa6439207bbf36a83165a1fa4f6e0e1a4aa99a",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/canonical/test_schema_contract.py",
+      "bytes": 2116,
+      "sha256": "9c9d8d2ed6db17f3800b64dfcb88a9f051c28e0c6359d4935de877097f7a78f3",
+      "source": "tests/unit/events/canonical/test_schema_contract.py",
+      "source_sha256": "9c9d8d2ed6db17f3800b64dfcb88a9f051c28e0c6359d4935de877097f7a78f3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/events/test_envelope.py",
+      "bytes": 4188,
+      "sha256": "ea834b90a74305ac92fef6c55c6f084fc659827d756720d6173496d12dc5942c",
+      "source": "tests/unit/events/test_envelope.py",
+      "source_sha256": "ea834b90a74305ac92fef6c55c6f084fc659827d756720d6173496d12dc5942c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/fakes.py",
+      "bytes": 5309,
+      "sha256": "d59e506b397515b6e7373cc2b6a3f152a19ce3be3fd6f3fdb3ae17504f1f7b28",
+      "source": "tests/unit/kafka/fakes.py",
+      "source_sha256": "d59e506b397515b6e7373cc2b6a3f152a19ce3be3fd6f3fdb3ae17504f1f7b28",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/test_admin.py",
+      "bytes": 2634,
+      "sha256": "f56f846bb4f37762b957163fde14a5c483ceb862794f597c3eae9360cbb78ef0",
+      "source": "tests/unit/kafka/test_admin.py",
+      "source_sha256": "e22d64b1f798ea8f1d47438f21f861ea2cdee362da2de932e060e981d266c4e0",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/kafka/test_batch_consumer.py",
+      "bytes": 11520,
+      "sha256": "fb4693dc8ee2e2c93a33522805ca7dbfcd06c5623d5b193e0a321de83c92ddf1",
+      "source": "tests/unit/kafka/test_batch_consumer.py",
+      "source_sha256": "fb4693dc8ee2e2c93a33522805ca7dbfcd06c5623d5b193e0a321de83c92ddf1",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/test_clients.py",
+      "bytes": 3770,
+      "sha256": "66e27a63bce3954eb043ec9623c9c997a7006efe9b919b0d13eed7dbe9d13e7e",
+      "source": "tests/unit/kafka/test_clients.py",
+      "source_sha256": "59ac7fb6c6c6b9f2af55f065a95341c500babee88668a72d3cf43d4dabcda4f0",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/kafka/test_consumer.py",
+      "bytes": 13585,
+      "sha256": "794ec296790d5850762cef138fd0c72109cf0286b41f5c463639f71f9b529cee",
+      "source": "tests/unit/kafka/test_consumer.py",
+      "source_sha256": "5648864f0bd693bafac8a62c57fec899011f223dbe6fe971e0ff23e8811b5cba",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/kafka/test_dead_letter.py",
+      "bytes": 2433,
+      "sha256": "33b0d35f0e69ddede57959c191a979a55230185c19ed9e02096af1c20460431d",
+      "source": "tests/unit/kafka/test_dead_letter.py",
+      "source_sha256": "33b0d35f0e69ddede57959c191a979a55230185c19ed9e02096af1c20460431d",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/test_producer.py",
+      "bytes": 4969,
+      "sha256": "1e0fa1be5e18a0a16a5dfd8047afc92806e0b8d4557295ef0b6aa16d47754806",
+      "source": "tests/unit/kafka/test_producer.py",
+      "source_sha256": "e3c4effef5b92a9de4b749cf1f8d845b8240dc799d532097c1d6a5a0b1095f9c",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/kafka/test_retry.py",
+      "bytes": 3381,
+      "sha256": "dd416681b5ed45789556e97da9825f17bdb03db17168330ddecc269bf1462294",
+      "source": "tests/unit/kafka/test_retry.py",
+      "source_sha256": "dd416681b5ed45789556e97da9825f17bdb03db17168330ddecc269bf1462294",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/test_serialization.py",
+      "bytes": 3149,
+      "sha256": "a9f8060c9299ccb48300b4088002a297bb4f4f2cb7b7e0c636d1e250d017ca76",
+      "source": "tests/unit/kafka/test_serialization.py",
+      "source_sha256": "a9f8060c9299ccb48300b4088002a297bb4f4f2cb7b7e0c636d1e250d017ca76",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/kafka/test_topics.py",
+      "bytes": 2682,
+      "sha256": "8c6d7582d75475a2d3bf65e3aafc107816143d55e8432b389cb3c594f0d1bde6",
+      "source": "tests/unit/kafka/test_topics.py",
+      "source_sha256": "d0c524f44c4b256691fe162e2f11ab0860bd62e60eb0704dc9cc74f5e9c1d792",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/log_capture.py",
+      "bytes": 741,
+      "sha256": "ef9dcd1b0ebb4d2611b94b2b33dbb9ad818e0734b872bdc91564de8852875c0e",
+      "source": "tests/unit/log_capture.py",
+      "source_sha256": "ef9dcd1b0ebb4d2611b94b2b33dbb9ad818e0734b872bdc91564de8852875c0e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/fakes.py",
+      "bytes": 9802,
+      "sha256": "7467ddf6c0897f6074c092236dbc7c8a59510a69245b77011e5f7901b5bf1b7c",
+      "source": "tests/unit/normalizer/fakes.py",
+      "source_sha256": "7467ddf6c0897f6074c092236dbc7c8a59510a69245b77011e5f7901b5bf1b7c",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_components.py",
+      "bytes": 5011,
+      "sha256": "d985c60baa9d5facd8f511517020b908d3f44aff8207b5929abfb0dbeabc909e",
+      "source": "tests/unit/normalizer/test_components.py",
+      "source_sha256": "d985c60baa9d5facd8f511517020b908d3f44aff8207b5929abfb0dbeabc909e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_host_scope.py",
+      "bytes": 2339,
+      "sha256": "ec3451bd6252d0083d9aba54d5a381fca4b3bd501d0ead43cb745775a9a2d74e",
+      "source": "tests/unit/normalizer/test_host_scope.py",
+      "source_sha256": "ec3451bd6252d0083d9aba54d5a381fca4b3bd501d0ead43cb745775a9a2d74e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_normalization.py",
+      "bytes": 11543,
+      "sha256": "0ce842497b2bf03d317956304d32a6e2c51efc9c4197f6c16cfd4429bc9df926",
+      "source": "tests/unit/normalizer/test_normalization.py",
+      "source_sha256": "0ce842497b2bf03d317956304d32a6e2c51efc9c4197f6c16cfd4429bc9df926",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_pipeline.py",
+      "bytes": 11198,
+      "sha256": "9a44a68a3712eb3a5aa9d7dce002eb5c0546200dcaffbc56a3edd1416119a5a3",
+      "source": "tests/unit/normalizer/test_pipeline.py",
+      "source_sha256": "9a44a68a3712eb3a5aa9d7dce002eb5c0546200dcaffbc56a3edd1416119a5a3",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_remediation.py",
+      "bytes": 12275,
+      "sha256": "970e915e063cfdd7cff614946a5eaa474e4f3d311a713866a8081f0643636c6e",
+      "source": "tests/unit/normalizer/test_remediation.py",
+      "source_sha256": "970e915e063cfdd7cff614946a5eaa474e4f3d311a713866a8081f0643636c6e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/normalizer/test_service.py",
+      "bytes": 6906,
+      "sha256": "2f8b9769ea731594abf973f7385585b96574bdda9e6d5cab1962e6d3b5c4b175",
+      "source": "tests/unit/normalizer/test_service.py",
+      "source_sha256": "2f8b9769ea731594abf973f7385585b96574bdda9e6d5cab1962e6d3b5c4b175",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_asgi.py",
+      "bytes": 6670,
+      "sha256": "8ee67a20a499d4ef5214d07126a2674a42d253c4a326412cea608d24d9f9f0db",
+      "source": "tests/unit/observability/test_asgi.py",
+      "source_sha256": "8ee67a20a499d4ef5214d07126a2674a42d253c4a326412cea608d24d9f9f0db",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_context.py",
+      "bytes": 3621,
+      "sha256": "c04003e510a4f9e99441f0253d85457179b03cf508caee33dbd7ad68c0c668ec",
+      "source": "tests/unit/observability/test_context.py",
+      "source_sha256": "c04003e510a4f9e99441f0253d85457179b03cf508caee33dbd7ad68c0c668ec",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_formatter.py",
+      "bytes": 4852,
+      "sha256": "881af712ffcc6161a78295de9b9f3b9d72b5cf39aaf6b030370275a1153ee71c",
+      "source": "tests/unit/observability/test_formatter.py",
+      "source_sha256": "5b06075d2e4380d82af486ed88482af9336a64adaae405bba21efeb865136bc0",
+      "provenance": "adapted_for_phase1"
+    },
+    {
+      "path": "tests/unit/observability/test_health_server.py",
+      "bytes": 3216,
+      "sha256": "49d51903d3b5dbfad6ba10aef2d3be47d03d8ae70f27f356a95bde04ac7dacc6",
+      "source": "tests/unit/observability/test_health_server.py",
+      "source_sha256": "49d51903d3b5dbfad6ba10aef2d3be47d03d8ae70f27f356a95bde04ac7dacc6",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_log_extra_keys.py",
+      "bytes": 1505,
+      "sha256": "02665485ad2108065af001c23a50685294cd042819cceea691dd1b4f1726c195",
+      "source": "tests/unit/observability/test_log_extra_keys.py",
+      "source_sha256": "02665485ad2108065af001c23a50685294cd042819cceea691dd1b4f1726c195",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_logging_config.py",
+      "bytes": 2012,
+      "sha256": "100f769c414b8ef7feeb6b876eb76a941427ebb24e832c0a432e7725633e16aa",
+      "source": "tests/unit/observability/test_logging_config.py",
+      "source_sha256": "100f769c414b8ef7feeb6b876eb76a941427ebb24e832c0a432e7725633e16aa",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/observability/test_redaction.py",
+      "bytes": 4388,
+      "sha256": "09d340d060f74e0846e1f8a69a16eab163fd495846672a61f0900747c9befba9",
+      "source": "tests/unit/observability/test_redaction.py",
+      "source_sha256": "09d340d060f74e0846e1f8a69a16eab163fd495846672a61f0900747c9befba9",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/redis/fakes.py",
+      "bytes": 2046,
+      "sha256": "aa2931d8ddca84e74401040ff82bd4b9953e13505658ca32892b59f8014e744e",
+      "source": "tests/unit/redis/fakes.py",
+      "source_sha256": "aa2931d8ddca84e74401040ff82bd4b9953e13505658ca32892b59f8014e744e",
+      "provenance": "unchanged_source_copy"
+    },
+    {
+      "path": "tests/unit/redis/test_client.py",
+      "bytes": 3951,
+      "sha256": "95abde6f1ae80e8e4129cf279d91e874968f1e22101ebf001041961bda0530d1",
+      "source": "tests/unit/redis/test_client.py",
+      "source_sha256": "95abde6f1ae80e8e4129cf279d91e874968f1e22101ebf001041961bda0530d1",
+      "provenance": "unchanged_source_copy"
+    }
+  ],
+  "updated_utc": "2026-10-23T13:51:07.996682+00:00"
+}

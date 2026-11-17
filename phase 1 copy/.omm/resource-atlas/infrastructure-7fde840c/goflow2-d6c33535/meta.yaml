@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:40.689Z
+updated: 2026-10-23T19:10:44.492Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: goflow2-d6c33535
+children:
+  - adis-mapping-yaml-49262fd1
+parentPath:
+  - infrastructure-7fde840c

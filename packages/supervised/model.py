@@ -69,12 +69,18 @@ class SupervisedMetadata(BaseModel):
     description: str = ""
 
 
-def _weights(labels: NDArray[np.int8], balanced: bool) -> NDArray[np.float64] | None:
+def _weights(
+    labels: NDArray[np.int8], balanced: bool, sample: NDArray[np.float64] | None = None
+) -> NDArray[np.float64] | None:
+    """Class balance (by total sample weight per class) times the per-row ``sample`` weights."""
+    if sample is not None and (sample.shape != labels.shape or (sample <= 0).any()):
+        raise ValueError("sample weights must be positive, one per row")
     if not balanced:
-        return None
-    positives = int(labels.sum())
-    negatives = len(labels) - positives
-    return np.where(labels == 1, len(labels) / (2 * positives), len(labels) / (2 * negatives))
+        return sample
+    rows = np.ones(len(labels)) if sample is None else sample
+    positives, negatives = float(rows[labels == 1].sum()), float(rows[labels == 0].sum())
+    total = positives + negatives
+    return rows * np.where(labels == 1, total / (2 * positives), total / (2 * negatives))
 
 
 class SupervisedModel:
@@ -99,8 +105,13 @@ class SupervisedModel:
         model_version: str,
         parameters: SupervisedParameters | None = None,
         description: str = "",
+        fit_weight: NDArray[np.float64] | None = None,
+        valid_weight: NDArray[np.float64] | None = None,
     ) -> "SupervisedModel":
         """Fit on ``fit_*`` with early stopping on ``valid_*`` (validation is never fitted).
+
+        ``fit_weight`` and ``valid_weight`` weight rows (graded labels, Step 2.13); class
+        balance then uses each class's total weight. Without them every row weighs 1.
 
         Raises:
             ValueError: Invalid version, shapes, or a class missing from either partition.
@@ -114,8 +125,10 @@ class SupervisedModel:
                 raise ValueError("matrix does not match the schema or labels")
             if set(np.unique(y).tolist()) != {0, 1}:
                 raise ValueError("both classes are required in training and validation")
-        fit = xgb.DMatrix(fit_x, label=fit_y, weight=_weights(fit_y, params.balanced))
-        valid = xgb.DMatrix(valid_x, label=valid_y, weight=_weights(valid_y, params.balanced))
+        fit = xgb.DMatrix(fit_x, label=fit_y, weight=_weights(fit_y, params.balanced, fit_weight))
+        valid = xgb.DMatrix(
+            valid_x, label=valid_y, weight=_weights(valid_y, params.balanced, valid_weight)
+        )
         booster = xgb.train(
             {
                 "objective": "binary:logistic",

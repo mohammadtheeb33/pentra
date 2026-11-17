@@ -1,0 +1,17 @@
+graph LR
+    fakes-ffa9e2f6["fakes.py\ntests/unit/kafka/fakes.py"]
+    test-admin-f02ccbb5["test_admin.py\ntests/unit/kafka/test_admin.py"]
+    test-batch-consumer-33002dfd["test_batch_consumer.py\ntests/unit/kafka/test_batch_consumer.py"]
+    test-clients-c33a4869["test_clients.py\ntests/unit/kafka/test_clients.py"]
+    test-consumer-34e53788["test_consumer.py\ntests/unit/kafka/test_consumer.py"]
+    test-dead-letter-62217830["test_dead_letter.py\ntests/unit/kafka/test_dead_letter.py"]
+    test-producer-235025c1["test_producer.py\ntests/unit/kafka/test_producer.py"]
+    test-retry-1b2f3bc4["test_retry.py\ntests/unit/kafka/test_retry.py"]
+    test-serialization-7f01441c["test_serialization.py\ntests/unit/kafka/test_serialization.py"]
+    test-topics-76fc90a2["test_topics.py\ntests/unit/kafka/test_topics.py"]
+    test-batch-consumer-33002dfd -->|"import"| fakes-ffa9e2f6
+    test-consumer-34e53788 -->|"import"| fakes-ffa9e2f6
+    test-dead-letter-62217830 -->|"import"| fakes-ffa9e2f6
+    test-producer-235025c1 -->|"import"| fakes-ffa9e2f6
+    test-retry-1b2f3bc4 -->|"import"| fakes-ffa9e2f6
+    test-serialization-7f01441c -->|"import"| fakes-ffa9e2f6

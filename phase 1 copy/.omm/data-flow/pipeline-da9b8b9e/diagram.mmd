@@ -1,0 +1,21 @@
+graph LR
+    decode-6fac6459["فك الغلاف\npackages/kafka/serialization.py"]
+    normalize-83f94d55["normalize_record\napps/normalizer/normalization.py"]
+    dedupe-8a08aad1["تكرار داخل الدفعة\napps/normalizer/pipeline.py"]
+    write-24b569e9["تسجيل وتخزين\napps/normalizer/store.py"]
+    publish-fdae1450["نشر الجديد\napps/normalizer/publisher.py"]
+    dlq-13afe1f6["عزل الرفض\npackages/kafka/dead_letter.py"]
+    retry-9b99ccb4["تصنيف وإعادة محاولة\napps/normalizer/errors.py"]
+    metrics-80f52539["نتيجة الدفعة\napps/normalizer/metrics.py"]
+    decode-6fac6459 -->|"غلاف صالح"| normalize-83f94d55
+    decode-6fac6459 -->|"فشل فك الغلاف"| dlq-13afe1f6
+    normalize-83f94d55 -->|"حدث canonical"| dedupe-8a08aad1
+    normalize-83f94d55 -->|"تحقق فاشل"| dlq-13afe1f6
+    dedupe-8a08aad1 -->|"أول نسخة لكل معرف"| write-24b569e9
+    dedupe-8a08aad1 -->|"المعرف نفسه بمحتوى مختلف"| dlq-13afe1f6
+    write-24b569e9 -->|"inserted فقط داخل وحدة العمل"| publish-fdae1450
+    write-24b569e9 -->|"فشل حفظ أو نشر"| retry-9b99ccb4
+    retry-9b99ccb4 -->|"إعادة محاولة أو تقسيم الدفعة"| write-24b569e9
+    retry-9b99ccb4 -->|"فشل دائم بعد المحاولات المحددة"| dlq-13afe1f6
+    publish-fdae1450 -->|"بعد الاعتماد وتسوية الرفض"| metrics-80f52539
+    dlq-13afe1f6 -->|"بعد التسوية"| metrics-80f52539

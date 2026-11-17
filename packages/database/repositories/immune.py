@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 from uuid import UUID, uuid5
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from packages.database.models import (
@@ -28,6 +28,7 @@ from packages.database.models import (
     ThreatRecord,
 )
 from packages.database.repository import Repository
+from packages.features.entity import entity_address
 
 DECISION_NAMESPACE: Final = UUID("5d0f6c1e-2a47-4f9b-8c3d-7e1a9b2c4d60")
 DETECTING: Final = ("alert", "rate_limit", "deploy_honeypot", "block", "isolate")
@@ -55,6 +56,8 @@ class StoredAnomaly:
     window_start: datetime | None = None
     degraded: bool = False
     model_versions: dict[str, Any] | None = None
+    restricted: bool = False
+    """A ``weighted-mean-v6`` decision restricted automated response (Phase 4 blocker)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +80,25 @@ class DecisionRow:
     created: bool
 
 
+def _host_events(host_id: str, event_id: UUID) -> ColumnElement[bool]:
+    """Events of ``host_id``: its own, or those naming an entity's address (Step 2.19).
+
+    An entity's events are confined to the network of the scored event.
+    """
+    address = entity_address(host_id)
+    if address is None:
+        return SecurityEventRecord.host_id == host_id
+    network = (
+        select(SecurityEventRecord.network_id)
+        .where(SecurityEventRecord.event_id == event_id)
+        .scalar_subquery()
+    )
+    return and_(
+        SecurityEventRecord.network_id == network,
+        or_(SecurityEventRecord.src_ip == str(address), SecurityEventRecord.dst_ip == str(address)),
+    )
+
+
 class ImmuneRepository(Repository[PolicyDecisionRecord]):
     """Reads and idempotent writes of the immune runtime; never commits."""
 
@@ -95,6 +117,9 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
                     AnomalyResultRecord.final_score,
                     AnomalyResultRecord.degraded,
                     AnomalyResultRecord.model_versions,
+                    AnomalyResultRecord.payload["decision"][
+                        "automated_response_eligibility"
+                    ].astext.label("eligibility"),
                     FeatureVectorRecord.window_start,
                     FeatureVectorRecord.window_end,
                     FeatureVectorRecord.features,
@@ -120,6 +145,7 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
             window_start=row.window_start,
             degraded=bool(row.degraded),
             model_versions=dict(row.model_versions),
+            restricted=row.eligibility == "restricted",
         )
 
     async def evidence_sources(
@@ -145,7 +171,7 @@ class ImmuneRepository(Repository[PolicyDecisionRecord]):
             await self.session.execute(
                 select(scope, client, func.count())
                 .where(
-                    SecurityEventRecord.host_id == host_id,
+                    _host_events(host_id, event_id),
                     SecurityEventRecord.timestamp > window_start,  # least() > start implies it
                     event_time > window_start,
                     event_time <= window_end,

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:02.642Z
+updated: 2026-10-23T19:08:02.643Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: contract-cc24fcfa
+children: []
+parentPath:
+  - agent-3f192796
+  - collectors-f7d3850f

@@ -1,0 +1,22 @@
+graph LR
+    cli-0b99ed86["CLI\napps/agent/__main__.py"]
+    runtime-ef027b9f["Agent / SpoolSink\napps/agent/agent.py"]
+    identity-c9d02bb5["الهوية والتسجيل\napps/agent/identity.py"]
+    collectors-f7d3850f["Collectors\napps/agent/collectors/"]
+    spool-fd98898e["SQLite spool\napps/agent/spool.py"]
+    crypto-727125d3["AES-GCM / key\napps/agent/spool_crypto.py"]
+    batcher-6d24867b["Batcher / Backoff\napps/agent/batcher.py"]
+    http-client-f9d9e9af["IngestApiClient\napps/agent/client.py"]
+    cli-0b99ed86 -->|"تحميل الإعدادات والتشغيل"| runtime-ef027b9f
+    runtime-ef027b9f -->|"هوية وتسجيل عند البدء"| identity-c9d02bb5
+    runtime-ef027b9f -->|"بناء وإشراف وإعادة تشغيل"| collectors-f7d3850f
+    collectors-f7d3850f -->|"SpoolSink.submit مع checkpoints"| spool-fd98898e
+    crypto-727125d3 -->|"seal / open للحمولة"| spool-fd98898e
+    runtime-ef027b9f -->|"بعد قبول التسجيل"| batcher-6d24867b
+    batcher-6d24867b -->|"peek / acknowledge / quarantine"| spool-fd98898e
+    batcher-6d24867b -->|"send_batch"| http-client-f9d9e9af
+    identity-c9d02bb5 -->|"send_event للتسجيل المباشر"| http-client-f9d9e9af
+    classDef entry fill:#89b4fa,stroke:#89b4fa,color:#1e1e2e
+    class cli-0b99ed86 entry
+    classDef store fill:#a6e3a1,stroke:#a6e3a1,color:#1e1e2e
+    class spool-fd98898e store

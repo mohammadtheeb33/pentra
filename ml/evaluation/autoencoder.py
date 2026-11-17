@@ -10,8 +10,8 @@ from sklearn.metrics import f1_score, precision_score, recall_score, roc_auc_sco
 from ml.evaluation.isolation_forest import LabeledMetrics
 from packages.autoencoder.metadata import Nonnegative
 from packages.autoencoder.model import AutoencoderModel
-from packages.detection.preprocessing import validate_record
-from packages.features import EventFeatureVector
+from packages.detection.preprocessing import model_input, validate_any
+from packages.features.window_record import AnyFeatureVector
 
 
 class ErrorDistribution(BaseModel):
@@ -58,15 +58,15 @@ class AEEvaluation(BaseModel):
 
 def evaluate(
     model: AutoencoderModel,
-    records: Sequence[EventFeatureVector],
+    records: Sequence[AnyFeatureVector],
     *,
     labels: Mapping[UUID, int] | None = None,
 ) -> AEEvaluation:
     """Measure one nonempty partition; labels must be complete ground truth for that partition."""
-    checked = [validate_record(row) for row in records]
+    checked = [validate_any(row) for row in records]
     if not checked or len({row.id for row in checked}) != len(checked):
         raise ValueError("evaluation requires nonempty unique feature vectors")
-    results = model.score_many([row.to_vector() for row in checked])
+    results = model.score_many([model_input(row) for row in checked])
     raw = [result.reconstruction_error for result in results]
     scores = np.asarray([result.anomaly_score for result in results], dtype=np.float64)
     predicted = np.asarray(raw) > model.metadata.calibration.threshold

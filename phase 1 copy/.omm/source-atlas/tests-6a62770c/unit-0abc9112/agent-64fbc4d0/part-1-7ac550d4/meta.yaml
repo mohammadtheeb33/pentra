@@ -1,0 +1,21 @@
+created: 2026-10-23T19:09:22.939Z
+updated: 2026-10-23T19:09:26.024Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: part-1-7ac550d4
+children:
+  - fakes-407455ab
+  - test-agent-aaac218b
+  - test-batcher-cc3ff5a5
+  - test-cli-705e3784
+  - test-client-89c6ad1f
+  - test-collector-settings-e243467d
+  - test-collectors-d93ee374
+  - test-contract-00ed625e
+  - test-identity-and-backof-85352e8c
+  - test-network-collectors-70a4eefe
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0

@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:39.971Z
+updated: 2026-10-23T19:13:33.953Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: pcap-fac7f9fc
+children: []
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724
+  - collectors-a8ebb2e6
+  - part-1-f7f041bb

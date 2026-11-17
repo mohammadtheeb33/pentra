@@ -1,0 +1,13 @@
+# Exact versions of the campus image (docs/CAMPUS_DEPLOYMENT.md, Step 2.18-b).
+#
+# Fusion refuses a model artifact whose library versions differ from its own, so training
+# and inference must run from one image built with these pins. The machine-learning
+# libraries are pinned to the versions the test suite ran with on 2026-11-16. After the
+# first build, replace this file with the image's complete `pip freeze` (see the
+# deployment guide) so every transitive dependency is pinned too, then rebuild.
+numpy==2.5.3
+scikit-learn==1.9.1
+scipy==1.18.1
+skops==0.15.0
+torch==2.14.0
+xgboost==3.4.1

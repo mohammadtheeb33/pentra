@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:38.664Z
+updated: 2026-10-23T19:13:32.994Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: flows-a2075897
+children: []
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724
+  - collectors-a8ebb2e6
+  - part-1-f7f041bb

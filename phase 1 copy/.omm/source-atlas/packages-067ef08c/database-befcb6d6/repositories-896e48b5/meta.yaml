@@ -1,0 +1,13 @@
+created: 2026-10-23T19:08:55.407Z
+updated: 2026-10-23T19:08:59.799Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: repositories-896e48b5
+children:
+  - agents-bfbc3041
+  - package-init-57463c90
+  - security-events-9e85f4b3
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6

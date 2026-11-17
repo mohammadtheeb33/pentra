@@ -1,6 +1,611 @@
 # Implementation status
 
-Last updated: 2026-10-29
+Last updated: 2026-11-17
+
+## Phase 2 for the university pilot, Steps 2.17–2.21 (2026-11-16/17)
+
+The plan approved after the level-3 results: [PHASE2_UNIVERSITY_PLAN.md](PHASE2_UNIVERSITY_PLAN.md),
+Steps 2.17–2.26 (a pilot in one building through NetFlow, a server inside the university).
+Done so far:
+
+- **2.17 Governance** ([UNIVERSITY_PILOT.md](UNIVERSITY_PILOT.md)): scope, what is and is not
+  collected (no content, no MAC, no user names), roles, approval stored in the network
+  profile, retention proposal, server specification (8 cores / 32 GB / 1 TB minimum),
+  exporter requirements (NetFlow v9/IPFIX, 1:1 sampling, 60 s / 15 s timeouts), the
+  inventory form. Every item is marked existing or planned.
+- **2.18 Campus bundle** ([CAMPUS_DEPLOYMENT.md](CAMPUS_DEPLOYMENT.md)):
+  - `infrastructure/docker/campus/` (compose override joining a self-hosted Supabase
+    stack, `campus.env.example`, `constraints.txt`); the Dockerfile takes a `CONSTRAINTS`
+    build argument (default constrains nothing);
+  - `scripts/campus_sizing.py` (24-hour measurement and the disk decision);
+  - **retention** (`packages/database/retention.py`, job `retention_run`, migration
+    `a3f9c2e7b415`, `RETENTION_*` settings): old unreferenced results, vectors and events,
+    references read from the catalog, open learning cycles and unfinished TESTs protected,
+    off and dry by default. OD-15 updated.
+  - Not built: the training reservoir (vectors are kept 90 days, longer than the pilot;
+    nothing would read it yet). Not rehearsed: the installation on a clean server.
+- **2.19 Entity scope** (OD-50, migration `b5d2e8f1c637`, `packages/features/entity.py`):
+  `network_profiles.scope_mode` (`host` for every existing network; `entity` by default for
+  new NetFlow, capture and PCAP networks with ranges). In entity scope the feature generator
+  orients unidirectional records (replies counted and left out), keys flows by their
+  internal endpoints (`ip:<address>`), lets an internal responder's state see the flow, and
+  warms an entity from the events naming its address (two new partial indexes). The
+  provenance checks of training, of the statistical baseline and of Phase 3 evidence accept
+  an entity at one of the event's endpoints. The console shows the detection unit.
+  - **Measured (CTU-13 scenario 48, visible, development only; 114,077 flows, every 6th
+    flow decided, 575 internal entities of 147.32.0.0/16):** the host-level rules
+    (`PORT_SCAN`, `HOST_SWEEP`, `CONNECTION_FLOOD`) fired on **290 of 291** confirmed-benign
+    (`Normal`) vectors in one sensor state, and on **0 of 291** in entity scope. On the
+    unlabelled `Background` traffic they still fire on 9,068 of 18,655 entity vectors
+    (48.6 %; 99.2 % as one sensor). Most `Background` traffic is CTU infrastructure, where a
+    server's fan-out looks like a sweep. Per-network calibration of those rules, role
+    baselines and context entries (2.21) address it; not measured yet. Script:
+    `entity_danger.py` in the session scratchpad (not part of the repository).
+- **2.21 (part) Fusion `weighted-mean-v7`** (OD-51, [FUSION.md](FUSION.md),
+  `packages/fusion/corroboration.py`): the `v6` decision, then corroboration and
+  accumulated risk.
+  - **Corroboration:** a lone evidence class at medium or above is published low unless it
+    repeats (3 of 5 windows), a second class agrees, or a calibrated danger rule reaches
+    high.
+  - **Accumulated risk:** decayed, per-class capped evidence since the entity's last alert
+    raises a decision to medium or high.
+  - **Plumbing:** settings `FUSION_CORROBORATION_*` and `FUSION_RISK_*`; earlier windows read
+    from stored results (`CorroborationHistoryRepository`); the evidence is re-checked by the
+    result validator, and the calibration replays it.
+  - Opt-in: `v4` stays the default, and `v6` versions and payloads are unchanged.
+  - **Synthetic measurement:** clean traffic of 30 hosts over two days gave 0.8 % medium
+    vectors and 6 incidents/day under `v6`, none under `v7`. With an hour-long scan added,
+    both open the one critical incident.
+  - Found and fixed on the way: risk at first kept raising an attacked host after its
+    incident (about 10 extra medium incidents in that test); it now counts only evidence
+    since the latest alert.
+  - Not built yet in that part: role models, the seasonal detector, context entries,
+    sensor gaps (all but role models came in the next part).
+- **2.21 (second part) Fusion of entity windows, context entries, sensor gaps** (OD-53,
+  [FUSION.md](FUSION.md#entity-windows-fusion_inputwindows-step-221), migration
+  `e4b8d1f6a372`).
+  - **Window decisions:** a fusion worker with `FUSION_INPUT=windows` (its own consumer
+    group, `adis.features.windows`) decides feature set 5.0 windows under `v7`.
+    - It is model-free: the network is `learning` for windows until 5.0 bundles exist,
+      so window decisions never enforce.
+    - Its statistics are seasonal, its danger rules are those of set 5.0, then
+      corroboration and risk apply.
+    - The store checks that the stored window equals the published one and that its
+      anchor is committed. Incidents belong to the address; a level raised by risk adds
+      `slow_burn`.
+  - **Window danger rules** (2.21-c): second conditions (the scan rules need mostly
+    unanswered flows unless the shape is very wide). Four `evidence_only` rules
+    (`BEACONING`, `DNS_TUNNEL`, `LATERAL_MOVEMENT`, `NEW_EXPOSED_SERVICE`) corroborate and
+    add risk but never raise a level alone. New fields are not serialized at their
+    defaults, so every earlier policy version is unchanged.
+  - **Seasonal statistics** (2.21-b, `entity-seasonal-v1`): the address's own complete
+    windows at the same time of week over 4 weeks, robust z (median, MAD), rises only,
+    with warm-up as an expected abstention.
+  - **Context entries** (2.21-e): mute one evidence class of one address until they
+    expire (at most 180 days), by event time. `internal_only` holds only without external
+    targets. Muted evidence is stored with the result and re-checked by the validator.
+    They are managed by the control job `manage_context_entry` (admin, audited, the entity
+    must be inside the network's ranges).
+  - **Sensor gaps** (2.21-f): the control worker opens and closes `SILENT` gaps of
+    entity-scoped networks (`SENSOR_*`) and logs `detection_capability_reduced`.
+  - **Behavior classes** `beaconing` and `slow_burn` (annex A correction, §8 of the
+    pre-registration, before any F1 on the new path).
+  - **Not built (debts):**
+    - role models and 5.0 bundles (2.21-a): built next, see below;
+    - the calibration of window decisions, and promotion of evidence-only rules once
+      validated;
+    - role quantiles as the seasonal fallback, and calendar periods;
+    - the context share alert, and entries in the calibration fingerprint;
+    - the gap reasons other than `SILENT`, and the exclusion of gaps from training,
+      calibration and gates;
+    - the console views (2.25);
+    - a compose service for the window worker (it runs as the fusion image with
+      `FUSION_INPUT=windows`).
+- **2.21-a Role models** (OD-54, [MODEL_REGISTRY.md](MODEL_REGISTRY.md#role-models-step-221-a),
+  migration `f2c9a4e6b183`).
+  - **Roles of ranges:** `network_profiles.range_roles` (`servers`, `lab`, `staff`, `wifi`,
+    `infrastructure`), set by the admin job `set_range_roles` inside the network's ranges;
+    the most specific range wins (`packages/features/roles.py`).
+  - **Training on windows:** `train_network_detectors` with `feature_set` 5.0
+    (`ml/training/role_detectors.py`) reads the network's stored windows, leaves out those
+    without a ready profile, selects clean windows (the window rules that raise a level),
+    and trains the network's Isolation Forest and Autoencoder plus one pair per role with
+    enough data (`DETECTION_ROLE_MIN_ENTITIES`, `DETECTION_ROLE_MIN_VECTORS`, every weekday
+    and hour, a vouched-for address). Other roles use the network's pair; the report says
+    why. The existing version-aware preprocessing now accepts 5.0.
+  - **Registry and bundles:** `model_versions.scope_role` (identity, one active per family,
+    network and role); bundles record role models, feature set, ranges, roles and their
+    fingerprint; activation switches role models too. Earlier bundle ids are unchanged.
+  - **Fusion of windows:** outside `learning`, a window is scored by its role's models (the
+    network's for an address without one); per-event vectors never use a 5.0 bundle.
+    Changed ranges or roles keep the network out of `enforcing`
+    (`SCOPE_DEFINITION_CHANGED`).
+  - **Not built (debts):** the calibration of window decisions (a bundle with role models
+    refuses a calibration, so windows reach `shadow`, never `enforcing`); the automatic
+    role suggestion and every console view of roles (2.25); the 5.0 known-threat layer;
+    training on a real 5.0 history (not run: no pilot data yet).
+- **2.20 Entity windows, feature set 5.0** (OD-52, [FEATURES.md](FEATURES.md#feature-set-50-entity-windows),
+  [FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#entity-window-ticks-step-220), migration
+  `c7e4a9d2f851`).
+  - **Contract:** 55 features of one internal address per tick (1 min, 5 min, 1 h windows
+    and 6 h beaconing): outbound and inbound volume, fan-out and failures, scan shape,
+    external volume and upload ratio, DNS and remote administration, novelty against
+    14-day profiles, beaconing, completeness flags. Unidirectional replies now answer
+    their requests (failed and answered flows) instead of being dropped.
+    `EntityWindowVector` on `adis.features.windows`, stored in `feature_vectors` with
+    `window_trigger = 'tick'`; sets 1.0–4.0 unchanged.
+  - **Three paths, one definition:** the reference (`packages/features/windows.py`), the
+    streaming state (`packages/features/window_state.py`, sliding aggregates) and the
+    offline path (`ml/evaluation/detection/windows_v5.py`). The live generator equals the
+    offline reference on 4 random sensor streams of two hours.
+  - **Cost:** 65–83 µs per record amortized (target 200), after replacing a first version
+    that recomputed each window per tick (284–715 µs).
+  - **Profiles:** `packages/features/profiles.py` (daily sets, caps, snapshot, readiness
+    rules as contract constants), `packages/database/profiles.py` and the control job
+    `build_profiles`, queued for the closed day of every entity-scoped network.
+  - **Generator:** `FEATURE_GENERATOR_ENTITY_CADENCE` (`event` default, `tick`, `both`);
+    ticks close with the partition watermark; commits wait for unclosed ticks.
+  - **Not built (debts):** the early `burst` trigger; the 5.0 backfill command (the offline
+    function exists; `scripts/backfill_feature_vectors.py` is not extended); fusion and
+    models on 5.0 (2.21); role quantiles of the plan's 2.20-d (moved to the seasonal
+    detector, 2.21-b); popularity is derived from the daily profiles instead of its own
+    table. A missing snapshot built within `FEATURE_GENERATOR_PROFILE_RETRY_SECONDS` is
+    seen late live (a recompute differs).
+
+Verification so far:
+- **New unit tests:** retention predicate and contract, sizing, entity functions, the
+  entity-scoped pipeline (each entity of one sensor equals its own reference on 8 random
+  streams with history warm-up), corroboration rules, `v7` decisions, tampering, intake and
+  calibration replay.
+- **Full unit suite** with everything above: 5,458 passed, 2 POSIX skips. With 2.20:
+  5,511 passed, 2 POSIX skips (after adding the new topic and tables to the two tests that
+  list them); new tests: `tests/unit/features/test_feature_set_v5.py` (29),
+  `test_profiles.py` (5), `tests/unit/feature_generator/test_entity_windows.py` (9),
+  `tests/unit/database/test_profiles_job.py` (3); the schema test confirms migration
+  `c7e4a9d2f851` matches the models. With the second part of 2.21: 5,600 passed, 2 POSIX
+  skips; new tests `tests/unit/fusion/test_window_fusion.py` (15), `test_window_danger.py`
+  (8), `test_context.py` (6), `tests/unit/statistical/test_seasonal.py` (10), one in
+  `test_service.py`; the schema test confirms migration `e4b8d1f6a372`. mypy strict clean
+  (825 files); console typecheck, lint and Vitest (24) pass.
+  `tests/integration/database/test_detection_context.py` is written, not run. With 2.21-a:
+  5,635 passed, 2 POSIX skips; new tests `tests/unit/features/test_roles.py` (9),
+  `tests/unit/detection/test_window_models.py` (5), `tests/unit/fusion/test_window_models.py`
+  (6), `tests/unit/training/test_role_detectors.py` (7), four in
+  `tests/unit/detector/test_network_detectors.py`; the schema test confirms migration
+  `f2c9a4e6b183`. mypy strict clean (835 files).
+  `tests/integration/database/test_role_bundles.py` is written, not run.
+- **Static checks:** strict mypy clean; ruff clean except two pre-existing Phase 1
+  line-length errors; console typecheck, lint and Vitest pass.
+- **Not run:** integration and end-to-end suites (Docker Desktop was not running, and
+starting it would restart the containers of the live pipeline); the two new migrations
+and `tests/integration/database/test_retention.py` are therefore unverified on PostgreSQL;
+so are migration `c7e4a9d2f851` and `tests/integration/database/test_entity_windows.py`
+(written, not run).
+
+## Phase 2 level-3 evaluation: CTU-13 and TON_IoT (annex G, 2026-11-15)
+
+The two independent datasets, run once each with the code frozen in annex G
+(`ml/experiments/level3_freeze_20261114/manifest.json`; the four code hashes were checked
+before the continuation). Code: `ml/evaluation/level3` (flows to canonical events of one
+sensor, feature set 4.0 through `HostFeatureState`, TRAIN/CAL/TEST by receipt time, the
+`label_free` and `benign_only` arms, fusion v6 calibrated per network). Tests:
+`tests/unit/level3` (8).
+
+- **CTU-13** (13 scenarios, 19,976,700 flows). The run was stopped after 7 networks and, at the
+  owner's decision, completed for the other 6 with the same code (section 8 of the
+  pre-registration). Reports: `ml/experiments/level3_ctu13/`, `ml/experiments/level3_ctu13_part2/`,
+  pooled `summary_all_13.json`.
+  - Evaluated networks: 7 of 13. Calibration infeasible after the pre-registered demotion:
+    42, 44, 49. Too small for a purged split: 46, 48, 52.
+  - Episode recall (both arms identical): **11 of 36 = 30.6%**, clustered Wilson 95% interval
+    9.2%–65.7% (design effect 5.1). Sample below the 300 episodes required: **insufficient
+    sample; criterion not met.** Ten of the 11 come from one network (50).
+  - False incidents (pooled over 0.56 TEST days; include CTU-13's unlabelled Background
+    traffic, so an upper bound, not FPR): 2,135/day `label_free`, 1,664/day `benign_only`;
+    high+ 26.8/day. Budget medium+ ≤ 5, high+ ≤ 1: **not met.** Two networks had none (51, 54),
+    with no detection either.
+  - Confirmed-benign vectors at medium+: 11.6% (`label_free`), 10.4% (`benign_only`) of 722.
+  - Drivers on non-malicious traffic: the model score `S` and `EXFILTRATION`.
+- **TON_IoT** (20,706,499 flows): **not evaluable under annex G.** The command crashed before writing
+  any report (`IndexError` in `pipeline._fit`: CAL held no decision vectors). The timestamps
+  explain it (only `ts` read, no labels): the first ≈1% of flows spread over 2019-04-02…04-23
+  and 99% fall in 04-23…04-29, so the split by time span gives TRAIN 200,898 flows, CAL 0 and
+  TEST 20.5M. A rerun of the same code fails the same way. No TON_IoT label or result was read.
+- **Finding (design, live too):** the host-level danger rules (`PORT_SCAN`, `HOST_SWEEP`,
+  `CONNECTION_FLOOD`) fire on nearly every vector of a sensor that aggregates a whole network,
+  so calibration demotes them and detection falls back to `S`, which also fires on benign
+  traffic. Short captures (1–5 TEST hours) also leave the 7x24 coverage and per-day rates weak.
+- **Debts:** an empty period should be a refusal, not a crash (`pipeline._fit`, frozen; to fix
+  only with a new annex); per-entity (source address) scope for the danger rules on sensors;
+  TON_IoT needs a pre-registered split by flow quantiles to be evaluated.
+
+## Console UX milestones 2–5: setup, protection journey, overview, view mode (2026-11-14)
+
+The rest of [CONSOLE_UX.md](CONSOLE_UX.md). Frontend only; no API changes.
+
+- **M2 Guided setup** (`/setup`): four steps, one question each. (1) This computer's readiness
+  from the worker report: the worker is required; core services, Npcap and `DRY_RUN` are warnings
+  with their fix and a copyable command. (2) The company workspace (a platform admin can create
+  it in place), the network's name, its address ranges (prefilled from the detected network) and
+  who approved monitoring. (3) "From this computer" (recommended; `POST /networks` with the
+  detected interface, or Windows logs without Npcap, so the written approval is kept), or another
+  source through `NetworkWizard`, which now accepts those values and starts at the source step.
+  (4) Live verification: registered → sensor started (or the remote sensor calling in, with
+  numbered install steps) → first data, then "Open the network journey". A rail shows what happens
+  over the following weeks.
+- **M3 Protection journey** (Journey tab): `stations()` folds the nine lifecycle conditions into
+  five stations; `nextMove()` picks the single next step with its parameters filled in (model
+  version, the bundle a training or calibration job produced, the calibration period from the
+  newest switch to shadow), or a wait with progress and days left, or a failed job with what
+  happened and what to do (`BASELINE_NOT_REPRESENTATIVE` explained). The next-step sheet is the
+  reason dialog with a prefilled, editable reason; enforcing stays a red confirmation and is still
+  refused by the server without passed gates. The detailed lifecycle panel stays below it; its raw
+  steps, bundle ids and "Other actions" show only in the Advanced view. A glossary explains each term.
+- **M4 Overview**: "Needs your attention" (each network's ready or failed step, sensors that exited,
+  responses awaiting approval) and "Your networks" (compact journey, current station, time left,
+  events last hour) above the existing dashboard, for at most 6 networks; the empty-workspace hero
+  links to `/setup`.
+- **M5**: Simple/Advanced view (`lib/view-mode.tsx`, per browser, in the top bar); about 180 new
+  strings in Arabic; `NEXT_PUBLIC_DETECTION_CALIBRATION_MIN_DAYS` (time estimate only) in
+  `frontend/.env.example`; the browser stack seeds an admin account too, for two new journeys
+  (the setup waits for the control worker; sidebar folding and the view toggle).
+
+- **Backend fix found by the new journeys** (`packages/workspaces/access.py`): the personal and
+  lab workspace insert named its partial unique index with a bound `kind`; from the sixth run of
+  the prepared statement on a connection PostgreSQL's generic plan could not match the index and
+  `/workspaces` failed ("no unique or exclusion constraint matching the ON CONFLICT
+  specification"), so the console broke after a few page loads. The predicate is now a literal;
+  `test_default_workspaces_survive_many_calls_on_one_connection` reproduces the error on the old
+  code.
+
+Verification: frontend typecheck, lint, Vitest 24 passed, `next build`; Playwright 13 of 13
+against the browser stack (the 11 earlier journeys and the two new ones); the workspace
+integration tests 5 passed; ruff, ruff format and mypy clean on the changed Python files.
+On the owner's go-ahead the configured database was migrated from `b3d71c5e9f20` to head
+`d81f3b6a2c45` (the six migrations from workspaces to the known-threat model); the console then
+read its real data: network `adis-host-windows` at station 1, "0 of 11 days collected". The
+pipeline there is idle for another reason: its `kafka` container is not running, so the API,
+normalizer, feature generator and fusion only retry their connection, and no new telemetry
+arrives.
+
+Full system run (2026-11-15): `kafka`, `redis`, Prometheus and Grafana restarted; the immune and
+response engines started for the first time on this host (`DRY_RUN=true`, lab mode off). The
+`adis-python:local` image dates from 2026-10-28, older than the migrated schema, and a rebuild
+could pull other patch releases than the ones the active models require (python, scikit-learn,
+numpy, scipy, skops and torch must match exactly). So the six app services run the checkout's
+code inside that image, mounted read-only at `/repo` with `PYTHONPATH=/repo` (a compose override,
+the same way the control worker runs training). The sensor of `adis-host-windows` was started
+from the console (audited job); its events went through ingestion, normalization, a feature
+vector and fusion with no errors. Debt: rebuild the image with the versions pinned to the active
+models', then drop the override.
+
+With the immune and response engines added, the hosted session pooler (port 5432, 15 clients
+in all) ran out (`EMAXCONNSESSION`) and the operator API failed. The six containers now use the
+transaction pooler (port 6543, `DB_TRANSACTION_POOLER=true`: no pool, no prepared statements;
+only transaction-scoped advisory locks are used), and the session pooler serves only the operator
+API and the control worker (`DB_POOL_SIZE=4`, `DB_MAX_OVERFLOW=3`, at most 14). With all
+requests of the Overview in parallel each answers in 3–7 s (round trips to the region), under
+the console's 12 s limit. Not yet verified: a long run of the pipeline through the transaction
+pooler (its use on the hosted project was still marked unverified).
+
+Not verified: the setup's connect step, the remote-sensor install and the journey's later
+stations against a live worker and real network data (the browser stack runs no worker and has
+no network); they are covered by unit tests of `nextMove` and by the typecheck.
+
+Backend gaps documented, not built (from the plan): a per-network enrollment token for remote
+sensors, a one-command sensor installer, an aggregated per-network setup status, NetFlow/syslog
+connection tests, a notification when a station is ready, and "run this station" as one composite
+job (train + activate + shadow).
+
+## Console UX milestone 1: navigation by the operator's work (2026-11-14)
+
+The first of the five milestones in [CONSOLE_UX.md](CONSOLE_UX.md) (the plan, and the
+design brief in its section 6). Frontend only; no API changes.
+
+- **Sidebar**: Overview and Networks, then *Alerts* (threats, detections, live events),
+  *Response* (responses, immune memory), and *System* (models, training, operations, agents,
+  audit), folded by default and remembered per browser; Settings at the bottom. The System
+  group stays visible to every role (it is read-only for non-admins) instead of being hidden
+  as the plan said, so viewers and analysts keep their read access.
+- **Current network** (`features/networks/network-context.tsx`, `lib/network-store.ts`):
+  remembered per workspace. The top bar shows a network picker, the network's mode in plain
+  words (Learning / Silent monitoring / Active protection), and a *Simulation mode* chip read
+  from the worker's allowlisted `DRY_RUN` (or *Live responses* when it is false).
+- **Network page** `/networks/[id]`, with tabs: Journey (the lifecycle panel), Sensors, Incidents,
+  Activity (this network's lifecycle jobs) and Settings (authorization record, archive).
+  `NetworkCard` and the start/stop/archive dialog moved to `features/networks/network-card.tsx`.
+  `JobsPanel` gained an optional `networkId` filter (applied to the loaded page of jobs).
+- **Setup** `/setup`: for now it holds the one-click connection and the source wizard, and
+  finishes on the network's page. The guided wizard is milestone 2.
+- `/lifecycle` redirects to the current network's Journey tab, or shows the empty state
+  when there is no network. The Overview's "Other ways to connect" link opens `/setup`.
+- The top bar adds one `/control/overview` read a minute and one detection-state read every
+  15 s for the current network, both sharing the cache of the pages that already make them.
+
+Verification: frontend typecheck, lint and Vitest (17 tests, including a new
+`network-store.test.ts`) pass, and `next build` succeeds. The e2e journeys now unfold System
+first and open `/lifecycle` by address: Playwright 11 of 11 passed against the browser stack.
+Not committed.
+
+## Phase 2 development, Steps 2.13–2.16: known threats, latency, console, acceptance (2026-11-14)
+
+The plan's last four steps; the final report is
+[PHASE2_DEVELOPMENT_REPORT_AR.md](PHASE2_DEVELOPMENT_REPORT_AR.md). Acceptance on the owner's
+network is **not measured yet**: it needs the sensor's data (about 19 days for medium/high,
+35 for critical) and the CTU-13 and TON_IoT datasets.
+
+- **2.13 Known-threat layer** (`packages/known_threat`, `ml/training/known_threat.py`,
+  `packages/fusion/known.py`): graded labels (confirmed from analyst labels and threat
+  verdicts, synthetic from lab labels, weak danger hits with weight 0, presumed benign),
+  time split with groups kept whole, weighted XGBoost, SELECT operating point, TEST measured
+  separately for confirmed and synthetic labels, eligibility per annex F (enough confirmed
+  threats, low TEST FPR, at least 10% found beyond the danger rules). An eligible model's
+  evidence raises a `v6` level (`KNOWN_THREAT`, activity class `known_threat`, migration
+  `d81f3b6a2c45`); an ineligible one is shadow evidence. Bundle member, runtime, calibration
+  replay and registry validator included. **General path** (annex F-d, one run): F1 0.610 and
+  0.150 across CICIDS-2017 and CSE-CIC-IDS2018: not met, no agent flow-feature path.
+- **2.14 Latency and throughput** (`ml/experiments/load_20261114`): one prepared score-history
+  statement, one-round-trip read-only transactions, autocommit receipts, `INSERT RETURNING`,
+  one lookup and one receipt statement per batch (a batch equals its records one at a time).
+  At 2 events/s: mean 40 ms (was 67), p95 52, p99 109, chain p95 69: every light-load target
+  met. Sustained 10/s (5x base) with no loss; capacity about 20/s (was 12). Not run: the
+  one-hour soak, the flood burst, the hosted database.
+- **2.15 Console**: page **Detection lifecycle** (English and Arabic) with steps, coverage,
+  bundle, TEST gates, journal, incidents and verdicts; API `apps/operator_api/detection.py`
+  (permission `detections:label`, audit `network.incident_labelled`).
+- **2.16 Acceptance tooling** (`ml/evaluation/acceptance`): stratified Horvitz-Thompson FPR
+  with block bootstrap and both undetermined bounds (unbiased on a known population, about 95%
+  coverage, the raw count biased), clustered Wilson recall with the sample floor, design freeze
+  (annex C, design SHA-256 `d1ba7066…ce1f2`), review-sample design (annex E). The six frozen
+  public evaluations recompute exactly. Weights: no consistent gain over 0.4/0.4/0.2
+  (`ml/experiments/weights_20261114`).
+- **Pre-registration**: annexes C, E and F frozen; annex A corrected with the `known_threat`
+  class before any F1 (logged in its §8). SHA-256 of the file `23147567…fe51d0`.
+- **Declared debts**: `windows_v4` (live-equivalent public-dataset path), level-1 scenario
+  texts (annex D, after the freeze), the stored review queue, the training reservoir, the
+  soak and flood runs, Overview panels of incidents per day.
+
+Verification (Steps 2.13–2.16 together): unit 5,361 passed (2 POSIX skips) after two test updates (the offline-safety allowlist gained the known-threat trainer; a resilience test injects its crash into the batch receipt the pipeline now commits); integration 468 passed, 3 Supabase-role skips, 10 Storage tests deselected; mypy strict clean (778 files); ruff clean apart from the 2 known Phase 1 errors (an untracked `phase 1 copy/` folder is not code); frontend typecheck, lint, 13 Vitest; Playwright 11 of 11 against the browser stack (one journey timed out once in its last step and passed on the re-run; the engine had completed it). Migrations on the disposable database only. Not committed.
+
+## Phase 2 development, Step 2.12: the per-network learning lifecycle (2026-11-14)
+
+A network goes `learning → shadow → enforcing` through administrator jobs with written
+reasons, each run in the fusion image (`ml/training/network_lifecycle.py`); nothing promotes,
+trains or activates by itself. Not deployed: migration `c4a8e2f61d97` (seven job kinds) is
+applied to the disposable test database only; the live pipeline still runs `v4`.
+[CONTROL_PLANE.md](CONTROL_PLANE.md#the-detection-lifecycle-step-212), OD-47, plan §17.
+
+- **Training job** (`ml/training/network_detectors.py`): the split is planned from the
+  network's own data (`packages/detection_lifecycle/split.py`: TRAIN 7 days, VAL, a held-out
+  day, embargoes); clean vectors come only from operator declarations, analyst-confirmed
+  threats (`contained`/`resolved`) and the fixed danger rules (`clean.py`), never from model
+  scores, which only order the review list. The exclusion report covers reasons, rules,
+  168 weekday-hour slots, hosts and kept-against-excluded feature quantiles; stop conditions
+  end the job (`BASELINE_NOT_REPRESENTATIVE`) unless a written override is given. Novelty
+  baseline, Isolation Forest and Autoencoder are registered as candidates of the network and
+  recorded as one bundle.
+- **Calibration job** (`ml/training/network_calibration.py`): replays the whole `v6` decision
+  from the stored shadow results' detector contributions over the grid; refused for another
+  fusion version, a short or early period, or too many incomplete vectors. Targets follow the
+  gate designs (pre-registration annex B).
+- **Gates** (`packages/calibration/rare_events.py`, `packages/detection_lifecycle/gates.py`,
+  `service.py`): exact Poisson bounds widened on overdispersion, a clustered vector-share
+  bound that is never 0, single-look designs fixed before TEST, early failure only, hour
+  coverage and fusion-version checks, no second attempt unless the first failed, the next
+  longer design forced after a failure, a passed critical gate recorded for the bundle.
+  Activating a new bundle on an enforcing network returns it to shadow.
+- **Monitoring** (`monitor.py`): the worker queues `monitor_detection` for enforcing networks
+  daily; sustained excess recommends recalibration and, with `DETECTION_AUTO_DEMOTE`, demotes.
+- **Shared incident counting**: `packages/fusion/incidents.incident_spans`, used by fusion's
+  rules, the calibration replay (refactored, same results) and the gates.
+- **Control plane**: seven job kinds with closed parameter models, workspace-admin scoping
+  and duplicate-version refusal in the API, the refusal report kept as the job result.
+  27 `DETECTION_*` settings (`DetectionLifecycleSettings`).
+- **Pre-registration**: annexes A (incidents) and B (calibration) written and frozen before
+  any CAL data, SHA-256 of the file `e68022d4…3b37337d`; one declared deviation (a uniform
+  grid, not logarithmic) and two stricter-only gate additions, logged in its §8.
+- **Deferred**: the training reservoir and retention (2.12-f) wait for the 24-hour volume
+  measurement of the sensor, which has not started.
+
+Tests: `tests/unit/detection_lifecycle/` (gates and bounds 9, clean selection 10, split 4,
+monitor 3), `tests/unit/control/test_worker_lifecycle.py` (3),
+`tests/integration/detector/test_network_lifecycle.py` (a full cycle on PostgreSQL with real
+training and calibration: a stop condition creates no model, training activates nothing,
+embargoes refuse early starts, pending gates refuse promotion, the passed gates promote, no
+restart; a failed high gate forces the 7-day design), `tests/integration/database/
+test_lifecycle_jobs_migration.py` (2), two control-plane API and scheduling tests.
+Verification: unit 5,285 passed and 1 failed (2 POSIX skips): the offline-safety guard listed the trainers allowed to mark candidates; the two new jobs (novelty baseline, fusion calibration, no DQN) were added and the guard re-run passes (16). Integration 462 passed, 3 Supabase-role skips, 10 Storage tests deselected (disposable PostgreSQL 17, isolated Kafka and Redis); mypy strict clean (753 files); ruff clean apart from the 2 known Phase 1 errors and an untracked `phase 1 copy/` folder that is not part of the code. Not run: end-to-end suites.
+
+## Phase 2 development, Step 2.11: fusion v6, incidents, joint calibration (2026-11-13)
+
+Opt-in (`FUSION_ALGORITHM=weighted-mean-v6`); the default stays `weighted-mean-v4` until the
+Step 2.16 acceptance passes. Not deployed: migration `9e1c5a7b3d20` is applied to the
+disposable test database only. DRY_RUN and every Phase 4 gate are unchanged; v6 adds one
+more blocker. [FUSION.md](FUSION.md#per-network-decisions-weighted-mean-v6-opt-in-step-211),
+OD-43, OD-44.
+
+- **Decision** (`packages/fusion/network.py`, `engine.fuse_network`): full and model-free
+  paths side by side; `learning`, `shadow`, `enforcing` with explicit mode reasons; every
+  detector abstains on incomplete vectors (statistics too), danger rules stay, and capped
+  surge evidence comes from the exact ingest counters. The published severity is never
+  lowered; `automated_response_eligibility` and its reasons are separate.
+- **Contract**: `FusionResult.decision` (v6 only), event version 3, new missing reasons
+  (`network_learning`, `feature_state_incomplete`, refused for any other algorithm) and
+  reason code `SURGE_SIGNAL`. The validator recomputes the decision; v1–v5 evidence,
+  versions and serialization are unchanged (one test's expected legacy form updated for
+  the new `network` field).
+- **Phase 3 and 4**: intake accepts version 3 (shipped with it, as 2.8 required); response
+  eligibility adds the blocker `DETECTION_RESTRICTED`, read from the stored result.
+- **Fusion wiring**: `DatabaseFusionStore.scope` reads network, completeness, ingest counters
+  and the event's source in one query; the runtime takes one bundle snapshot per vector
+  (models, novelty baseline, calibration, critical gate); registry validators for the
+  `novelty_baseline` and `fusion_calibration` families; seven new `FUSION_*` settings.
+- **Incidents** (`packages/fusion/incidents.py`, `repositories/incidents.py`): parent per
+  `(network, entity)`, activity per behavior class, gap and maximum duration, in the save
+  transaction, idempotent under replay.
+- **Joint calibration** (`packages/fusion/calibration.py`, `ml/training/fusion_calibration.py`):
+  whole-decision replay over a fixed grid, stable feasible region, failure without artifact.
+  Running it on a network's stored `CAL` period and registering the artifact is part of the
+  Step 2.12 training jobs.
+- **Performance found and fixed**: the novelty baseline's SHA-256 was re-serialized on every
+  read (about 12 ms, twice per vector in today's live `v5` path too) and `DecisionContext`
+  re-validated the whole baseline per vector; now 0.59 ms per v6 decision (was 43 ms), and the
+  calibration tests take 33 s (were 29.5 min).
+
+Tests: `tests/unit/fusion/test_network_decision.py` (15: each mode, both paths, learning without
+detectors, uncalibrated and bundleless fallback, staged and required critical gates, incomplete
+vectors and surge, operating point, demoted rules, four tampered decisions refused, round trip
+through Phase 3 intake, network abstentions refused under v4), `test_incidents.py` (7),
+`test_calibration.py` (5, including the four-detectors-at-4% union of about 15% and the
+non-monotone incident counts), `tests/unit/training/test_fusion_calibration.py` (3),
+`tests/unit/response/test_eligibility.py` (+2), `tests/unit/detector/test_network_detectors.py`
+(+2), `tests/integration/detector/test_network_fusion.py` (3 on PostgreSQL: one-query scope, a
+30-minute scan is one incident and replays add nothing, a gap opens a second incident).
+Verification: unit 5,246 passed (2 POSIX skips); integration 455 passed, 3 Supabase-role skips,
+10 Storage tests deselected (disposable PostgreSQL 17, isolated Kafka and Redis); mypy strict
+clean (733 files) after typing fixes in two fusion test fakes; ruff clean apart from the 2
+known Phase 1 errors. Not run: end-to-end suites.
+
+## Phase 2 development, Step 2.10: feature set 4.0, bounded state, backfill (2026-11-13)
+
+Not deployed: migration `7b2e9d4f6a31` is applied to the disposable test database only, and
+the default feature set stays `1.0` (4.0 is opt-in with `FEATURE_GENERATOR_FEATURE_SET=4.0`
+and models trained on it).
+
+- **Feature set 4.0** ([FEATURES.md](FEATURES.md)): 3.0 plus six one-minute counts of the
+  observed event's own entities (`signature_count_1m`, `service_count_1m`, `source_rate_1m`,
+  `source_ports_1m`, `source_hosts_1m`, `destination_sources_1m`), with a formal window
+  `(t − 60 s, t]` sliding with the event. `ObservationPoint.subject` carries the entities;
+  the predicates moved to `packages/features/classify.py` (re-exported by `functions`).
+  The incremental state keeps exact per-source and per-destination multisets in the
+  one-minute window only; the existing exact paths (scan for observations behind the
+  windows, `IncompleteHistoryError` and history load) cover older-than-processed events.
+- **Bounded state** ([FEATURE_GENERATOR.md](FEATURE_GENERATOR.md)): `HostFeatureState(limit=M)`
+  with explicit overflow (`Admission.DROPPED`, a constant-size dropped span, conservative
+  `complete(at)`); completeness returns only when compaction passes every dropped event or
+  the state is rebuilt from history. Incomplete vectors are stored with
+  `state_complete = false` and the scope's exact ingest counters
+  (`packages/features/ingest.py`, a fixed ring of seconds updated before the drop decision);
+  periods are journaled in `feature_state_gaps`. Per-network and global record limits and a
+  state count drop idle states first, then freeze the largest. Five new settings
+  (`FEATURE_GENERATOR_STATE_MAX_RECORDS` and the rest), five metrics.
+- **Backfill**: `scripts/backfill_feature_vectors.py` recomputes a period's vectors of any set
+  per `(network, host)`, exactly, idempotently, without publishing.
+- **Bugs found by the new tests and fixed before any deployment**: a `CHECK` that let an
+  incomplete vector without counters through (SQL `NULL` passes a check); Python `None`
+  written as JSON `null` into `feature_vectors.ingest` (now `JSONB(none_as_null=True)`;
+  every complete vector would have failed the check on the live generator); a misused
+  column-level `distinct()` in the backfill.
+
+Tests: `tests/unit/features/test_feature_set_v4.py` (24: each feature, the sliding window and
+its exclusive start, causality, the reviewer's out-of-order case, 10-seed property test
+reference = incremental, compaction then history load; mutation-checked: breaking one
+multiset fails 11 tests), `test_overflow.py` (18: the reviewer's M = 100 cases, lower bounds,
+no early return to complete, rebuild, lowered limit, ingest counters = reference over 6
+seeds and bounded), `tests/unit/feature_generator/test_overflow.py` (incomplete vectors with
+exact ingest, gap open and close, rebuild, memory limits),
+`tests/integration/database/test_feature_backfill.py` (backfill = reference per network,
+rerun writes nothing; the check; the gap journal). Verification: unit 5,192 passed (2 POSIX
+skips); integration 452 passed, 3 Supabase-role skips, 10 Storage tests deselected (disposable
+PostgreSQL 17, isolated Kafka and Redis); mypy strict clean (721 files) after typing fixes in
+three feature test files (re-run: 492 passed); ruff clean apart from the 2 known Phase 1
+errors. Not run: end-to-end suites.
+
+## Phase 2 development, Step 2.9: network scope (2026-11-13)
+
+Detection state is keyed by `(network_id, host_id)` everywhere it accumulates, and models
+are scoped by network and grouped in immutable detector bundles
+([plan §17](PHASE2_DEVELOPMENT_PLAN.md), OD-42). Not deployed: migration
+`4d7e2a9c1b58` is applied to the disposable test database only.
+
+- **Schema** (`4d7e2a9c1b58`): `feature_vectors.network_id` (backfilled from events),
+  `anomaly_results.network_id` (set on insert by trigger `assign_anomaly_network`, backfilled
+  with the immutability trigger disabled inside the migration only), `model_versions.network_id`
+  in the immutable identity and the active-scope index `uq_model_versions_active_scope`,
+  `network_profiles.detection_mode` (`learning` default), the immutable agent binding
+  (`guard_network_agent`), `detector_bundles` (trigger-checked members),
+  `network_active_bundles` (composite key: a network activates only its own bundle) and the
+  append-only `network_detection_events`.
+- **Feature generator**: resolves each batch's agents once (`packages/workspaces/networks.py`),
+  keeps rolling state per `(network, host)`, loads history per network, writes each vector's
+  network. Events of no network: lab scope, or dead-lettered as `NetworkIdentityMissingError`
+  under `DETECTION_UNSCOPED_POLICY=reject` (default outside development and test, where `lab`
+  is refused). New settings `DETECTION_UNSCOPED_POLICY`, `DETECTION_NETWORK_CACHE_SECONDS`.
+- **History**: the statistical baseline and the score history behind dynamic thresholds read
+  only the host's rows in the scored vector's network (`same_network_as_vector`, in SQL).
+- **Registry**: network versions are registered with their network, never activated or retired
+  alone, never fall back to the lab. `DetectorBundles` creates content-identified bundles
+  (calibration must name exactly the bundle's models), activates them in one transaction and
+  moves networks between modes (`shadow` needs an active bundle, `enforcing` a calibrated one).
+- **Fusion**: `NetworkDetectorProvider` loads a network's bundle as one immutable set,
+  refreshes it live and keeps the working set when a reload fails. It is wired into fusion
+  with `weighted-mean-v6` (Step 2.11); `v2`–`v5` keep the lab's models for every network so a
+  deployment without network models keeps running.
+
+Found on the way: Phase 3 joins threats and decisions by `host_id` only (OD-46, for 2.11);
+two registry write paths locked the lab family key for network versions (fixed).
+
+Tests: `tests/unit/feature_generator/test_network_scope.py` (same host in two networks over 10
+seeds equals each network-only reference, with a negative control showing the inputs would
+mix without resolution; lab scope; reject policy; one lookup per batch; lookup outage),
+`tests/unit/detector/test_network_detectors.py` (8: reuse, atomic swap, failed reload keeps the
+working set, first failure raised, mode change without reload, one load under concurrency,
+bounded cache), `tests/integration/database/test_network_scope_migration.py` (9: scope index,
+immutable model network and agent binding, bundle member checks, own-bundle key, journal,
+round trip), `test_network_scope.py`, `test_detector_bundles.py`,
+`tests/integration/detector/test_network_scoped_history.py` (mutation-checked: both fail with
+the scope condition removed). Verification: unit 5,133 passed (2 POSIX skips); integration
+449 passed, 3 Supabase-role skips, 10 Storage tests deselected (PostgreSQL 17 disposable,
+Kafka and Redis in an isolated compose project `adis-verify` on loopback, so the pipeline
+running on this machine was not touched); registry suites 64 passed after the last fix;
+mypy strict clean (715 files); ruff clean apart from the 2 known Phase 1 line-length errors.
+G11 (`test_anomaly_results`) passes on PostgreSQL. Not run: end-to-end suites.
+
+## Phase 2 development, Step 2.8: baseline and pre-registration (2026-11-13)
+
+The owner approved a plan to close every documented Phase 2 gap, with a model and baseline
+per network, accepted on both the real network (live chain) and public datasets:
+[PHASE2_DEVELOPMENT_PLAN.md](PHASE2_DEVELOPMENT_PLAN.md) (version 5, Steps 2.8–2.16, after
+four owner reviews). Its two governing goals are far fewer false alarms and zero-day
+detection. No runtime behavior changed in this step.
+
+- **Pre-registration draft**: [PHASE2_DEV_PREREGISTRATION.md](PHASE2_DEV_PREREGISTRATION.md):
+  measurement definitions, incident counting units, budgets, single-look gate designs
+  (exact Poisson bounds; critical ≤ 1/week needs 21 days with zero false critical incidents),
+  zero-day protocol (three evidence levels, sealed unseen scenarios, Wilson intervals,
+  minimum sample sizes). **Part A frozen on 2026-11-13** after the owner's decisions:
+  the proposed budgets (medium+ ≤ 5 incidents/day and ≤ 1% of vectors, high+ ≤ 1/day and
+  ≤ 0.1%, critical ≤ 1/week); `DETECTION_CRITICAL_GATE=staged`; gate designs medium
+  (3 days, ≤ 8), high (5 days, ≤ 1), critical (21 days, 0); level-3 zero-day confirmations
+  on CTU-13 (primary) and TON_IoT (weaker independence), each run once. File SHA-256
+  `070b5a6322520ffcc7867dc29e0e196f104c4be1da0a8d4a4d1eea392a17ffeb`. Five annexes
+  (incident classes and merge gaps, calibration grid, design fingerprints, sealed level-1
+  scenarios, review sampling) are frozen later, each before the data it governs is read;
+  every freeze records a new hash here. Neither CTU-13 nor TON_IoT is in the local dataset
+  folder yet.
+- **Code facts verified** (pre-registration §7): all accumulated detection state and history
+  queries are keyed by `host_id` alone (feature generator, statistical and score history,
+  Phase 3 threat joins); `security_events.network_id` comes from the agent's network profile
+  and is `NULL` otherwise; Phase 3 intake dead-letters any `detector.anomaly_fused` version
+  other than 1 or 2, so the planned version 3 must ship with the intake change, never before.
+- **G11 fixed (test only)**: `test_anomaly_results.py::test_persisted_projection_and_delivery_
+  are_atomic_and_immutable` compared the stored payload with `model_dump()`, which carries
+  `anomaly_score`/`danger`/`novelty` that `FusionResult.evidence()` (what the repository
+  stores) omits for `weighted-mean-v3`. It now compares with `evidence()`. Cause reproduced
+  offline; **not yet re-run on PostgreSQL** (Docker Desktop was not running).
+- **mypy strict**: 4 errors in `tests/unit/detection_evaluation/test_incidents.py` (boolean
+  arrays inferred as `float64` by the numpy stubs) fixed with explicit `dtype=np.bool_`.
+
+Baseline on this machine: ruff on `apps packages ml tests scripts`: the 2 known Phase 1
+line-length errors only (`apps/agent/batcher.py`, `tests/unit/agent/test_syscall_collectors.py`),
+left unchanged; mypy strict clean after the fix above (702 files); frontend typecheck, lint
+and vitest (10/10) pass; unit suite 5,096 passed, 2 skipped (POSIX permissions). Not run:
+integration and end-to-end suites (need Docker), so G11 stays open until they pass.
+
+Owner actions before Step 2.9 and the collection period (plan §13): start Docker Desktop for
+the integration baseline; install Npcap or choose NetFlow; start the sensor and keep it
+running (≈ 19 days to enforce medium/high, ≈ 35 to prove the critical gate); add CTU-13
+and TON_IoT to `ADIS_PUBLIC_DATASETS_DIR` without opening their results.
 
 ## Workspaces and one-click home network (2026-10-29)
 
@@ -1305,6 +1910,14 @@ New permanent tests:
 
 ## Known gaps and debt
 
+- **Console setup and journey, backend side (2026-11-14).** The guided console is built on the
+  existing API; installing at a company would be simpler with: a per-network enrollment token
+  for remote sensors (today the admin hands out the platform ingest token), a one-command sensor
+  installer, an aggregated per-network setup status (the overview makes one detection-state
+  request per shown network), NetFlow/syslog connection tests ("N messages received from X"),
+  a notification when a station becomes ready, and one composite job per station (train +
+  activate + shadow). `/networks/this-device` ignores the operator's authorization note, so the
+  setup wizard uses `POST /networks`. See [CONSOLE_UX.md](CONSOLE_UX.md).
 - **Phase 1 collectors (2026-10-19).** Kernel audit, the real Windows Security log and live
   capture on Windows were not exercised (environment limits; see
   [PHASE1_REAL_DATA_VERIFICATION.md §5](PHASE1_REAL_DATA_VERIFICATION.md#5-limits-and-open-points)).
@@ -1443,6 +2056,18 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-11-17 | Phase 2 university plan Step 2.21-a: role models of feature set 5.0 (OD-54): range roles and the `set_range_roles` job, per-role Isolation Forest and Autoencoder training on entity windows with a declared fallback to the network's models, `model_versions.scope_role`, bundles with role models and scope fingerprint (`SCOPE_DEFINITION_CHANGED`), window fusion with role models (migration `f2c9a4e6b183`). Unit suite 5,635 passed. Integration not run (Docker stopped). Not committed. |
+| 2026-11-17 | Phase 2 university plan Step 2.21, second part: fusion of feature set 5.0 entity windows (`FUSION_INPUT=windows`, model-free, OD-53), window danger rules with second conditions and evidence-only rules, seasonal statistics `entity-seasonal-v1`, detection context entries and the `manage_context_entry` job, `SILENT` sensor gaps, behavior classes `beaconing` and `slow_burn` (migration `e4b8d1f6a372`). Unit suite 5,600 passed. Integration not run (Docker stopped). Not committed. |
+| 2026-11-17 | Phase 2 university plan Step 2.20: feature set 5.0 entity windows (OD-52, migration `c7e4a9d2f851`), daily entity profiles and the `build_profiles` job, tick cadence of the feature generator (`adis.features.windows`, opt-in). Streaming state 65–83 µs per record; live path equals the offline reference. Unit suite 5,511 passed. Integration not run (Docker stopped). Not committed. |
+| 2026-11-17 | Phase 2 university plan Steps 2.17–2.19 and part of 2.21 (see the section at the top): governance and deployment documents, campus bundle, retention job (migration `a3f9c2e7b415`), entity scope (migration `b5d2e8f1c637`, OD-50; host-level rules on confirmed-benign CTU-13 vectors 290/291 to 0/291), fusion `weighted-mean-v7` (OD-51). Unit suite 5,458 passed (2 POSIX skips). Integration and end-to-end not run (Docker stopped). Not committed. |
+| 2026-11-15 | Phase 2 level-3 evaluation (annex G, see the section at the top): CTU-13 run once (stopped after 7 networks and completed for the other 6 with the frozen code, section 8): 7 of 13 networks evaluable, episode recall 11/36 = 30.6% (Wilson 9.2%–65.7%), insufficient sample, not met; false incidents about 1,664–2,135/day, budget not met. TON_IoT not evaluable: CAL empty under the time-span split (crash before any output). No code changed; reports in `ml/experiments/level3_ctu13*`. Not committed. |
+| 2026-11-14 | Phase 2 development Steps 2.13–2.16 (see the section at the top): known-threat layer (migration `d81f3b6a2c45`; the general path failed its pre-registered test), latency (light-load mean 40 ms, capacity about 20/s), Detection lifecycle console page and API, acceptance statistics, design freeze and weights evaluation; final report `PHASE2_DEVELOPMENT_REPORT_AR.md`. Verification (Steps 2.13–2.16 together): unit 5,361 passed (2 POSIX skips) after two test updates (the offline-safety allowlist gained the known-threat trainer; a resilience test injects its crash into the batch receipt the pipeline now commits); integration 468 passed, 3 Supabase-role skips, 10 Storage tests deselected; mypy strict clean (778 files); ruff clean apart from the 2 known Phase 1 errors (an untracked `phase 1 copy/` folder is not code); frontend typecheck, lint, 13 Vitest; Playwright 11 of 11 against the browser stack (one journey timed out once in its last step and passed on the re-run; the engine had completed it). Migrations on the disposable database only. Not committed. |
+| 2026-11-14 | Phase 2 development Step 2.12 (see the section at the top): the per-network learning lifecycle (training, calibration, single-look gates, promotion, monitoring) as control-plane jobs; migration `c4a8e2f61d97`; pre-registration annexes A and B frozen (SHA-256 `e68022d4…3b37337d`). Verification: unit 5,285 passed and 1 failed (2 POSIX skips): the offline-safety guard listed the trainers allowed to mark candidates; the two new jobs (novelty baseline, fusion calibration, no DQN) were added and the guard re-run passes (16). Integration 462 passed, 3 Supabase-role skips, 10 Storage tests deselected (disposable PostgreSQL 17, isolated Kafka and Redis); mypy strict clean (753 files); ruff clean apart from the 2 known Phase 1 errors and an untracked `phase 1 copy/` folder that is not part of the code. Not run: end-to-end suites. Migration on the disposable database only. Not committed. |
+| 2026-11-13 | Phase 2 development Step 2.11 (see the section at the top): opt-in fusion `weighted-mean-v6` (full and model-free paths, modes, abstention on incomplete vectors, capped surge, severity separate from response eligibility, event version 3), Phase 3 intake of version 3 and the Phase 4 blocker `DETECTION_RESTRICTED`, incidents with activities per behavior class (migration `9e1c5a7b3d20`), joint calibration over a fixed grid; novelty-baseline hash cached (43 ms to 0.59 ms per decision). Verification: unit 5,246 passed (2 skipped); integration 455 passed (3 skipped, 10 deselected); mypy strict clean (733 files); ruff clean apart from the 2 known Phase 1 errors. Migration on the disposable database only. Not committed. |
+| 2026-11-13 | Phase 2 development Step 2.10: feature set 4.0 (six one-minute entity counts, formal sliding window), bounded rolling state with explicit overflow, exact ingest counters, `feature_state_gaps` (migration `7b2e9d4f6a31`), backfill script. Verification: unit 5,192 passed; integration 452 passed; mypy strict clean (721 files). Migration on the disposable database only. Not committed. |
+| 2026-11-13 | Phase 2 development Step 2.9: detection state keyed by `(network_id, host_id)`, network identity resolved from the bound agent, network-scoped model versions and immutable detector bundles, detection modes and journal (migration `4d7e2a9c1b58`). Verification: unit 5,133 passed; integration 449 passed; mypy strict clean (715 files). Migration on the disposable database only. Not committed. |
+| 2026-11-13 | Pre-registration part A frozen after the owner's decisions (budgets, `staged`, gate designs 3/≤8, 5/≤1, 21/0, CTU-13 and TON_IoT); SHA-256 `070b5a63…a17ffeb`; plan timeline updated to ≈ 19 days for medium/high enforcement. Documentation only. |
+| 2026-11-13 | Phase 2 development Step 2.8 (see the section at the top): approved plan `docs/PHASE2_DEVELOPMENT_PLAN.md` (version 5) and pre-registration draft `docs/PHASE2_DEV_PREREGISTRATION.md`; G11 test fix in `tests/integration/database/test_anomaly_results.py` (compare with `evidence()`); mypy fix in `tests/unit/detection_evaluation/test_incidents.py`. No runtime change. Verification: unit 5,096 passed (2 skipped); incidents tests 4 passed after the fix; mypy strict clean (702 files); ruff clean apart from the 2 known Phase 1 line-length errors; frontend typecheck, lint, 10 Vitest. Integration and end-to-end not run (Docker Desktop not running), so the G11 fix is unverified on PostgreSQL. Not committed. |
 | 2026-10-29 | Workspaces and one-click home network (see the section at the top): migration `e8c41f7a2d63` (workspaces, members, `network_profiles.workspace_id`/`agent_id`, `security_events.network_id` set by trigger `assign_event_network`), `packages/workspaces`, scoped operator API with `X-ADIS-Workspace`, `/workspaces` and `/networks/this-device`, sensor identities per network, `local_network` in the agent's interface report; console workspace selector, first-network onboarding, workspace settings; fixed the console remounting on token refresh. Verification: unit 5,096 passed (2 skipped); integration database + response engine 276 passed (3 skipped) with the single pre-existing fusion failure (`test_anomaly_results`), the updated Phase 7 security tests and new workspace tests passing; frontend typecheck, lint, 10 Vitest; Playwright 10/10; browser check on the disposable database (detected 192.168.8.0/24, one-click connect started the sensor, lab workspace isolated). The Phase 7 Kafka simulations (`TEST_E2E=1`) were not run. Hosted migration not applied. Not committed. |
 | 2026-10-29 | Control worker resilience: the demo worker exited after about four hours when one hosted pooler connection timed out while claiming a job. The job loop now logs and retries after the poll interval, and a finished job's outcome is recorded with up to five attempts (`apps/control_worker/worker.py`, `tests/unit/control/test_worker_loop.py`). Verification: control unit 19 passed, control integration 4 passed, ruff and mypy clean. Not committed. |
 | 2026-10-29 | Control plane: migration `b3d71c5e9f20` (`control_jobs`, `network_profiles`, `control_workers`, audit types), permission `control:manage`, `apps/operator_api/control.py`, `packages/control`, `apps/control_worker`; console pages Networks (wizard), Training, Operations, model actions; English/Arabic RTL. Migration applied to the hosted project. Verification: unit 5,075 passed; integration 273 passed, 1 pre-existing fusion failure; control tests 57 passed; frontend typecheck, lint, 10 Vitest, build; Playwright 9/9; live network connection on the hosted project. Not committed. |

@@ -1,0 +1,9 @@
+created: 2026-10-23T19:10:37.830Z
+updated: 2026-10-23T19:10:39.774Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: database-eb10a308
+children:
+  - schema-phase1-sql-8dfd5e2e
+parentPath: []

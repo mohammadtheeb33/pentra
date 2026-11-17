@@ -1,8 +1,14 @@
-"""One deterministic numeric transformation for training and online inference."""
+"""One deterministic numeric transformation for training and online inference.
+
+Feature sets 1.0-4.0 are per-event vectors (:class:`FeatureVector`); feature set 5.0
+is the entity window (:class:`EntityWindowVector`, Step 2.21-a), whose catalog lives in
+``packages/features/windows.py``. Both encode the same way: windowed features as they
+are, the calendar as sine/cosine pairs, completeness flags never.
+"""
 
 import math
 from collections.abc import Sequence
-from typing import Literal
+from typing import Literal, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,18 +19,34 @@ from packages.features import (
     FEATURE_SET_VERSION,
     SUPPORTED_FEATURE_SCHEMA_VERSIONS,
     EventFeatureVector,
+    FeatureSpec,
     FeatureVector,
     feature_catalog,
     feature_names,
     vector_type,
 )
+from packages.features.window_record import AnyFeatureVector, EntityWindowVector
+from packages.features.windows import FEATURE_CATALOG_V5, FEATURE_NAMES_V5, FEATURE_SET_V5
 
 _CYCLIC_COLUMNS = ("hour_of_day_sin", "hour_of_day_cos", "day_of_week_sin", "day_of_week_cos")
+MODEL_FEATURE_SETS = (*SUPPORTED_FEATURE_SCHEMA_VERSIONS, FEATURE_SET_V5)
+"""Feature sets a model may be trained on: the per-event sets and the entity windows."""
+type ModelInput = FeatureVector | EntityWindowVector
+"""What the preprocessors read: a canonical per-event vector or an entity window."""
+
+
+def _specs(version: str) -> tuple[FeatureSpec, ...]:
+    return FEATURE_CATALOG_V5 if version == FEATURE_SET_V5 else feature_catalog(version)
+
+
+def model_feature_names(version: str) -> tuple[str, ...]:
+    """Every feature of ``version`` in catalog order (per-event or entity window)."""
+    return FEATURE_NAMES_V5 if version == FEATURE_SET_V5 else feature_names(version)
 
 
 def windowed_feature_names(version: str) -> tuple[str, ...]:
-    """The windowed (non-calendar) features of ``version``, in catalog order."""
-    return tuple(spec.name for spec in feature_catalog(version) if spec.aggregation_window)
+    """The windowed (non-calendar, non-flag) features of ``version``, in catalog order."""
+    return tuple(spec.name for spec in _specs(version) if spec.aggregation_window)
 
 
 def matrix_feature_names(version: str) -> tuple[str, ...]:
@@ -52,19 +74,19 @@ class PreprocessingMetadata(BaseModel):
     @classmethod
     def for_version(cls, version: str) -> "PreprocessingMetadata":
         """The metadata of a model trained on feature set ``version``."""
-        if version not in SUPPORTED_FEATURE_SCHEMA_VERSIONS:
+        if version not in MODEL_FEATURE_SETS:
             raise SchemaMismatchError("unsupported feature schema")
         return cls(
             feature_schema_version=version,
-            feature_names=feature_names(version),
+            feature_names=model_feature_names(version),
             matrix_feature_names=matrix_feature_names(version),
         )
 
     def validate_compatibility(self) -> None:
         """Reject changes in names, order or version; never silently reorder an artifact."""
         if (
-            self.feature_schema_version not in SUPPORTED_FEATURE_SCHEMA_VERSIONS
-            or self.feature_names != feature_names(self.feature_schema_version)
+            self.feature_schema_version not in MODEL_FEATURE_SETS
+            or self.feature_names != model_feature_names(self.feature_schema_version)
             or self.matrix_feature_names != matrix_feature_names(self.feature_schema_version)
         ):
             raise SchemaMismatchError("unsupported feature schema or feature order")
@@ -82,6 +104,27 @@ def validate_record(record: EventFeatureVector) -> EventFeatureVector:
         raise InvalidFeatureError("invalid event feature vector") from None
 
 
+@overload
+def validate_any(record: EventFeatureVector) -> EventFeatureVector: ...
+@overload
+def validate_any(record: EntityWindowVector) -> EntityWindowVector: ...
+@overload
+def validate_any(record: AnyFeatureVector) -> AnyFeatureVector: ...
+def validate_any(record: AnyFeatureVector) -> AnyFeatureVector:
+    """:func:`validate_record` for per-event vectors; re-validation for entity windows."""
+    if isinstance(record, EntityWindowVector):
+        try:
+            return EntityWindowVector.model_validate(record.model_dump(warnings=False))
+        except (ValidationError, TypeError, ValueError):
+            raise InvalidFeatureError("invalid entity window vector") from None
+    return validate_record(record)
+
+
+def model_input(record: AnyFeatureVector) -> ModelInput:
+    """The preprocessors' input of a stored vector (an entity window is its own)."""
+    return record if isinstance(record, EntityWindowVector) else record.to_vector()
+
+
 class FeaturePreprocessor:
     """Convert canonical vectors to finite float32 rows, without fitting or imputation.
 
@@ -93,22 +136,31 @@ class FeaturePreprocessor:
     def __init__(self, metadata: PreprocessingMetadata) -> None:
         metadata.validate_compatibility()
         self.metadata = metadata
-        self._windowed = windowed_feature_names(metadata.feature_schema_version)
-        self._type = vector_type(metadata.feature_schema_version)
+        version = metadata.feature_schema_version
+        self._windowed = windowed_feature_names(version)
+        self._type = None if version == FEATURE_SET_V5 else vector_type(version)
 
-    def transform(self, vectors: Sequence[FeatureVector]) -> NDArray[np.float32]:
+    def _named(self, vector: ModelInput) -> dict[str, int | float]:
+        if isinstance(vector, EntityWindowVector):
+            if self._type is not None:
+                raise SchemaMismatchError("incompatible feature_schema_version")
+            checked = EntityWindowVector.model_validate(vector.model_dump(warnings=False))
+            return dict(checked.features)
+        if not isinstance(vector, FeatureVector):
+            raise InvalidFeatureError("expected canonical FeatureVector")
+        version = self.metadata.feature_schema_version
+        if self._type is None or vector.feature_set_version != version:
+            raise SchemaMismatchError("incompatible feature_schema_version")
+        return dict(self._type.model_validate(vector.model_dump(warnings=False)).feature_values())
+
+    def transform(self, vectors: Sequence[ModelInput]) -> NDArray[np.float32]:
         """Validate and transform vectors in catalog order; empty batches are errors."""
         if not vectors:
             raise InvalidFeatureError("empty feature batch")
         rows: list[list[float]] = []
         for vector in vectors:
-            if not isinstance(vector, FeatureVector):
-                raise InvalidFeatureError("expected canonical FeatureVector")
-            if vector.feature_set_version != self.metadata.feature_schema_version:
-                raise SchemaMismatchError("incompatible feature_schema_version")
             try:
-                checked = self._type.model_validate(vector.model_dump(warnings=False))
-                named = checked.feature_values()
+                named = self._named(vector)
                 values = [float(named[name]) for name in self._windowed]
                 hour, day = float(named["hour_of_day"]), float(named["day_of_week"])
             except (ValidationError, ValueError, TypeError, OverflowError):

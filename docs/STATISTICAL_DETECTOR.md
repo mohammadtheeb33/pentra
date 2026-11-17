@@ -214,3 +214,35 @@ immutable replay snapshots remain operational debt. Scores are transported in Ka
 durable score storage, dashboards, fusion and later detectors remain separate work.
 
 Executed verification: [PHASE2_5_VERIFICATION_REPORT.md](PHASE2_5_VERIFICATION_REPORT.md).
+
+## Seasonal statistics of entity windows (`entity-seasonal-v1`, Step 2.21-b)
+
+Feature set 5.0 entity windows have their own statistical detector
+(`packages/statistical/seasonal.py`, runtime `apps/detector/seasonal.py`). Fusion runs it
+inside the window worker; it is not a standalone worker.
+
+- **Reference.** For a window at `t`, the reference is the entity's own complete windows
+  (tick trigger, `state_complete`) within `STATISTICAL_SEASON_MARGIN_MINUTES` of
+  `t − w weeks`, for `w = 1 … STATISTICAL_SEASON_WEEKS` (4). That is the same time of
+  week, so the weekly rhythm of lectures, nights and weekends is the baseline.
+- **Bounds.** Each week keeps its newest `MAX_SAMPLES / WEEKS` windows. The reference is
+  read in one query from `feature_vectors (host_id, window_end)`
+  (`SeasonalHistoryRepository`).
+- **Score.** For ten volume features (outbound flows, peers, bytes, failures, flows per
+  hour, external bytes per hour, inbound flows, sources and bytes, DNS flows):
+  `z = max(0, x − median) / max(1.4826·MAD, floor, relative·median)`, capped at the
+  saturation. The score rises linearly from the threshold to saturation, and the
+  detector's score is the highest feature score.
+- **Only rises count**, because a quiet hour is not evidence of an attack.
+- **Warm-up.** Fewer than `STATISTICAL_SEASON_MIN_HISTORY` reference windows is warm-up:
+  an expected abstention, never a zero that means normal. A new address therefore has
+  no seasonal statistics for its first week.
+- **Contract.** The result is a `StatisticalResult` with
+  `algorithm_version = "entity-seasonal-v1"` and a `SeasonalPolicy`, whose fingerprint
+  hashes every `STATISTICAL_SEASON_*` value. A deviation's `baseline_mean` and
+  `baseline_stddev` are the reference's median and `1.4826·MAD`. `host-zscore-v1` and
+  its stored results are unchanged.
+
+Not built yet:
+- the fallback to role quantiles for addresses without their own weeks (plan 2.21-b);
+- calendar periods (holidays, exams) left out of the reference.

@@ -1,0 +1,11 @@
+created: 2026-10-23T19:08:56.484Z
+updated: 2026-10-23T19:08:56.486Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: env-2f7305c4
+children: []
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6
+  - migrations-f642a2e0

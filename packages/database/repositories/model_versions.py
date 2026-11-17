@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select, text
 
 from packages.database.models.model_versions import ModelVersionEventRecord, ModelVersionRecord
+from packages.database.repositories.network_scope import NetworkScope
 from packages.database.repository import Repository
 from packages.model_registry.domain import AuditContext, ModelKey, ModelVersion, RegistryEvent
 
@@ -25,14 +26,16 @@ class ModelVersionRepository(Repository[ModelVersionRecord]):
 
     model = ModelVersionRecord
 
-    async def lock_family(self, model_type: str) -> None:
-        """Serialize mutations of one family, including its first-ever activation.
+    async def lock_family(self, model_type: str, network_id: UUID | None = None) -> None:
+        """Serialize mutations of one family in one network, including a first activation.
 
         A row lock alone cannot lock an absent active row. A namespaced advisory lock
         works in transaction poolers; the partial unique index is an independent guard.
-        Hash collisions only serialize unrelated families; they cannot weaken uniqueness.
+        Hash collisions only serialize unrelated scopes; they cannot weaken uniqueness.
+        The lab's key (no network) is the one families always had.
         """
-        digest = hashlib.sha256(f"adis/model-registry/{model_type}".encode()).digest()
+        scope = model_type if network_id is None else f"{model_type}/{network_id}"
+        digest = hashlib.sha256(f"adis/model-registry/{scope}".encode()).digest()
         lock_id = int.from_bytes(digest[:8], byteorder="big", signed=True)
         await self.session.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": lock_id})
 
@@ -47,11 +50,20 @@ class ModelVersionRepository(Repository[ModelVersionRecord]):
             query = query.with_for_update()
         return await self.session.scalar(query)
 
-    async def active(self, model_type: str) -> ModelVersionRecord | None:
-        """Return the family's sole active row or None; the database enforces uniqueness."""
+    async def active(
+        self, model_type: str, network_id: UUID | None = None, role: str | None = None
+    ) -> ModelVersionRecord | None:
+        """The family's sole active row in one network (None: the lab) and role, or None.
+
+        ``role`` None is the network's own model (not a role model, Step 2.21-a). The
+        database enforces at most one per family, network and role.
+        """
         return await self.session.scalar(
             select(self.model).where(
-                self.model.model_type == model_type, self.model.is_active.is_(True)
+                self.model.model_type == model_type,
+                self.model.is_active.is_(True),
+                NetworkScope(network_id).condition(self.model.network_id),
+                self.model.scope_role.is_(None) if role is None else self.model.scope_role == role,
             )
         )
 

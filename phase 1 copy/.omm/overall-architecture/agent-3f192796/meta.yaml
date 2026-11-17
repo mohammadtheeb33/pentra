@@ -1,0 +1,16 @@
+created: 2026-10-23T19:07:57.389Z
+updated: 2026-10-23T19:08:02.368Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: agent-3f192796
+children:
+  - batcher-6d24867b
+  - cli-0b99ed86
+  - collectors-f7d3850f
+  - crypto-727125d3
+  - http-client-f9d9e9af
+  - identity-c9d02bb5
+  - runtime-ef027b9f
+  - spool-fd98898e
+parentPath: []

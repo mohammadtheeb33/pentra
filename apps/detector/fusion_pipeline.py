@@ -27,11 +27,21 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from typing import Literal, TypeVar
+from uuid import UUID
 
 from apps.detector.fusion import FusionRuntime
 from apps.detector.fusion_metrics import FusionMetrics
 from packages.database.errors import is_transient_database_error
+from packages.database.repositories.incidents import IncidentInput
+from packages.events import EventEnvelope
 from packages.features import EventFeatureVector, FeatureVectorError
+from packages.features.window_record import (
+    ENTITY_WINDOW_EVENT_TYPE,
+    AnyFeatureVector,
+    EntityWindowError,
+    EntityWindowVector,
+)
+from packages.fusion.contracts import FusionResult
 from packages.fusion.errors import (
     FeatureNotCommittedError,
     FusionPersistenceError,
@@ -40,7 +50,8 @@ from packages.fusion.errors import (
     SourceNotCommittedError,
     TransientRetryExhaustedError,
 )
-from packages.fusion.storage import FusionStore, StoredAnomaly
+from packages.fusion.incidents import alerting, classes_of, entity_of
+from packages.fusion.storage import FusionStore, StoredAnomaly, VectorScope
 from packages.kafka import (
     FINAL_ANOMALIES_TOPIC,
     BatchAbortedError,
@@ -59,7 +70,7 @@ from packages.statistical.errors import BaselineIntegrityError, BaselineUnavaila
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 Dependency = Literal["database", "kafka"]
-Stage = Literal["find", "detect", "save", "publish", "mark_published"]
+Stage = Literal["find", "scope", "detect", "save", "publish", "mark_published"]
 QuarantineReason = Literal[
     "source_not_committed", "input_integrity_failure", "history_integrity_failure"
 ]
@@ -99,18 +110,25 @@ class FusionPipeline:
         self._dead_letter = DeadLetterPublisher(producer)
 
     async def __call__(self, records: Sequence[ConsumerRecordLike]) -> None:
-        """Return only when each vector has durable acknowledged output, or is quarantined."""
+        """Return only when each vector has durable acknowledged output, or is quarantined.
+
+        A batch of several vectors is looked up in one query (:meth:`FusionStore.find_many`;
+        any unusual vector takes the per-vector path) and its delivery receipts are
+        committed in one statement after every result is published, in order. Decisions
+        are unchanged: each vector is still decided and saved before the next one, so its
+        dynamic thresholds see its predecessor (Step 2.14).
+        """
         pending = await self._retry_operation(
             self._store.pending, dependency="database", operation="pending"
         )
         for recovered in pending:
             await self._deliver(recovered)
+        decoded: list[tuple[ConsumerRecordLike, str, AnyFeatureVector]] = []
         for record in records:
-            started = time.perf_counter()
             try:
                 envelope = deserialize_envelope(record.value)
-                vector = EventFeatureVector.from_envelope(envelope)
-            except (DeserializationError, FeatureVectorError) as error:
+                vector = self._decode(envelope)
+            except (DeserializationError, FeatureVectorError, EntityWindowError) as error:
                 self._metrics.invalid.inc()
                 await self._retry_operation(
                     partial(
@@ -125,36 +143,87 @@ class FusionPipeline:
                     operation="dead_letter",
                 )
                 continue
-            with log_context(
-                trace_id=envelope.trace_id, event_id=vector.event_id, host_id=vector.host_id
-            ):
-                saved = await self._scored(record, vector, envelope.trace_id)
+            decoded.append((record, envelope.trace_id, vector))
+        prefetched: dict[UUID, StoredAnomaly | None] = {}
+        if len(decoded) > 1:
+            prefetched = await self._timed(
+                "find",
+                partial(
+                    self._store.find_many,
+                    [vector for _record, _trace, vector in decoded],
+                    self._detector.model_version,
+                ),
+                dependency="database",
+            )
+        delivered: list[tuple[StoredAnomaly, AnyFeatureVector, float]] = []
+        sent: set[UUID] = set()
+        for record, trace_id, vector in decoded:
+            started = time.perf_counter()  # its turn: in-batch queueing shows in the chain
+            with log_context(trace_id=trace_id, event_id=vector.event_id, host_id=vector.host_id):
+                saved = await self._scored(
+                    record, vector, trace_id, prefetched=prefetched, known=vector.id in prefetched
+                )
                 if saved is None:
                     continue  # quarantined
-                if saved.published:
+                if saved.published or saved.result.id in sent:
                     self._metrics.anomalies.labels("duplicate").inc()
-                    continue
-                await self._deliver(saved)
-                elapsed = time.perf_counter() - started
-                self._metrics.delivery_latency.observe(elapsed)
-                logger.info(
-                    "authoritative anomaly delivered",
-                    extra={
-                        "action": "anomaly_delivered",
-                        "anomaly_result_id": str(saved.result.id),
-                        "feature_vector_id": str(vector.id),
-                        "host_id": vector.host_id,
-                        "fusion_version": saved.result.fusion_version,
-                        "detection_level": saved.result.detection_level,
-                        "degraded": saved.result.degraded,
-                        "latency_ms": round(elapsed * 1000, 3),
-                    },
-                )
+                    continue  # also a repeat within this batch: published once
+                await self._publish(saved)  # the final event is out once acknowledged
+                sent.add(saved.result.id)
+                delivered.append((saved, vector, time.perf_counter() - started))
+        if not delivered:
+            return
+        await self._timed(
+            "mark_published",
+            partial(
+                self._store.mark_published_many, [saved.result.id for saved, _v, _s in delivered]
+            ),
+            dependency="database",
+        )
+        for saved, vector, elapsed in delivered:
+            self._acknowledged(saved)
+            self._metrics.delivery_latency.observe(elapsed)
+            logger.info(
+                "authoritative anomaly delivered",
+                extra={
+                    "action": "anomaly_delivered",
+                    "trace_id": saved.envelope.trace_id,
+                    "anomaly_result_id": str(saved.result.id),
+                    "feature_vector_id": str(vector.id),
+                    "host_id": vector.host_id,
+                    "fusion_version": saved.result.fusion_version,
+                    "detection_level": saved.result.detection_level,
+                    "degraded": saved.result.degraded,
+                    "latency_ms": round(elapsed * 1000, 3),
+                },
+            )
+
+    def _decode(self, envelope: EventEnvelope) -> AnyFeatureVector:
+        """The vector of ``envelope``, of the kind this worker decides (else invalid input)."""
+        if self._detector.decides_windows:
+            if envelope.event_type != ENTITY_WINDOW_EVENT_TYPE:
+                raise EntityWindowError("this fusion worker decides entity windows")
+            return EntityWindowVector.from_envelope(envelope)
+        return EventFeatureVector.from_envelope(envelope)
 
     async def _scored(
-        self, record: ConsumerRecordLike, vector: EventFeatureVector, trace_id: str
+        self,
+        record: ConsumerRecordLike,
+        vector: AnyFeatureVector,
+        trace_id: str,
+        *,
+        prefetched: dict[UUID, StoredAnomaly | None] | None = None,
+        known: bool = False,
     ) -> StoredAnomaly | None:
-        """The committed result for ``vector``, computing it once; ``None`` if quarantined."""
+        """The committed result for ``vector``, computing it once; ``None`` if quarantined.
+
+        ``known``: the batch lookup already answered for this vector (``prefetched``).
+        """
+        if known and prefetched is not None:
+            saved = prefetched[vector.id]
+            if saved is not None:
+                return saved
+            return await self._compute(record, vector, trace_id)
         try:
             saved = await self._timed(
                 "find",
@@ -170,17 +239,37 @@ class FusionPipeline:
             return None
         if saved is not None:
             return saved
+        return await self._compute(record, vector, trace_id)
+
+    async def _compute(
+        self, record: ConsumerRecordLike, vector: AnyFeatureVector, trace_id: str
+    ) -> StoredAnomaly | None:
+        """Decide and save ``vector`` (its source is committed and consistent)."""
+        scope = None
+        if self._detector.policy.network is not None:
+            scope = await self._timed(
+                "scope", partial(self._store.scope, vector), dependency="database"
+            )
         try:
             result = await self._timed(
-                "detect", partial(self._detector.detect_async, vector), dependency="database"
+                "detect",
+                partial(self._detector.detect_async, vector, scope=scope),
+                dependency="database",
             )
         except (BaselineIntegrityError, ScoreHistoryIntegrityError) as error:
             await self._quarantine(record, vector, error, "history_integrity_failure")
             return None
+        incident = _incident(vector, result, scope)
+        extra = {} if incident is None else {"incident": incident}  # v6 only
         return await self._timed(
             "save",
             partial(
-                self._store.save, vector, result, producer=self._producer_name, trace_id=trace_id
+                self._store.save,
+                vector,
+                result,
+                producer=self._producer_name,
+                trace_id=trace_id,
+                **extra,
             ),
             dependency="database",
         )
@@ -188,7 +277,7 @@ class FusionPipeline:
     async def _quarantine(
         self,
         record: ConsumerRecordLike,
-        vector: EventFeatureVector,
+        vector: AnyFeatureVector,
         error: Exception,
         reason: QuarantineReason,
     ) -> None:
@@ -217,7 +306,7 @@ class FusionPipeline:
             },
         )
 
-    async def _deliver(self, saved: StoredAnomaly) -> None:
+    async def _publish(self, saved: StoredAnomaly) -> None:
         await self._timed(
             "publish",
             partial(
@@ -228,11 +317,18 @@ class FusionPipeline:
             ),
             dependency="kafka",
         )
+
+    async def _deliver(self, saved: StoredAnomaly) -> None:
+        """Publish one recovered result and commit its receipt."""
+        await self._publish(saved)
         await self._timed(
             "mark_published",
             partial(self._store.mark_published, saved.result.id),
             dependency="database",
         )
+        self._acknowledged(saved)
+
+    def _acknowledged(self, saved: StoredAnomaly) -> None:
         self._metrics.anomalies.labels("degraded" if saved.result.degraded else "complete").inc()
         logger.info(
             "saved anomaly publication acknowledged",
@@ -345,3 +441,41 @@ class FusionPipeline:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._stopping.wait(), timeout=delay)
         raise BatchAbortedError("fusion stopping with input offsets uncommitted")
+
+
+def _incident(
+    vector: AnyFeatureVector, result: FusionResult, scope: VectorScope | None
+) -> IncidentInput | None:
+    """The incident contribution of an alerting ``weighted-mean-v6`` result.
+
+    An entity window's incident belongs to its entity (the internal address); a per-event
+    vector's to the event's source address (OD-44). A ``v7`` level raised by accumulated
+    risk adds the class ``slow_burn``.
+    """
+    decision = result.decision
+    if scope is None or decision is None or not alerting(result.detection_level):
+        return None
+    level = result.detection_level
+    if level is None:  # pragma: no cover - alerting() is False for None
+        return None
+    classes = classes_of(
+        () if result.danger is None else (item.signal for item in result.danger.signals),
+        () if result.novelty is None else (item.feature for item in result.novelty.top),
+        surge=bool(decision.surge_score),
+        known=decision.mode == "enforcing"
+        and result.known is not None
+        and result.known.enforced
+        and result.known.score > 0,
+        slow_burn=result.corroboration is not None
+        and "RISK_ACCUMULATED" in result.corroboration.reasons,
+    )
+    return IncidentInput(
+        network_id=scope.network_id,
+        entity=vector.host_id
+        if isinstance(vector, EntityWindowVector)
+        else entity_of(scope.source_ip, result.host_id),
+        observed_at=vector.window_end,
+        level=level,
+        classes=classes,
+        anomaly_result_id=result.id,
+    )

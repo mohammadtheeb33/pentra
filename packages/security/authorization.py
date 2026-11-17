@@ -28,6 +28,7 @@ Permission = Literal[
     "alerts:acknowledge",
     "memory:correct",
     "control:manage",
+    "detections:label",
 ]
 """The bounded vocabulary of permissions. ``memory:correct``: rewrite an immune memory
 aggregate from its evidence (``memory rebuild --apply``, ADIS-P45-008). ``control:manage``:
@@ -43,6 +44,7 @@ _ANALYST: Final[frozenset[Permission]] = _VIEWER | {
     "responses:cancel",
     "responses:rollback",
     "alerts:acknowledge",
+    "detections:label",
 }
 _ADMIN: Final[frozenset[Permission]] = _ANALYST | {
     "responses:approve_isolation",

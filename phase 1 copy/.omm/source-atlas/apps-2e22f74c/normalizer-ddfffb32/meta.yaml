@@ -1,0 +1,19 @@
+created: 2026-10-23T19:08:33.546Z
+updated: 2026-10-23T19:08:49.494Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: normalizer-ddfffb32
+children:
+  - errors-b1d69832
+  - metrics-25a47636
+  - module-main-f415ba7b
+  - normalization-2357dde9
+  - package-init-4c7bba38
+  - pipeline-9912a7de
+  - publisher-f8ca5ce4
+  - service-a74e299c
+  - settings-132e1e61
+  - store-ad766e8f
+parentPath:
+  - apps-2e22f74c

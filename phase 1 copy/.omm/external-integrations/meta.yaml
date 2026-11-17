@@ -1,0 +1,15 @@
+created: 2026-10-23T19:08:19.517Z
+updated: 2026-10-23T19:09:59.888Z
+update_count: 7
+last_field: note
+git_commit: 65d56f8
+git_branch: main
+children:
+  - agent-1a2e1bc4
+  - capture-bf89ee4d
+  - kafka-c0743e7d
+  - lab-7a08ab2f
+  - monitoring-578bf642
+  - postgres-c42f98da
+  - redis-e9f45b19
+  - services-56493f4d

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:12.050Z
+updated: 2026-10-23T19:09:12.051Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-phase1-pipeline-08c191c1
+children: []
+parentPath:
+  - tests-6a62770c
+  - e2e-b69b3b31

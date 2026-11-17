@@ -22,6 +22,7 @@ Pure and deterministic: the score depends only on the vector, the policy and the
 whose SHA-256 is part of the policy (and therefore of the fusion version).
 """
 
+import functools
 import hashlib
 import json
 import math
@@ -98,9 +99,13 @@ class NoveltyBaseline(BaseModel):
             raise ValueError("the clean period must end after it starts")
         return self
 
-    @property
+    @functools.cached_property
     def sha256(self) -> str:
-        """Content address of the canonical JSON form."""
+        """Content address of the canonical JSON form (computed once: the model is frozen).
+
+        Fusion reads it for every vector it scores; serializing thousands of knots each
+        time cost about 12 ms per read.
+        """
         document = json.dumps(
             self.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
         ).encode()

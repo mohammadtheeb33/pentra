@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:38.734Z
+updated: 2026-10-23T19:10:51.640Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: scripts-ada86876
+children:
+  - verify-architecture-mjs-989e0f54
+  - view-architecture-ps1-3fd392de
+parentPath: []

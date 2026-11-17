@@ -1,0 +1,9 @@
+graph LR
+    e2e-b69b3b31["e2e\ntests/e2e/"]
+    integration-343940c5["integration\ntests/integration/"]
+    services-ffeea8e0["services.py\ntests/services.py"]
+    unit-0abc9112["unit\ntests/unit/"]
+    e2e-b69b3b31 -->|"import"| integration-343940c5
+    e2e-b69b3b31 -->|"import"| services-ffeea8e0
+    integration-343940c5 -->|"import"| services-ffeea8e0
+    integration-343940c5 -->|"import"| unit-0abc9112

@@ -1,0 +1,24 @@
+graph LR
+    request-6affaa3c["POST event / batch\napps/api/routes/events.py"]
+    middleware-c36c826f["سياق ومقاييس HTTP\napps/api/app.py"]
+    authentication-1db6fcb4["Bearer + binding\napps/api/auth.py"]
+    body-87d9ab3e["قراءة جسم محدود\napps/api/dependencies.py"]
+    limiter-f88c5ecc["RateLimiter\napps/api/rate_limit.py"]
+    validation-709d05c6["Canonical + host/agent\napps/api/routes/events.py"]
+    publisher-982c7c56["KafkaEventPublisher\napps/api/publisher.py"]
+    response-812a13f1["202 / partial acceptance\napps/api/schemas.py"]
+    errors-df957a95["ErrorResponse\napps/api/errors.py"]
+    request-6affaa3c -->|"دخول ASGI"| middleware-c36c826f
+    middleware-c36c826f -->|"FastAPI dependency"| authentication-1db6fcb4
+    authentication-1db6fcb4 -->|"عميل معروف"| body-87d9ab3e
+    body-87d9ab3e -->|"جسم وبنية وحدود صالحة"| limiter-f88c5ecc
+    limiter-f88c5ecc -->|"ميزانية متاحة"| validation-709d05c6
+    validation-709d05c6 -->|"إرسال الصالح وإزالة تكرار batch بالمعرف"| publisher-982c7c56
+    publisher-982c7c56 -->|"بعد إقرار النشر"| response-812a13f1
+    authentication-1db6fcb4 -->|"401"| errors-df957a95
+    body-87d9ab3e -->|"400 / 413 / 415 / 422"| errors-df957a95
+    limiter-f88c5ecc -->|"429"| errors-df957a95
+    validation-709d05c6 -->|"422 عند رفض الكل"| errors-df957a95
+    publisher-982c7c56 -->|"503 مع Retry-After"| errors-df957a95
+    classDef entry fill:#89b4fa,stroke:#89b4fa,color:#1e1e2e
+    class request-6affaa3c entry

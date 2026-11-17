@@ -1,0 +1,12 @@
+created: 2026-10-23T19:09:27.191Z
+updated: 2026-10-23T19:13:52.041Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: test-windows-collectors-d728d3b8
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - agent-64fbc4d0
+  - part-2-8d43fc15

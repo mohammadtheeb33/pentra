@@ -7,6 +7,7 @@ from packages.features import (
     FEATURE_CATALOG,
     FEATURE_CATALOG_V2,
     FEATURE_CATALOG_V3,
+    FEATURE_CATALOG_V4,
     FEATURE_NAMES,
     FEATURE_SET_VERSION,
     FEATURES_BY_NAME,
@@ -112,11 +113,12 @@ def test_catalog_serializes_to_json() -> None:
 
 
 def test_every_feature_has_exactly_one_function() -> None:
-    # Feature set 3.0 holds every feature of every supported set (each is a prefix).
+    # Feature set 4.0 holds every feature of every supported set (each is a prefix).
     assert FEATURE_CATALOG_V2[: len(FEATURE_CATALOG)] == FEATURE_CATALOG
     assert FEATURE_CATALOG_V3[: len(FEATURE_CATALOG_V2)] == FEATURE_CATALOG_V2
-    windowed = {spec.name for spec in FEATURE_CATALOG_V3 if spec.aggregation_window is not None}
-    calendar = {spec.name for spec in FEATURE_CATALOG_V3 if spec.aggregation_window is None}
+    assert FEATURE_CATALOG_V4[: len(FEATURE_CATALOG_V3)] == FEATURE_CATALOG_V3
+    windowed = {spec.name for spec in FEATURE_CATALOG_V4 if spec.aggregation_window is not None}
+    calendar = {spec.name for spec in FEATURE_CATALOG_V4 if spec.aggregation_window is None}
 
     assert set(WINDOWED_FUNCTIONS) == windowed
     assert set(CALENDAR_FUNCTIONS) == calendar

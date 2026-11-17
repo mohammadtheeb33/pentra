@@ -8,20 +8,27 @@ from pathlib import Path
 from uuid import UUID
 
 from ml.datasets.features import FeatureSource
+from ml.datasets.windows import WindowSource
 from ml.training.autoencoder import AETrainingResult, train_from_source
 from ml.training.split import SplitPlan
 from packages.autoencoder.artifacts import serialize_model
 from packages.autoencoder.metadata import AEParameters, NormalDataPolicy
 from packages.autoencoder.preprocessing import PREPROCESSING_VERSION
 from packages.features import FEATURE_SET_VERSION
-from packages.model_registry.domain import AuditContext, ModelKey, ModelVersion, TrainingRun
+from packages.model_registry.domain import (
+    AuditContext,
+    JsonObject,
+    ModelKey,
+    ModelVersion,
+    TrainingRun,
+)
 from packages.model_registry.service import ModelRegistry
 
 logger = logging.getLogger(__name__)
 
 
 async def train_registered(
-    source: FeatureSource,
+    source: FeatureSource | WindowSource,
     registry: ModelRegistry,
     *,
     key: ModelKey,
@@ -32,8 +39,14 @@ async def train_registered(
     labels: Mapping[UUID, int] | None = None,
     checkpoint_path: Path | None = None,
     feature_schema_version: str = FEATURE_SET_VERSION,
+    network_id: UUID | None = None,
+    provenance: JsonObject | None = None,
+    scope_role: str | None = None,
 ) -> tuple[AETrainingResult, ModelVersion]:
-    """Reserve before training, mark fitting failures, and seal/candidate without activation."""
+    """Reserve before training, mark fitting failures, and seal/candidate without activation.
+
+    ``scope_role`` registers a network's role model (Step 2.21-a).
+    """
     if key.model_type != "autoencoder":
         raise ValueError("Autoencoder trainer requires model_type=autoencoder")
     await registry.register_training_run(
@@ -45,9 +58,12 @@ async def train_registered(
                 "source": "adis.feature_vectors",
                 "split_plan": plan.model_dump(mode="json"),
                 "normal_policy": normal_policy.model_dump(mode="json"),
+                **(provenance or {}),
             },
             hyperparameters=parameters.model_dump(mode="json"),
             training_started_at=datetime.now(UTC),
+            network_id=network_id,
+            scope_role=scope_role,
         ),
         audit=audit,
     )

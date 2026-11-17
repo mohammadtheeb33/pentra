@@ -26,7 +26,8 @@ class FeatureGeneratorMetrics:
         self.events = Counter(
             "adis_feature_generator_events_total",
             "Input events that got no vector of their own, or arrived late, by outcome: "
-            "unattributed (no host_id), duplicate, invalid, late.",
+            "unattributed (no host_id), unscoped (no network, refused), duplicate, invalid, late, "
+            "reply and out_of_scope (entity-scoped networks: a reply record, no internal end).",
             ["outcome"],
             registry=self.registry,
         )
@@ -56,6 +57,42 @@ class FeatureGeneratorMetrics:
         self.hosts = Gauge(
             "adis_feature_generator_hosts",
             "Hosts with rolling state in memory.",
+            registry=self.registry,
+        )
+        self.dropped_events = Counter(
+            "adis_feature_generator_dropped_events",
+            "Events whose details an overflowing (network, host) state did not hold.",
+            registry=self.registry,
+        )
+        self.incomplete_vectors = Counter(
+            "adis_feature_generator_incomplete_vectors",
+            "Vectors whose windows may miss a dropped event (never used for models).",
+            registry=self.registry,
+        )
+        self.overflowing_scopes = Gauge(
+            "adis_feature_generator_overflowing_scopes",
+            "(network, host) states currently overflowing: detection capability reduced.",
+            registry=self.registry,
+        )
+        self.held_records = Gauge(
+            "adis_feature_generator_held_records",
+            "Events held by every rolling state of the process.",
+            registry=self.registry,
+        )
+        self.window_entities = Gauge(
+            "adis_feature_generator_window_entities",
+            "Entities with a feature set 5.0 window state or buffered records.",
+            registry=self.registry,
+        )
+        self.window_held_records = Gauge(
+            "adis_feature_generator_window_held_records",
+            "Records held by every entity window state (FEATURE_GENERATOR_WINDOW_MAX_RECORDS).",
+            registry=self.registry,
+        )
+        self.memory_pressure = Counter(
+            "adis_feature_generator_memory_pressure",
+            "Times a network or the process reached its record limit, by response.",
+            ["response"],
             registry=self.registry,
         )
         self.batch_duration = Histogram(

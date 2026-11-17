@@ -1,0 +1,20 @@
+created: 2026-10-23T19:09:21.688Z
+updated: 2026-10-23T19:09:37.272Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: kafka-4c6c07bd
+children:
+  - fakes-ffa9e2f6
+  - test-admin-f02ccbb5
+  - test-batch-consumer-33002dfd
+  - test-clients-c33a4869
+  - test-consumer-34e53788
+  - test-dead-letter-62217830
+  - test-producer-235025c1
+  - test-retry-1b2f3bc4
+  - test-serialization-7f01441c
+  - test-topics-76fc90a2
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112

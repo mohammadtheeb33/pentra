@@ -1,4 +1,5 @@
-# The image needs pyproject.toml, README.md, apps/, packages/ and ml/ only.
+# The image needs pyproject.toml, README.md, apps/, packages/ and ml/ only, plus the pip
+# constraints files the Dockerfile's CONSTRAINTS argument names.
 # Secrets and local state never enter the build context.
 .env
 .env.*
@@ -37,3 +38,5 @@ muna
 omran
 phase 1
 *.pdf
+!infrastructure/docker/no-constraints.txt
+!infrastructure/docker/campus/constraints.txt

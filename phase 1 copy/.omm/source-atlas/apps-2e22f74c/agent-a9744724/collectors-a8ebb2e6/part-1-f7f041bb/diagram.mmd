@@ -1,0 +1,29 @@
+graph LR
+    package-init-8c3361ff["__init__.py\napps/agent/collectors/__init__.py"]
+    base-27574eaa["base.py\napps/agent/collectors/base.py"]
+    flows-a2075897["flows.py\napps/agent/collectors/flows.py"]
+    live-capture-a94422d1["live_capture.py\napps/agent/collectors/live_capture.py"]
+    logfile-14ce70ae["logfile.py\napps/agent/collectors/logfile.py"]
+    netflow-57286a44["netflow.py\napps/agent/collectors/netflow.py"]
+    packets-5d18dc13["packets.py\napps/agent/collectors/packets.py"]
+    pcap-fac7f9fc["pcap.py\napps/agent/collectors/pcap.py"]
+    sessions-4737dcfe["sessions.py\napps/agent/collectors/sessions.py"]
+    simulation-c46ccebc["simulation.py\napps/agent/collectors/simulation.py"]
+    flows-a2075897 -->|"import"| base-27574eaa
+    flows-a2075897 -->|"import"| packets-5d18dc13
+    live-capture-a94422d1 -->|"import"| base-27574eaa
+    live-capture-a94422d1 -->|"import"| flows-a2075897
+    live-capture-a94422d1 -->|"import"| packets-5d18dc13
+    logfile-14ce70ae -->|"import"| base-27574eaa
+    netflow-57286a44 -->|"import"| base-27574eaa
+    netflow-57286a44 -->|"import"| flows-a2075897
+    package-init-8c3361ff -->|"import"| base-27574eaa
+    package-init-8c3361ff -->|"import"| live-capture-a94422d1
+    package-init-8c3361ff -->|"import"| logfile-14ce70ae
+    package-init-8c3361ff -->|"import"| netflow-57286a44
+    package-init-8c3361ff -->|"import"| pcap-fac7f9fc
+    package-init-8c3361ff -->|"import"| simulation-c46ccebc
+    pcap-fac7f9fc -->|"import"| base-27574eaa
+    pcap-fac7f9fc -->|"import"| flows-a2075897
+    pcap-fac7f9fc -->|"import"| packets-5d18dc13
+    simulation-c46ccebc -->|"import"| base-27574eaa

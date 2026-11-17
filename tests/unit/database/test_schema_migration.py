@@ -141,6 +141,18 @@ def test_migration_creates_exactly_the_model_tables(upgrade_sql: str) -> None:
         "adis.control_workers",
         "adis.workspaces",
         "adis.workspace_members",
+        "adis.detector_bundles",
+        "adis.network_active_bundles",
+        "adis.network_detection_events",
+        "adis.feature_state_gaps",
+        "adis.detection_incidents",
+        "adis.detection_activities",
+        "adis.detection_activity_members",
+        "adis.entity_daily_profiles",
+        "adis.profile_snapshots",
+        "adis.detection_context_entries",
+        "adis.sensor_gaps",
+        "adis.detector_bundle_roles",
     }
     for name, lines in modeled.items():
         assert migrated[name] == lines, f"{name} differs between migration and models"
@@ -185,6 +197,18 @@ def test_row_level_security_is_enabled(upgrade_sql: str) -> None:
         "control_workers",
         "workspaces",
         "workspace_members",
+        "detector_bundles",
+        "network_active_bundles",
+        "network_detection_events",
+        "feature_state_gaps",
+        "detection_incidents",
+        "detection_activities",
+        "detection_activity_members",
+        "entity_daily_profiles",
+        "profile_snapshots",
+        "detection_context_entries",
+        "sensor_gaps",
+        "detector_bundle_roles",
     ):
         assert f"ALTER TABLE adis.{table} ENABLE ROW LEVEL SECURITY;" in upgrade_sql
 

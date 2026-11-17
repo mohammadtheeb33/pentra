@@ -2,7 +2,7 @@
 
 from packages.detection.artifacts import deserialize_model
 from packages.detection.errors import DetectionError, ModelVersionError, SchemaMismatchError
-from packages.features import SUPPORTED_FEATURE_SCHEMA_VERSIONS
+from packages.detection.preprocessing import MODEL_FEATURE_SETS
 from packages.model_registry.domain import ModelVersion
 from packages.model_registry.errors import CompatibilityError, IntegrityError
 from packages.model_registry.records import describes
@@ -15,7 +15,7 @@ class IsolationForestValidator:
         """Validate the current feature contract before promotion or runtime loading."""
         if (
             entry.model_type != "isolation_forest"
-            or entry.feature_schema_version not in SUPPORTED_FEATURE_SCHEMA_VERSIONS
+            or entry.feature_schema_version not in MODEL_FEATURE_SETS
             or entry.preprocessing_version != "iforest-1.0"
         ):
             raise CompatibilityError("unsupported Isolation Forest feature or preprocessing schema")

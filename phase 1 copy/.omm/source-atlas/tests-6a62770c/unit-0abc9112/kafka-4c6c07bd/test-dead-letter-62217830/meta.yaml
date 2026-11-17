@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:36.315Z
+updated: 2026-10-23T19:09:36.316Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-dead-letter-62217830
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - kafka-4c6c07bd

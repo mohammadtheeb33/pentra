@@ -1,0 +1,130 @@
+{
+  "seconds_per_rate": 30.0,
+  "rates": [
+    {
+      "rate_per_second": 2.0,
+      "events": 60,
+      "finalized": 60,
+      "processing": {
+        "p50_ms": 36.64,
+        "p95_ms": 52.49,
+        "p99_ms": 108.92,
+        "max_ms": 108.92,
+        "mean_ms": 39.98
+      },
+      "vector_to_final_anomaly": {
+        "p50_ms": 48.54,
+        "p95_ms": 68.52,
+        "p99_ms": 125.51,
+        "max_ms": 125.51
+      },
+      "throughput_per_second": 2.0,
+      "backlog_peak": 1,
+      "backlog_at_end_of_input": 0,
+      "drain_seconds": 0.0,
+      "sustained": true
+    },
+    {
+      "rate_per_second": 10.0,
+      "events": 300,
+      "finalized": 300,
+      "processing": {
+        "p50_ms": 37.83,
+        "p95_ms": 57.41,
+        "p99_ms": 82.19,
+        "max_ms": 208.28,
+        "mean_ms": 41.91
+      },
+      "vector_to_final_anomaly": {
+        "p50_ms": 50.3,
+        "p95_ms": 79.67,
+        "p99_ms": 105.77,
+        "max_ms": 225.99
+      },
+      "throughput_per_second": 9.9,
+      "backlog_peak": 2,
+      "backlog_at_end_of_input": 2,
+      "drain_seconds": 0.2,
+      "sustained": true
+    },
+    {
+      "rate_per_second": 20.0,
+      "events": 600,
+      "finalized": 600,
+      "processing": {
+        "p50_ms": 38.34,
+        "p95_ms": 51.97,
+        "p99_ms": 196.64,
+        "max_ms": 212.28,
+        "mean_ms": 41.98
+      },
+      "vector_to_final_anomaly": {
+        "p50_ms": 1035.38,
+        "p95_ms": 2244.31,
+        "p99_ms": 2828.3,
+        "max_ms": 3098.28
+      },
+      "throughput_per_second": 19.0,
+      "backlog_peak": 53,
+      "backlog_at_end_of_input": 39,
+      "drain_seconds": 1.7,
+      "sustained": false
+    },
+    {
+      "rate_per_second": 50.0,
+      "events": 1500,
+      "finalized": 1500,
+      "processing": {
+        "p50_ms": 41.75,
+        "p95_ms": 64.99,
+        "p99_ms": 216.08,
+        "max_ms": 295.1,
+        "mean_ms": 48.0
+      },
+      "vector_to_final_anomaly": {
+        "p50_ms": 26312.75,
+        "p95_ms": 44818.51,
+        "p99_ms": 46030.38,
+        "max_ms": 46322.82
+      },
+      "throughput_per_second": 20.1,
+      "backlog_peak": 975,
+      "backlog_at_end_of_input": 970,
+      "drain_seconds": 44.6,
+      "sustained": false
+    },
+    {
+      "rate_per_second": 100.0,
+      "events": 3000,
+      "finalized": 3000,
+      "processing": {
+        "p50_ms": 42.48,
+        "p95_ms": 72.32,
+        "p99_ms": 233.67,
+        "max_ms": 351.69,
+        "mean_ms": 50.51
+      },
+      "vector_to_final_anomaly": {
+        "p50_ms": 65937.11,
+        "p95_ms": 122606.55,
+        "p99_ms": 125930.13,
+        "max_ms": 126236.03
+      },
+      "throughput_per_second": 19.3,
+      "backlog_peak": 2518,
+      "backlog_at_end_of_input": 2518,
+      "drain_seconds": 125.7,
+      "sustained": false
+    }
+  ],
+  "stage_mean_ms": {
+    "find": 8.41,
+    "score_history": 25.45,
+    "detect": 33.56,
+    "save": 12.23,
+    "publish": 1.77,
+    "mark_published": 13.08
+  },
+  "fusion_algorithm": "weighted-mean-v4",
+  "sustained_rate": 10.0
+}

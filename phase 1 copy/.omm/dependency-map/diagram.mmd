@@ -1,0 +1,45 @@
+graph LR
+    apps-agent-bc77ec5d["apps/agent\napps/agent/"]
+    apps-api-ca63224b["apps/api\napps/api/"]
+    apps-normalizer-6b807d3f["apps/normalizer\napps/normalizer/"]
+    packages-config-61c0bd4c["packages/config\npackages/config/"]
+    packages-events-4887c7fe["packages/events\npackages/events/"]
+    packages-kafka-0d3d97c5["packages/kafka\npackages/kafka/"]
+    packages-database-33b1589b["packages/database\npackages/database/"]
+    packages-redis-1600ca5a["packages/redis\npackages/redis/"]
+    packages-observability-1a14e264["packages/observability\npackages/observability/"]
+    scripts-1746d33c["scripts\nscripts/"]
+    tests-940cc84a["tests\ntests/"]
+    apps-agent-bc77ec5d -->|"3 file imports"| packages-config-61c0bd4c
+    apps-agent-bc77ec5d -->|"17 file imports"| packages-events-4887c7fe
+    apps-agent-bc77ec5d -->|"5 file imports"| packages-observability-1a14e264
+    apps-api-ca63224b -->|"4 file imports"| packages-config-61c0bd4c
+    apps-api-ca63224b -->|"5 file imports"| packages-events-4887c7fe
+    apps-api-ca63224b -->|"2 file imports"| packages-kafka-0d3d97c5
+    apps-api-ca63224b -->|"7 file imports"| packages-observability-1a14e264
+    apps-api-ca63224b -->|"4 file imports"| packages-redis-1600ca5a
+    apps-normalizer-6b807d3f -->|"2 file imports"| packages-config-61c0bd4c
+    apps-normalizer-6b807d3f -->|"6 file imports"| packages-database-33b1589b
+    apps-normalizer-6b807d3f -->|"7 file imports"| packages-events-4887c7fe
+    apps-normalizer-6b807d3f -->|"8 file imports"| packages-kafka-0d3d97c5
+    apps-normalizer-6b807d3f -->|"6 file imports"| packages-observability-1a14e264
+    packages-database-33b1589b -->|"3 file imports"| packages-config-61c0bd4c
+    packages-database-33b1589b -->|"2 file imports"| packages-events-4887c7fe
+    packages-events-4887c7fe -->|"3 file imports"| packages-observability-1a14e264
+    packages-kafka-0d3d97c5 -->|"7 file imports"| packages-config-61c0bd4c
+    packages-kafka-0d3d97c5 -->|"4 file imports"| packages-events-4887c7fe
+    packages-kafka-0d3d97c5 -->|"2 file imports"| packages-observability-1a14e264
+    packages-observability-1a14e264 -->|"1 file imports"| packages-config-61c0bd4c
+    packages-redis-1600ca5a -->|"1 file imports"| packages-config-61c0bd4c
+    scripts-1746d33c -->|"1 file imports"| packages-config-61c0bd4c
+    scripts-1746d33c -->|"1 file imports"| packages-events-4887c7fe
+    scripts-1746d33c -->|"1 file imports"| packages-kafka-0d3d97c5
+    tests-940cc84a -->|"46 file imports"| apps-agent-bc77ec5d
+    tests-940cc84a -->|"26 file imports"| apps-api-ca63224b
+    tests-940cc84a -->|"23 file imports"| apps-normalizer-6b807d3f
+    tests-940cc84a -->|"30 file imports"| packages-config-61c0bd4c
+    tests-940cc84a -->|"33 file imports"| packages-database-33b1589b
+    tests-940cc84a -->|"46 file imports"| packages-events-4887c7fe
+    tests-940cc84a -->|"34 file imports"| packages-kafka-0d3d97c5
+    tests-940cc84a -->|"13 file imports"| packages-observability-1a14e264
+    tests-940cc84a -->|"4 file imports"| packages-redis-1600ca5a

@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:27.984Z
+updated: 2026-10-23T19:13:52.735Z
+update_count: 2
+last_field: description
+kind: nested-class
+title: test-components-346a4a5d
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - api-20972ae4

@@ -15,7 +15,10 @@ from packages.database.models import (
     ControlJobRecord,
     ControlWorkerRecord,
     SecurityEventRecord,
+    WorkspaceRecord,
 )
+from packages.security.authorization import operator_principal
+from packages.workspaces.access import ensure_defaults
 from tests.integration.response_engine.support import database_now, stored_anomaly
 from tests.integration.response_engine.test_operator_control import _client, _network, _token
 
@@ -35,6 +38,30 @@ async def _attribute(database: Database, event_id: UUID, network_id: str) -> Non
             .where(SecurityEventRecord.event_id == event_id)
             .values(network_id=UUID(network_id))
         )
+
+
+async def test_default_workspaces_survive_many_calls_on_one_connection(
+    migrated_database: Database,
+) -> None:
+    """Creating the default workspaces again and again on one connection keeps working.
+
+    Regression: from its sixth run on a connection the prepared insert used a generic plan,
+    whose bound ``kind`` no longer matched the partial index ("no unique or exclusion
+    constraint matching the ON CONFLICT specification").
+    """
+    actor = str(uuid4())
+    principal = operator_principal(actor, {actor: "admin"})
+    async with migrated_database.transaction() as session:
+        for _ in range(8):
+            await ensure_defaults(session, principal)
+        kinds = sorted(
+            (
+                await session.execute(
+                    select(WorkspaceRecord.kind).where(WorkspaceRecord.created_by == actor)
+                )
+            ).scalars()
+        )
+    assert kinds.count("personal") == 1
 
 
 async def test_two_accounts_never_see_each_others_networks_or_telemetry(

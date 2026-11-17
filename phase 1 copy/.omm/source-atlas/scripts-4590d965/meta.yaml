@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:31.551Z
+updated: 2026-10-23T19:09:09.937Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: scripts-4590d965
+children:
+  - generate-architecture-b9530333
+  - generate-event-schemas-9f444b53
+  - kafka-create-topics-13862aea
+  - lab-phase1-ac543914
+parentPath: []

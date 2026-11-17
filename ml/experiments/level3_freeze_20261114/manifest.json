@@ -1,0 +1,23 @@
+{
+  "frozen_at": "2026-11-14T17:59:50.337565+00:00",
+  "annex": "G (docs/PHASE2_DEV_PREREGISTRATION.md)",
+  "preregistration_sha256": "12b344792f384059956d2016266e0c0a3444483128cc6276a525a764774d38b3",
+  "design_sha256": "d1ba7066f1009a93086c6d5dba0ba96add29e5101feaf04a31c5b6cc357ce1f2",
+  "code": {
+    "ml/evaluation/level3/__init__.py": "839c3395e2b423a71fd21b6f40a131ec2ef3c6aec9a415d8ff6672567106bc13",
+    "ml/evaluation/level3/__main__.py": "f9dcd5bf7160e7004a61d54c36dc0f0c6251e395e4f62e5c9c6a517bcb3b5a41",
+    "ml/evaluation/level3/flows.py": "a5c12b237894b4624113c811686602ebe0525c368006a2f8f23e9dfd6f037afd",
+    "ml/evaluation/level3/pipeline.py": "32ec79731090bd15ee1015e12b296dd7b683dc234ad3e10b5a867a8a2eefd475"
+  },
+  "datasets": {
+    "ctu13": {
+      "manifest_sha256": "dba0defbc8a895afb79e458f91683dc28578bdc35dd93f52dbfca6c8cf8b3207",
+      "files": 13
+    },
+    "ton_iot": {
+      "manifest_sha256": "45c0292180635455ea0f38e7a15be0922e6574a5db95a73f30c6ad8f1033f4f1",
+      "files": 23
+    }
+  },
+  "read_before_freeze": "file sizes, checksums and the TON_IoT header row only; no label, row or result"
+}

@@ -1,0 +1,11 @@
+created: 2026-10-23T19:08:45.893Z
+updated: 2026-10-23T19:08:45.894Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: events-87e9e496
+children: []
+parentPath:
+  - apps-2e22f74c
+  - api-19055a76
+  - routes-d6b9d192

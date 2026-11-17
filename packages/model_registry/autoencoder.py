@@ -3,7 +3,7 @@
 from packages.autoencoder.artifacts import deserialize_model
 from packages.autoencoder.preprocessing import PREPROCESSING_VERSION
 from packages.detection.errors import DetectionError, ModelVersionError, SchemaMismatchError
-from packages.features import SUPPORTED_FEATURE_SCHEMA_VERSIONS
+from packages.detection.preprocessing import MODEL_FEATURE_SETS
 from packages.model_registry.domain import ModelVersion
 from packages.model_registry.errors import CompatibilityError, IntegrityError
 from packages.model_registry.records import describes
@@ -16,7 +16,7 @@ class AutoencoderValidator:
         """Reject family/schema/architecture/scaler/calibration or registry disagreement."""
         if (
             entry.model_type != "autoencoder"
-            or entry.feature_schema_version not in SUPPORTED_FEATURE_SCHEMA_VERSIONS
+            or entry.feature_schema_version not in MODEL_FEATURE_SETS
             or entry.preprocessing_version != PREPROCESSING_VERSION
         ):
             raise CompatibilityError("unsupported Autoencoder feature or preprocessing schema")

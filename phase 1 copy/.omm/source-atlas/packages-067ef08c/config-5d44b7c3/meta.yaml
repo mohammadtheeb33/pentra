@@ -1,0 +1,13 @@
+created: 2026-10-23T19:08:50.033Z
+updated: 2026-10-23T19:08:52.784Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: config-5d44b7c3
+children:
+  - base-bee25b25
+  - loader-c8aaf848
+  - package-init-3f58c343
+  - sections-a0ed9d71
+parentPath:
+  - packages-067ef08c

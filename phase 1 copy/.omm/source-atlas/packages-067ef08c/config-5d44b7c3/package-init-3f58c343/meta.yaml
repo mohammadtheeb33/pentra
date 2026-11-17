@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:51.752Z
+updated: 2026-10-23T19:08:51.754Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: package-init-3f58c343
+children: []
+parentPath:
+  - packages-067ef08c
+  - config-5d44b7c3

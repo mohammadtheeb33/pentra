@@ -162,3 +162,30 @@ def test_invariants_hold_for_random_inputs() -> None:
             assert threshold is not None
         if decision not in ACTIVE_RESPONSES:
             assert result.blockers == ()
+
+
+def test_a_restricted_v6_detection_blocks_an_otherwise_eligible_response() -> None:
+    restricted = assess(
+        "block",
+        anomaly_score=0.95,
+        degraded=False,
+        sources=TRUSTED,
+        calibration=CALIBRATION,
+        restricted=True,
+    )
+
+    assert (restricted.eligible, restricted.blockers) == (False, ("DETECTION_RESTRICTED",))
+    assert restricted.tier == "block"  # the severity and tier are unchanged
+
+
+def test_a_restriction_never_applies_to_passive_decisions() -> None:
+    passive = assess(
+        "monitor",
+        anomaly_score=0.95,
+        degraded=False,
+        sources=TRUSTED,
+        calibration=CALIBRATION,
+        restricted=True,
+    )
+
+    assert (passive.eligible, passive.blockers) == (False, ())

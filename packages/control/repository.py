@@ -169,6 +169,7 @@ class ControlRepository:
         settings: dict[str, Any],
         authorized_by: str,
         authorization_note: str,
+        scope_mode: str = "host",
     ) -> NetworkProfileRecord:
         """Register a monitored network in a workspace, with its sensor's agent identity.
 
@@ -194,6 +195,7 @@ class ControlRepository:
             settings=settings,
             authorized_by=authorized_by,
             authorization_note=authorization_note,
+            scope_mode=scope_mode,
         )
         self.session.add(profile)
         await self.session.flush()

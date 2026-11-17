@@ -1,0 +1,15 @@
+{
+  "design_sha256": "d1ba7066f1009a93086c6d5dba0ba96add29e5101feaf04a31c5b6cc357ce1f2",
+  "fusion_version": "v1:404da104e7757cb4a2ce887e05e10e8d077751b83c67503a39c053a3a97a0d7d",
+  "parts": {
+    "autoencoder": "d2ed43fe17850451b5935aba148465084e21e27dd31605896797ee8723b0e062",
+    "calibration": "29d2ee3aab6e2c4ed5411c65334b09d8d4dd310de58d81fb5f27fd935d0f34eb",
+    "danger_rules": "8f3f01013548ca4018ff5360a879147aec741da76b91167ce1ac99aa3aecb6ac",
+    "features_4_0": "019bfdc10f6adb3f5e1cb557f37901ac481b2724047111214a2150044be288e8",
+    "fusion_policy_v6": "2af0010c198288a5b5eb8f2970b36ce1d1d873be25a4cf9e8f99619342b85a72",
+    "fusion_weights": "e50d088c691293b671bf20d7720567f5e8ecacee6634ba88a296576e0c845baa",
+    "isolation_forest": "037cfbf840212fbc640d1a5d67b6e182865892cea659bfb84a623e5d36966387",
+    "known_threat_model": "0c8746b5a25d03e6b7a50bd30f97d3ad3ca10c5fa8e193d612914d4a4917d2f5",
+    "known_threat_rules": "c88d3731c486be4bae7420a245147d5a84f8d5d6c00785f6ffd81ac1532a7d1c"
+  }
+}

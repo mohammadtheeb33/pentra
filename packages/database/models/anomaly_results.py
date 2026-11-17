@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from packages.database.base import Base
+from packages.database.models.control import NetworkProfileRecord
 
 
 class AnomalyResultRecord(Base):
@@ -48,6 +49,12 @@ class AnomalyResultRecord(Base):
             name="detection_level_matches_payload",
         ),
         Index("ix_anomaly_results_host_id_created_at", "host_id", "created_at"),
+        Index(
+            "ix_anomaly_results_network_id_host_id_created_at",
+            "network_id",
+            "host_id",
+            "created_at",
+        ),
         Index("ix_anomaly_results_event_id", "event_id"),
         Index("ix_anomaly_results_created_at_brin", "created_at", postgresql_using="brin"),
         Index(
@@ -66,6 +73,8 @@ class AnomalyResultRecord(Base):
         ForeignKey("adis.security_events.event_id", ondelete="RESTRICT")
     )
     host_id: Mapped[str] = mapped_column(String(255))
+    network_id: Mapped[UUID | None] = mapped_column(ForeignKey(NetworkProfileRecord.id))
+    """The feature vector's network, set on insert by trigger ``assign_anomaly_network``."""
     feature_schema_version: Mapped[str] = mapped_column(String(16))
     fusion_version: Mapped[str] = mapped_column(String(129))
     if_score: Mapped[float | None] = mapped_column(Float)

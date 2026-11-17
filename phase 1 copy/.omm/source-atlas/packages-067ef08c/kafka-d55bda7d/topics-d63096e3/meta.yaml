@@ -1,0 +1,10 @@
+created: 2026-10-23T19:09:05.888Z
+updated: 2026-10-23T19:09:05.890Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: topics-d63096e3
+children: []
+parentPath:
+  - packages-067ef08c
+  - kafka-d55bda7d

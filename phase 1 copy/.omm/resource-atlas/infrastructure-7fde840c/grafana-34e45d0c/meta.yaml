@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:40.939Z
+updated: 2026-10-23T19:10:44.914Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: grafana-34e45d0c
+children:
+  - provisioning-0a2f3976
+parentPath:
+  - infrastructure-7fde840c

@@ -18,6 +18,15 @@ What each kind does:
   allowlisted service. The response engine is only started with ``DRY_RUN=true`` and lab
   mode off in ``.env``.
 - ``start_sensor`` / ``stop_sensor``: an agent process for a network profile on this host.
+- the detection lifecycle (``train_network_detectors``, ``calibrate_network_fusion``,
+  ``activate_detector_bundle``, ``start_detection_test``, ``evaluate_detection_gates``,
+  ``set_detection_mode``, ``monitor_detection``): ``python -m ml.training.network_lifecycle``
+  in the detector's image, with the stored job as a file. A refused job keeps its report
+  (the reason and what was measured) as its result. The worker itself schedules
+  ``monitor_detection`` for every enforcing network once per monitoring interval.
+- ``retention_run``: one retention pass in this process (``packages/database/retention.py``);
+  a dry run only counts. With ``RETENTION_ENABLED`` the worker queues one every
+  ``RETENTION_INTERVAL_SECONDS``, dry unless ``RETENTION_DRY_RUN`` is false.
 """
 
 import asyncio
@@ -33,6 +42,7 @@ from typing import Any
 from uuid import UUID
 
 from dotenv import dotenv_values
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from apps.control_worker import host
@@ -40,10 +50,15 @@ from apps.control_worker.runner import RunOutcome, run_process
 from apps.control_worker.sensors import SensorError, SensorSupervisor
 from apps.control_worker.settings import ControlWorkerSettings
 from packages.control.contracts import (
+    NETWORK_JOBS,
     AutoencoderTrainParams,
+    BuildProfilesParams,
+    ContextEntryParams,
     ModelActionParams,
     NoveltyCheckParams,
     NoveltyLearnParams,
+    RangeRolesParams,
+    RetentionParams,
     SensorParams,
     ServiceActionParams,
     TrainParams,
@@ -51,17 +66,37 @@ from packages.control.contracts import (
 )
 from packages.control.repository import ControlRepository
 from packages.database import Database
-from packages.database.models import ControlJobRecord, ModelVersionRecord, NetworkProfileRecord
+from packages.database.detection_context import ContextError, ContextStore, SensorHealth
+from packages.database.models import (
+    ControlJobRecord,
+    ModelVersionRecord,
+    NetworkProfileRecord,
+    ProfileSnapshotRecord,
+)
+from packages.database.profiles import ProfileError, ProfileStore, closed_day
+from packages.database.range_roles import RangeRolesError, RangeRolesStore
+from packages.database.retention import RetentionError, RetentionPass
 
 logger = logging.getLogger("adis.control_worker")
 WORKER_ACTOR = "system:control-worker"
 MAX_RESULT_BYTES = 60_000
 INTERFACE_REFRESH_SECONDS = 300.0
 FINISH_ATTEMPTS = 5
+LIFECYCLE_JOBS = NETWORK_JOBS - {
+    "start_sensor",
+    "stop_sensor",
+    "build_profiles",
+    "manage_context_entry",
+    "set_range_roles",
+}
 
 
 class JobFailedError(Exception):
-    """The job ran and failed; the message is stored as its error."""
+    """The job ran and failed; the message is stored as its error, ``result`` as its result."""
+
+    def __init__(self, message: str, result: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.result = result
 
 
 class JobCancelledError(Exception):
@@ -96,6 +131,10 @@ class ControlWorker:
             )
         await self.restore_sensors()
         heartbeat = asyncio.create_task(self._heartbeat_loop(stop))
+        monitoring = asyncio.create_task(self._monitor_loop(stop))
+        retention = asyncio.create_task(self._retention_loop(stop))
+        profiles = asyncio.create_task(self._profiles_loop(stop))
+        sensors = asyncio.create_task(self._sensor_health_loop(stop))
         try:
             while not stop.is_set():
                 try:
@@ -111,9 +150,10 @@ class ControlWorker:
                             stop.wait(), timeout=self.settings.control_poll_seconds
                         )
         finally:
-            heartbeat.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await heartbeat
+            for task in (heartbeat, monitoring, retention, profiles, sensors):
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
             await self.sensors.stop_all()
             with contextlib.suppress(Exception):
                 await self.heartbeat()
@@ -221,7 +261,7 @@ class ControlWorker:
         except JobCancelledError:
             status, error = "cancelled", "cancelled by an operator while running"
         except JobFailedError as failure:
-            status, error = "failed", str(failure)
+            status, error, result = "failed", str(failure), failure.result
         except Exception as unexpected:  # recorded, then the loop continues
             logger.exception("control job crashed", extra={"action": "control_job_crashed"})
             status, error = "failed", f"internal error: {type(unexpected).__name__}"
@@ -290,6 +330,34 @@ class ControlWorker:
                 return await self._service_action(job_id, parsed)
             case SensorParams():
                 return await self._sensor(job_id, kind, parsed)
+            case BuildProfilesParams():
+                try:
+                    return await ProfileStore(self.database).build_day(
+                        parsed.network_id, parsed.day
+                    )
+                except ProfileError as error:
+                    raise JobFailedError(f"refused: {error}") from error
+            case ContextEntryParams():
+                try:
+                    return await ContextStore(self.database).apply(
+                        parsed, actor=actor, reason=reason
+                    )
+                except ContextError as error:
+                    raise JobFailedError(f"refused: {error}") from error
+            case RangeRolesParams():
+                try:
+                    return await RangeRolesStore(self.database).apply(parsed, actor=actor)
+                except RangeRolesError as error:
+                    raise JobFailedError(f"refused: {error}") from error
+            case RetentionParams():
+                try:
+                    return await RetentionPass(self.database, self.settings).run(
+                        dry_run=parsed.dry_run
+                    )
+                except RetentionError as error:
+                    raise JobFailedError(f"refused: {error}") from error
+        if kind in LIFECYCLE_JOBS:
+            return await self._lifecycle(job_id, job_dir, kind, parsed, actor, reason)
         raise JobFailedError(f"no executor for {kind}")
 
     async def _log(self, job_id: UUID, chunk: str) -> None:
@@ -563,6 +631,244 @@ class ControlWorker:
         state = await host.services(self.settings)
         after = next((item for item in state["items"] if item["service"] == params.service), None)
         return {"service": params.service, "action": params.action, "state": after}
+
+    async def _lifecycle(
+        self,
+        job_id: UUID,
+        job_dir: Path,
+        kind: str,
+        params: BaseModel,
+        actor: str,
+        reason: str,
+    ) -> dict[str, Any]:
+        job = {
+            "kind": kind,
+            "params": params.model_dump(mode="json"),
+            "actor": actor,
+            "reason": reason,
+        }
+        (job_dir / "job.json").write_text(json.dumps(job), encoding="utf-8")
+        report_path = job_dir / "report.json"
+        long_running = kind in {
+            "train_network_detectors",
+            "calibrate_network_fusion",
+            "evaluate_detection_gates",
+            "monitor_detection",
+            "train_known_threat",
+        }
+        try:
+            await self._run(
+                job_id,
+                self._in_runtime(
+                    "python",
+                    "-m",
+                    "ml.training.network_lifecycle",
+                    "--job",
+                    f"/jobs/{job_id}/job.json",
+                    "--report",
+                    f"/jobs/{job_id}/report.json",
+                    "--work-dir",
+                    f"/jobs/{job_id}",
+                ),
+                limit_seconds=self.settings.control_training_timeout_seconds
+                if long_running
+                else self.settings.control_command_timeout_seconds,
+            )
+        except JobFailedError as failure:
+            report = _read_json(report_path)
+            if isinstance(report, dict) and report.get("ok") is False:
+                raise JobFailedError(str(report.get("error")), result=report) from failure
+            raise
+        report = _read_json(report_path)
+        if not isinstance(report, dict):
+            raise JobFailedError("the lifecycle job wrote no report")
+        return report
+
+    async def schedule_monitoring(self) -> int:
+        """Queue ``monitor_detection`` for every enforcing network without one pending."""
+        queued = 0
+        async with self.database.transaction() as session:
+            profiles = (
+                await session.scalars(
+                    select(NetworkProfileRecord).where(
+                        NetworkProfileRecord.detection_mode == "enforcing",
+                        NetworkProfileRecord.status == "active",
+                    )
+                )
+            ).all()
+            repository = ControlRepository(session)
+            for profile in profiles:
+                params = {"network_id": str(profile.id)}
+                pending = await session.scalar(
+                    select(ControlJobRecord.id).where(
+                        ControlJobRecord.kind == "monitor_detection",
+                        ControlJobRecord.status.in_(["queued", "running"]),
+                        ControlJobRecord.params == params,
+                    )
+                )
+                if pending is not None:
+                    continue
+                job = await repository.enqueue(
+                    kind="monitor_detection",
+                    params=params,
+                    requested_by=WORKER_ACTOR,
+                    reason="scheduled post-enforcement monitoring of the alert budgets",
+                    workspace_id=profile.workspace_id,
+                )
+                await repository.audit(
+                    event_type="control.requested",
+                    actor_id=WORKER_ACTOR,
+                    resource_type="control_job",
+                    resource_id=job.id,
+                    after_state={"kind": job.kind, "params": params, "status": job.status},
+                    metadata={"scheduled": True},
+                )
+                queued += 1
+        return queued
+
+    async def _monitor_loop(self, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    stop.wait(), timeout=self.settings.detection_monitor_interval_seconds
+                )
+            if stop.is_set():
+                return
+            try:
+                await self.schedule_monitoring()
+            except Exception:  # scheduling must not stop job execution
+                logger.exception(
+                    "monitoring could not be scheduled", extra={"action": "monitor_schedule_failed"}
+                )
+
+    async def schedule_retention(self) -> bool:
+        """Queue a ``retention_run`` unless one is pending; ``True`` when one was queued."""
+        params = {"dry_run": self.settings.retention_dry_run}
+        async with self.database.transaction() as session:
+            pending = await session.scalar(
+                select(ControlJobRecord.id).where(
+                    ControlJobRecord.kind == "retention_run",
+                    ControlJobRecord.status.in_(["queued", "running"]),
+                )
+            )
+            if pending is not None:
+                return False
+            repository = ControlRepository(session)
+            job = await repository.enqueue(
+                kind="retention_run",
+                params=params,
+                requested_by=WORKER_ACTOR,
+                reason="scheduled retention pass of the detection tables",
+                workspace_id=None,
+            )
+            await repository.audit(
+                event_type="control.requested",
+                actor_id=WORKER_ACTOR,
+                resource_type="control_job",
+                resource_id=job.id,
+                after_state={"kind": job.kind, "params": params, "status": job.status},
+                metadata={"scheduled": True},
+            )
+        return True
+
+    async def schedule_profiles(self, now: datetime | None = None) -> list[UUID]:
+        """Queue ``build_profiles`` of the day just closed for every entity-scoped network.
+
+        A network whose day is built, or that has a pending profile job, is skipped.
+        Returns the networks a job was queued for.
+        """
+        day = closed_day(now or datetime.now(UTC))
+        queued: list[UUID] = []
+        async with self.database.transaction() as session:
+            networks = list(
+                await session.execute(
+                    select(NetworkProfileRecord.id, NetworkProfileRecord.workspace_id).where(
+                        NetworkProfileRecord.scope_mode == "entity"
+                    )
+                )
+            )
+            repository = ControlRepository(session)
+            for network_id, workspace_id in networks:
+                built = await session.get(ProfileSnapshotRecord, (network_id, day))
+                pending = await session.scalar(
+                    select(ControlJobRecord.id).where(
+                        ControlJobRecord.kind == "build_profiles",
+                        ControlJobRecord.status.in_(["queued", "running"]),
+                        ControlJobRecord.params["network_id"].astext == str(network_id),
+                    )
+                )
+                if built is not None or pending is not None:
+                    continue
+                params = {"network_id": str(network_id), "day": day.isoformat()}
+                job = await repository.enqueue(
+                    kind="build_profiles",
+                    params=params,
+                    requested_by=WORKER_ACTOR,
+                    reason="scheduled daily entity profiles of the closed day",
+                    workspace_id=workspace_id,
+                )
+                await repository.audit(
+                    event_type="control.requested",
+                    actor_id=WORKER_ACTOR,
+                    resource_type="control_job",
+                    resource_id=job.id,
+                    after_state={"kind": job.kind, "params": params, "status": job.status},
+                    metadata={"scheduled": True},
+                )
+                queued.append(network_id)
+        return queued
+
+    async def _profiles_loop(self, stop: asyncio.Event) -> None:
+        if not self.settings.profiles_schedule_enabled:
+            return
+        while not stop.is_set():
+            try:
+                await self.schedule_profiles()
+            except Exception:  # scheduling must not stop job execution
+                logger.exception(
+                    "entity profiles could not be scheduled",
+                    extra={"action": "profiles_schedule_failed"},
+                )
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    stop.wait(), timeout=self.settings.profiles_schedule_interval_seconds
+                )
+
+    async def _sensor_health_loop(self, stop: asyncio.Event) -> None:
+        """Open and close ``SILENT`` sensor gaps (packages/database/detection_context.py)."""
+        if not self.settings.sensor_health_enabled:
+            return
+        health = SensorHealth(self.database, silent_seconds=self.settings.sensor_silent_seconds)
+        while not stop.is_set():
+            try:
+                await health.check()
+            except Exception:  # a failed check must not stop job execution
+                logger.exception(
+                    "sensor health could not be checked",
+                    extra={"action": "sensor_health_failed"},
+                )
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    stop.wait(), timeout=self.settings.sensor_health_interval_seconds
+                )
+
+    async def _retention_loop(self, stop: asyncio.Event) -> None:
+        if not self.settings.retention_enabled:
+            return
+        while not stop.is_set():
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    stop.wait(), timeout=self.settings.retention_interval_seconds
+                )
+            if stop.is_set():
+                return
+            try:
+                await self.schedule_retention()
+            except Exception:  # scheduling must not stop job execution
+                logger.exception(
+                    "retention could not be scheduled",
+                    extra={"action": "retention_schedule_failed"},
+                )
 
     async def _sensor(self, job_id: UUID, kind: str, params: SensorParams) -> dict[str, Any]:
         async with self.database.session() as session:

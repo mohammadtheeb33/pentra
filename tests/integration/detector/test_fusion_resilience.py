@@ -225,7 +225,9 @@ async def test_a_crash_after_publishing_before_recording_it_republishes_one_iden
     vector = approved.history[-1]
     start = await end_offsets(kafka_settings, [Topic.ANOMALIES])
     store = DatabaseFusionStore(migrated_database)
-    monkeypatch.setattr(store, "mark_published", crash_once(store.mark_published))
+    # The receipts of a batch are committed together after its results are published
+    # (Step 2.14); a crash there leaves the published result unrecorded.
+    monkeypatch.setattr(store, "mark_published_many", crash_once(store.mark_published_many))
 
     with pytest.raises(Crash):
         await Process(approved, migrated_database, producer, store=store).handle(

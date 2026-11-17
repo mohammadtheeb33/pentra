@@ -1,0 +1,14 @@
+graph LR
+    fakes-426e04da["fakes.py\ntests/unit/normalizer/fakes.py"]
+    test-components-e4d18b4e["test_components.py\ntests/unit/normalizer/test_components.py"]
+    test-host-scope-d7dc2aa4["test_host_scope.py\ntests/unit/normalizer/test_host_scope.py"]
+    test-normalization-1b837837["test_normalization.py\ntests/unit/normalizer/test_normalization.py"]
+    test-pipeline-83961e3b["test_pipeline.py\ntests/unit/normalizer/test_pipeline.py"]
+    test-remediation-cb0bef97["test_remediation.py\ntests/unit/normalizer/test_remediation.py"]
+    test-service-e6d1b098["test_service.py\ntests/unit/normalizer/test_service.py"]
+    test-components-e4d18b4e -->|"import"| fakes-426e04da
+    test-host-scope-d7dc2aa4 -->|"import"| fakes-426e04da
+    test-normalization-1b837837 -->|"import"| fakes-426e04da
+    test-pipeline-83961e3b -->|"import"| fakes-426e04da
+    test-remediation-cb0bef97 -->|"import"| fakes-426e04da
+    test-service-e6d1b098 -->|"import"| fakes-426e04da

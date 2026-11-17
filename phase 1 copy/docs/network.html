@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شبكة ADIS الوهمية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --ink: #1c2333;
+    --muted: #5d6679;
+    --line: #e3e7ef;
+    --blue: #2f5bea;
+    --blue-soft: #eaf0ff;
+    --office: #0f9d6e;
+    --office-soft: #e5f6ef;
+    --servers: #d97706;
+    --servers-soft: #fdf1df;
+    --gate: #7c3aed;
+    --gate-soft: #f1eafe;
+    --soc: #0e7490;
+    --soc-soft: #e2f3f7;
+    --red: #dc2626;
+    --red-soft: #fdecec;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(20, 30, 60, .05), 0 8px 24px rgba(20, 30, 60, .06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.85;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em; direction: ltr; unicode-bidi: embed; }
+  code { background: #f0f2f7; border: 1px solid var(--line); padding: 1px 7px; border-radius: 6px; }
+
+  /* hero */
+  header.hero {
+    background: linear-gradient(160deg, #ffffff 0%, #eef2ff 55%, #f4eefe 100%);
+    border-bottom: 1px solid var(--line);
+    padding: 64px 0 56px;
+  }
+  .badge {
+    display: inline-block; background: var(--blue-soft); color: var(--blue);
+    font-weight: 600; font-size: 14px; padding: 4px 14px; border-radius: 999px;
+  }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.3; margin: 16px 0 12px; }
+  h1 span { color: var(--blue); }
+  .lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  nav.toc a {
+    text-decoration: none; color: var(--ink); background: #fff; border: 1px solid var(--line);
+    padding: 6px 16px; border-radius: 999px; font-size: 15px; transition: .2s;
+  }
+  nav.toc a:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* sections */
+  section { padding: 56px 0 8px; }
+  .kicker { color: var(--blue); font-weight: 700; font-size: 14px; letter-spacing: .3px; }
+  h2 { font-size: clamp(24px, 3.4vw, 32px); margin: 4px 0 10px; line-height: 1.4; }
+  .sub { color: var(--muted); margin: 0 0 26px; max-width: 760px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 24px;
+  }
+
+  /* idea */
+  .idea { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .idea .card { text-align: center; }
+  .emoji { font-size: 38px; line-height: 1; }
+  .idea h3 { margin: 12px 0 4px; font-size: 19px; }
+  .idea p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* diagram */
+  .diagram { padding: 14px; overflow: hidden; }
+  .diagram svg { width: 100%; height: auto; display: block; direction: ltr; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 10px; font-size: 14.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-left: 6px; vertical-align: -1px; }
+
+  /* devices */
+  .devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .dev { border-top: 5px solid; padding: 20px; }
+  .dev.o { border-top-color: var(--office); }
+  .dev.s { border-top-color: var(--servers); }
+  .dev.g { border-top-color: var(--gate); }
+  .dev.r { border-top-color: var(--red); }
+  .dev .head { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+  .dev h3 { margin: 0; font-size: 18px; }
+  .ip { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--muted); direction: ltr; }
+  .dev p { margin: 8px 0 0; color: var(--muted); font-size: 15.5px; }
+  .tag { display: inline-block; font-size: 12.5px; font-weight: 600; padding: 1px 10px; border-radius: 999px; margin-top: 10px; }
+  .tag.o { background: var(--office-soft); color: var(--office); }
+  .tag.s { background: var(--servers-soft); color: var(--servers); }
+  .tag.g { background: var(--gate-soft); color: var(--gate); }
+  .tag.r { background: var(--red-soft); color: var(--red); }
+
+  /* journey */
+  .steps { list-style: none; margin: 0; padding: 0; position: relative; }
+  .steps::before { content: ""; position: absolute; right: 23px; top: 10px; bottom: 10px; width: 2px; background: var(--line); }
+  .steps li { position: relative; padding: 0 66px 22px 0; }
+  .steps .n {
+    position: absolute; right: 0; top: 0; width: 48px; height: 48px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--blue); color: var(--blue);
+    display: grid; place-items: center; font-weight: 700; font-size: 18px;
+  }
+  .steps h3 { margin: 6px 0 2px; font-size: 18px; }
+  .steps p { margin: 0; color: var(--muted); }
+
+  /* collect */
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .three .card h3 { margin: 10px 0 6px; font-size: 18.5px; }
+  .three .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .icon {
+    width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 26px;
+  }
+
+  /* pipeline */
+  .pipe { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; justify-content: center; }
+  .stage {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+    min-width: 130px; text-align: center; box-shadow: var(--shadow);
+  }
+  .stage b { display: block; font-size: 16px; }
+  .stage small { color: var(--muted); font-size: 13.5px; }
+  .arrow { align-self: center; color: #9aa4b8; font-size: 22px; padding: 0 8px; }
+
+  /* safety */
+  .safe { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .safe .card { display: flex; gap: 14px; align-items: flex-start; padding: 20px; }
+  .safe .check {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--office-soft); color: var(--office);
+    display: grid; place-items: center; font-weight: 700;
+  }
+  .safe h3 { margin: 0 0 2px; font-size: 17px; }
+  .safe p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* run */
+  .terminal {
+    background: #ffffff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+    direction: ltr; text-align: left;
+  }
+  .terminal .bar { background: #f3f5f9; border-bottom: 1px solid var(--line); padding: 9px 14px; display: flex; gap: 7px; }
+  .terminal .bar i { width: 11px; height: 11px; border-radius: 50%; background: #d6dbe5; display: block; }
+  .terminal pre { margin: 0; padding: 18px 20px; font-family: "JetBrains Mono", monospace; font-size: 14.5px; line-height: 1.9; overflow-x: auto; }
+  .terminal .c { color: #8a93a6; }
+  .terminal .p { color: var(--blue); }
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+  .links .card { padding: 16px 18px; }
+  .links b { display: block; }
+  .links .mono { color: var(--blue); }
+
+  /* results */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stat { text-align: center; padding: 22px 12px; }
+  .stat .v { font-size: 34px; font-weight: 700; color: var(--blue); line-height: 1.2; }
+  .stat .l { color: var(--muted); font-size: 14.5px; }
+  .note {
+    margin-top: 18px; background: var(--servers-soft); border: 1px solid #f6dcb4; color: #7a4a06;
+    border-radius: 14px; padding: 14px 18px; font-size: 15.5px;
+  }
+
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 48px 0 40px; }
+
+  @media (max-width: 820px) {
+    .idea, .three, .safe { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .arrow { transform: rotate(-90deg); align-self: center; padding: 2px 0; }
+    .pipe { flex-direction: column; align-items: stretch; }
+    header.hero { padding: 44px 0 40px; }
+    body { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">ADIS · المرحلة الأولى: الاستشعار والجمع</span>
+    <h1>شبكة شركة <span>وهمية</span> على Docker<br>تُراقَب بالكامل</h1>
+    <p class="lead">بنينا شركة صغيرة داخل الحاسوب: موظفون وخوادم وموجّه يربط بينهما. كل ما يحدث في هذه الشبكة يُلتقط ويُرسل إلى نظام ADIS ليُخزَّن ويُعرض.</p>
+    <nav class="toc">
+      <a href="#idea">الفكرة</a>
+      <a href="#map">خريطة الشبكة</a>
+      <a href="#devices">الأجهزة</a>
+      <a href="#journey">رحلة طلب</a>
+      <a href="#collect">طرق الجمع</a>
+      <a href="#safety">الأمان</a>
+      <a href="#run">التشغيل</a>
+      <a href="#results">النتائج</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="idea">
+    <div class="kicker">١ · الفكرة</div>
+    <h2>الفكرة في ثلاث خطوات</h2>
+    <p class="sub">في الشركات الحقيقية توضع كاميرا المراقبة عند الباب الذي يمر منه الجميع. نحن فعلنا الشيء نفسه مع الشبكة.</p>
+    <div class="idea">
+      <div class="card">
+        <div class="emoji">🏢</div>
+        <h3>نبني شركة صغيرة</h3>
+        <p>كل جهاز هو حاوية Docker مستقلة، لها عنوان IP خاص بها، وتتصرف كجهاز حقيقي.</p>
+      </div>
+      <div class="card">
+        <div class="emoji">🚪</div>
+        <h3>نضع بابًا واحدًا</h3>
+        <p>الموجّه هو الطريق الوحيد بين أجهزة الموظفين والخوادم. كل اتصال يجب أن يمر منه.</p>
+      </div>
+      <div class="card">
+        <div class="emoji">🔎</div>
+        <h3>نراقب عند الباب</h3>
+        <p>وضعنا ADIS Agent داخل الموجّه، فيرى كل حزمة وكل سجل ويرسله إلى النظام.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="map">
+    <div class="kicker">٢ · خريطة الشبكة</div>
+    <h2>ثلاث شبكات وموجّه واحد</h2>
+    <p class="sub">النقطة المتحركة تمثل طلبًا من الموظفة <b>alice</b> إلى موقع الشركة الداخلي: يمر بالموجّه، ثم تذهب نسخة من سجله إلى نظام المراقبة.</p>
+    <div class="card diagram">
+      <svg viewBox="0 0 960 560" role="img" aria-label="مخطط الشبكة الوهمية">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#9aa4b8"/>
+          </marker>
+          <filter id="sh" x="-10%" y="-10%" width="120%" height="130%">
+            <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1e2a50" flood-opacity=".08"/>
+          </filter>
+        </defs>
+        <style>
+          .zone { stroke-width: 2; rx: 22; }
+          .zt { font: 700 17px "IBM Plex Sans Arabic", sans-serif; }
+          text { unicode-bidi: plaintext; }
+          .zs { font: 500 12.5px "JetBrains Mono", monospace; fill: #5d6679; }
+          .node { fill: #fff; stroke: #e3e7ef; stroke-width: 1.5; filter: url(#sh); }
+          .nt { font: 600 15px "IBM Plex Sans Arabic", sans-serif; fill: #1c2333; }
+          .ns { font: 500 12px "IBM Plex Sans Arabic", sans-serif; fill: #5d6679; }
+          .link { stroke: #b8c0d0; stroke-width: 2.2; fill: none; }
+          .flow { stroke: #9aa4b8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 6; marker-end: url(#ar); }
+          .lbl { font: 500 12.5px "IBM Plex Sans Arabic", sans-serif; fill: #5d6679; }
+        </style>
+
+        <!-- office -->
+        <rect class="zone" x="20" y="30" width="270" height="330" fill="#e5f6ef" stroke="#9fdcc4"/>
+        <text class="zt" x="155" y="62" text-anchor="middle" fill="#0f9d6e">شبكة المكاتب</text>
+        <text class="zs" x="155" y="82" text-anchor="middle">10.66.10.0/24</text>
+        <rect class="node" x="45" y="105" width="220" height="62" rx="14"/>
+        <text class="nt" x="155" y="132" text-anchor="middle">👩‍💻 ws-alice</text>
+        <text class="ns" x="155" y="153" text-anchor="middle">10.66.10.11 · موظفة</text>
+        <rect class="node" x="45" y="185" width="220" height="62" rx="14"/>
+        <text class="nt" x="155" y="212" text-anchor="middle">👨‍💻 ws-bob</text>
+        <text class="ns" x="155" y="233" text-anchor="middle">10.66.10.12 · موظف</text>
+        <rect class="node" x="45" y="265" width="220" height="62" rx="14" style="stroke:#f3b4b4"/>
+        <text class="nt" x="155" y="292" text-anchor="middle">🕵️ ws-guest</text>
+        <text class="ns" x="155" y="313" text-anchor="middle">10.66.10.66 · سلوك مريب</text>
+
+        <!-- servers -->
+        <rect class="zone" x="670" y="30" width="270" height="330" fill="#fdf1df" stroke="#f3cf95"/>
+        <text class="zt" x="805" y="62" text-anchor="middle" fill="#d97706">شبكة الخوادم</text>
+        <text class="zs" x="805" y="82" text-anchor="middle">10.66.20.0/24</text>
+        <rect class="node" x="695" y="105" width="220" height="62" rx="14"/>
+        <text class="nt" x="805" y="132" text-anchor="middle">🌐 intranet (nginx)</text>
+        <text class="ns" x="805" y="153" text-anchor="middle">10.66.20.80 · الموقع الداخلي</text>
+        <rect class="node" x="695" y="185" width="220" height="62" rx="14"/>
+        <text class="nt" x="805" y="212" text-anchor="middle">📖 dns (dnsmasq)</text>
+        <text class="ns" x="805" y="233" text-anchor="middle">10.66.20.53 · دليل الأسماء</text>
+        <rect class="node" x="695" y="265" width="220" height="62" rx="14"/>
+        <text class="nt" x="805" y="292" text-anchor="middle">🔐 ssh (OpenSSH)</text>
+        <text class="ns" x="805" y="313" text-anchor="middle">10.66.20.22 · الدخول عن بعد</text>
+
+        <!-- gateway -->
+        <rect class="zone" x="365" y="95" width="230" height="200" fill="#f1eafe" stroke="#cdb6fa"/>
+        <text class="zt" x="480" y="128" text-anchor="middle" fill="#7c3aed">🚪 الموجّه gateway</text>
+        <text class="ns" x="480" y="148" text-anchor="middle">العنوان 254 في كل شبكة</text>
+        <rect class="node" x="385" y="165" width="190" height="50" rx="12"/>
+        <text class="nt" x="480" y="196" text-anchor="middle" style="font-size:14px">توجيه + PCAP + IPFIX</text>
+        <rect class="node" x="385" y="225" width="190" height="50" rx="12" style="stroke:#a78bfa"/>
+        <text class="nt" x="480" y="256" text-anchor="middle" style="font-size:14px">🔎 ADIS Agent</text>
+
+        <!-- links office/servers to gateway -->
+        <path class="link" d="M290 195 H365"/>
+        <path class="link" d="M595 195 H670"/>
+        <text class="lbl" x="327" y="183" text-anchor="middle">lan-office</text>
+        <text class="lbl" x="632" y="183" text-anchor="middle">lan-servers</text>
+
+        <!-- SOC -->
+        <rect class="zone" x="20" y="405" width="920" height="135" fill="#e2f3f7" stroke="#a6d8e3"/>
+        <text class="zt" x="480" y="435" text-anchor="middle" fill="#0e7490">شبكة المراقبة (SOC) ومنظومة ADIS</text>
+        <text class="zs" x="480" y="455" text-anchor="middle">10.66.99.0/24</text>
+        <g>
+          <rect class="node" x="60" y="472" width="140" height="48" rx="12"/>
+          <text class="nt" x="130" y="502" text-anchor="middle" style="font-size:14px">Ingestion API</text>
+          <rect class="node" x="250" y="472" width="140" height="48" rx="12"/>
+          <text class="nt" x="320" y="502" text-anchor="middle" style="font-size:14px">Kafka</text>
+          <rect class="node" x="440" y="472" width="140" height="48" rx="12"/>
+          <text class="nt" x="510" y="502" text-anchor="middle" style="font-size:14px">Normalizer</text>
+          <rect class="node" x="630" y="472" width="140" height="48" rx="12"/>
+          <text class="nt" x="700" y="502" text-anchor="middle" style="font-size:14px">PostgreSQL</text>
+          <rect class="node" x="800" y="472" width="120" height="48" rx="12"/>
+          <text class="nt" x="860" y="502" text-anchor="middle" style="font-size:14px">شاشات العرض</text>
+          <path class="flow" d="M200 496 H246"/>
+          <path class="flow" d="M390 496 H436"/>
+          <path class="flow" d="M580 496 H626"/>
+          <path class="flow" d="M770 496 H796"/>
+        </g>
+        <path class="flow" d="M480 275 V340 H130 V468"/>
+        <text class="lbl" x="300" y="333" text-anchor="middle">الأحداث المجمّعة</text>
+
+        <!-- animated request -->
+        <path id="req" d="M265 136 C320 136 330 195 365 195 H595 C630 195 650 136 695 136" fill="none" stroke="none"/>
+        <circle r="8" fill="#2f5bea">
+          <animateMotion dur="3.2s" repeatCount="indefinite" rotate="auto"><mpath href="#req"/></animateMotion>
+        </circle>
+        <path id="copy" d="M480 250 V340 H130 V470" fill="none" stroke="none"/>
+        <circle r="6" fill="#7c3aed">
+          <animateMotion dur="3.2s" begin="1.6s" repeatCount="indefinite"><mpath href="#copy"/></animateMotion>
+        </circle>
+      </svg>
+      <div class="legend">
+        <span><i style="background:#0f9d6e"></i>أجهزة الموظفين</span>
+        <span><i style="background:#d97706"></i>الخوادم</span>
+        <span><i style="background:#7c3aed"></i>الموجّه ونقطة المراقبة</span>
+        <span><i style="background:#0e7490"></i>نظام ADIS</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="devices">
+    <div class="kicker">٣ · الأجهزة</div>
+    <h2>من يعيش في هذه الشركة؟</h2>
+    <p class="sub">كل جهاز يشغّل سكربتًا بسيطًا يحاكي ما يفعله في الواقع، ويعمل بلا توقف.</p>
+    <div class="devices">
+      <div class="card dev o">
+        <div class="head"><h3>👩‍💻 alice و 👨‍💻 bob</h3><span class="ip">10.66.10.11 · 10.66.10.12</span></div>
+        <p>يفتحان صفحات الموقع الداخلي، ويسألان دليل الأسماء DNS، ويرسلان ping، ويدخلان SSH بمفاتيحهما من وقت لآخر.</p>
+        <span class="tag o">سلوك طبيعي</span>
+      </div>
+      <div class="card dev r">
+        <div class="head"><h3>🕵️ guest</h3><span class="ip">10.66.10.66</span></div>
+        <p>كل 90 ثانية: يجرب منافذ الخوادم، ويحاول الدخول بحسابات غير موجودة مثل root وadmin، ويطلب صفحات حساسة مثل <code>/.env</code>.</p>
+        <span class="tag r">سلوك مريب للعرض فقط</span>
+      </div>
+      <div class="card dev s">
+        <div class="head"><h3>🌐 الموقع الداخلي</h3><span class="ip">10.66.20.80</span></div>
+        <p>خادم nginx يسجل كل زيارة: من زار، وأي صفحة طلب، وهل وجدها (200) أم لا (404).</p>
+        <span class="tag s">خادم</span>
+      </div>
+      <div class="card dev s">
+        <div class="head"><h3>📖 دليل الأسماء</h3><span class="ip">10.66.20.53</span></div>
+        <p>خادم DNS يحوّل الأسماء مثل <code>intranet.corp.lab</code> إلى عناوين، ويسجل كل سؤال يصله.</p>
+        <span class="tag s">خادم</span>
+      </div>
+      <div class="card dev s">
+        <div class="head"><h3>🔐 خادم الدخول</h3><span class="ip">10.66.20.22</span></div>
+        <p>خادم SSH يسمح فقط لـ alice وbob بمفاتيحهما، ويسجل كل دخول ناجح أو فاشل.</p>
+        <span class="tag s">خادم</span>
+      </div>
+      <div class="card dev g">
+        <div class="head"><h3>🚪 الموجّه</h3><span class="ip">10.66.x.254</span></div>
+        <p>يمرر الحركة بين المكاتب والخوادم فقط، ويحفظ كل الحزم، وفيه يعمل ADIS Agent.</p>
+        <span class="tag g">نقطة المراقبة</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="journey">
+    <div class="kicker">٤ · رحلة طلب واحد</div>
+    <h2>ماذا يحدث عندما تفتح alice صفحة؟</h2>
+    <p class="sub">كل هذا يحدث في أقل من بضع ثوانٍ.</p>
+    <div class="card">
+      <ol class="steps">
+        <li><span class="n">1</span><h3>تسأل عن العنوان</h3><p>جهاز alice يسأل خادم DNS: ما عنوان <code>intranet.corp.lab</code>؟ فيرد: <code>10.66.20.80</code>.</p></li>
+        <li><span class="n">2</span><h3>الطلب يمر بالموجّه</h3><p>الطلب يخرج من شبكة المكاتب، ويعبر الموجّه، ويصل إلى شبكة الخوادم. هنا يراه ADIS Agent ويُحفظ في ملف PCAP.</p></li>
+        <li><span class="n">3</span><h3>الخادم يرد ويسجل</h3><p>nginx يرسل الصفحة إلى alice، ويرسل سطرًا في سجله يقول: <span class="mono">10.66.10.11 GET /reports/ 200</span>.</p></li>
+        <li><span class="n">4</span><h3>الـ Agent يجمع ويرسل</h3><p>يجمع الـ Agent الحزم والسجلات في دفعة، ويرسلها إلى بوابة الاستقبال Ingestion API.</p></li>
+        <li><span class="n">5</span><h3>Kafka ينقل</h3><p>Kafka هو "ساعي البريد" داخل النظام: يستلم الأحداث الخام ويوصلها لمن يحتاجها.</p></li>
+        <li><span class="n">6</span><h3>التوحيد والحفظ</h3><p>الـ Normalizer يحوّل كل الأحداث إلى شكل موحد، ويحذف المكرر، ثم يحفظها في PostgreSQL، فتظهر على الشاشة.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="collect">
+    <div class="kicker">٥ · طرق الجمع</div>
+    <h2>ثلاث عيون ترى الشبكة</h2>
+    <p class="sub">نجمع المعلومة نفسها من أكثر من زاوية، كما يحدث في مراكز المراقبة الحقيقية.</p>
+    <div class="three">
+      <div class="card">
+        <div class="icon" style="background:var(--gate-soft)">📦</div>
+        <h3>التقاط الحزم مباشرة</h3>
+        <p>الـ Agent يقرأ كل حزمة تمر على واجهة الخوادم، ويلخصها: من؟ إلى من؟ أي منفذ؟ كم بايت؟</p>
+      </div>
+      <div class="card">
+        <div class="icon" style="background:var(--soc-soft)">📊</div>
+        <h3>ملخصات التدفق NetFlow</h3>
+        <p>الموجّه نفسه يصدّر ملخصًا لكل اتصال بصيغة IPFIX، تمامًا كما تفعل أجهزة الشبكات في الشركات.</p>
+      </div>
+      <div class="card">
+        <div class="icon" style="background:var(--servers-soft)">📝</div>
+        <h3>سجلات الخوادم Syslog</h3>
+        <p>الخوادم الثلاثة ترسل سجلاتها: زيارات الموقع، أسئلة DNS، ومحاولات الدخول الناجحة والفاشلة.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="pipe">
+        <div class="stage"><b>🔎 Agent</b><small>يجمع</small></div>
+        <div class="arrow">←</div>
+        <div class="stage"><b>📥 API</b><small>يستقبل ويتحقق</small></div>
+        <div class="arrow">←</div>
+        <div class="stage"><b>📮 Kafka</b><small>ينقل</small></div>
+        <div class="arrow">←</div>
+        <div class="stage"><b>🧹 Normalizer</b><small>يوحّد</small></div>
+        <div class="arrow">←</div>
+        <div class="stage"><b>🗄️ PostgreSQL</b><small>يحفظ</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="kicker">٦ · الأمان</div>
+    <h2>مختبر مغلق وآمن</h2>
+    <p class="sub">الشبكة لا تؤثر على أي شيء خارجها.</p>
+    <div class="safe">
+      <div class="card"><div class="check">✓</div><div><h3>لا إنترنت</h3><p>الموجّه يرفض أي اتصال خارج شبكتي المكاتب والخوادم. جربنا الاتصال بالإنترنت ففشل.</p></div></div>
+      <div class="card"><div class="check">✓</div><div><h3>المراقبة معزولة</h3><p>الأجهزة الوهمية لا تستطيع الوصول إلى نظام ADIS أو العبث به.</p></div></div>
+      <div class="card"><div class="check">✓</div><div><h3>بلا كلمات مرور</h3><p>الدخول بالمفاتيح فقط، وأسرار النظام تُولد عشوائيًا ولا تُكتب في الكود.</p></div></div>
+      <div class="card"><div class="check">✓</div><div><h3>على جهازك فقط</h3><p>كل الشاشات تفتح على <code>127.0.0.1</code>، فلا يصل إليها أي جهاز آخر.</p></div></div>
+    </div>
+  </section>
+
+  <section id="run">
+    <div class="kicker">٧ · التشغيل</div>
+    <h2>ثلاثة أوامر فقط</h2>
+    <p class="sub">من مجلد المشروع <code>phase 1 copy</code>، وDocker Desktop يعمل.</p>
+    <div class="terminal">
+      <div class="bar"><i></i><i></i><i></i></div>
+<pre><span class="c"># 1) Start the whole network</span>
+<span class="p">&gt;</span> python scripts/demo_network.py up
+
+<span class="c"># 2) Watch events arrive live</span>
+<span class="p">&gt;</span> python scripts/demo_network.py watch
+
+<span class="c"># 3) Stop when you are done</span>
+<span class="p">&gt;</span> python scripts/demo_network.py down</pre>
+    </div>
+    <div class="links">
+      <div class="card"><b>📮 Kafka UI</b><span class="mono">127.0.0.1:18080</span><br><small style="color:var(--muted)">الرسائل وهي تمر</small></div>
+      <div class="card"><b>🗄️ pgweb</b><span class="mono">127.0.0.1:18081</span><br><small style="color:var(--muted)">جدول الأحداث المحفوظة</small></div>
+      <div class="card"><b>📈 Grafana</b><span class="mono">127.0.0.1:13000</span><br><small style="color:var(--muted)">رسوم أداء النظام</small></div>
+      <div class="card"><b>🦈 Wireshark</b><span class="mono">.adis-demo/captures</span><br><small style="color:var(--muted)">ملفات الحزم الكاملة</small></div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="kicker">٨ · النتائج</div>
+    <h2>ماذا جمعنا في 8 دقائق؟</h2>
+    <p class="sub">نتيجة تشغيل فعلي يوم 26 أكتوبر 2026.</p>
+    <div class="stats">
+      <div class="card stat"><div class="v">1278</div><div class="l">حدث محفوظ</div></div>
+      <div class="card stat"><div class="v">5</div><div class="l">أجهزة مرصودة</div></div>
+      <div class="card stat"><div class="v">3</div><div class="l">طرق جمع تعمل معًا</div></div>
+      <div class="card stat"><div class="v">0</div><div class="l">حدث مرفوض أو ضائع</div></div>
+    </div>
+    <div class="note">
+      <b>ملاحظة مهمة:</b> المرحلة الأولى <b>تجمع وتحفظ</b> فقط. النظام يرى أن الجهاز <span class="mono">10.66.10.66</span> فشل في الدخول واتصل بمنافذ كثيرة، لكنه لا يحكم عليه بأنه هجوم بعد. اكتشاف الهجمات هو عمل المرحلة الثانية.
+    </div>
+  </section>
+
+</main>
+
+<footer>ADIS · Adaptive Digital Immune System · المرحلة الأولى</footer>
+
+</body>
+</html>

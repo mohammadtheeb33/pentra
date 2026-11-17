@@ -125,6 +125,106 @@ statistical detector scores the twelve windowed features of 1.0 on vectors of ei
 set, and `behavior/v1` fingerprints read only 1.0's activity features, so one behavior
 has one fingerprint under both sets.
 
+### Feature set 4.0 (Phase 2 development, Step 2.10)
+
+The 26 features of 3.0, then six one-minute counts of the **observed event's own
+entities** (`ObservationPoint.subject`, filled by `ObservationPoint.for_event`):
+
+| Feature | Counts, among the host's events of the last minute |
+|---|---|
+| `signature_count_1m` | connections with the observed connection's signature |
+| `service_count_1m` | connections to the observed connection's `(protocol, dst_port)` |
+| `source_rate_1m` | login attempts and connections from the observed event's `src_ip` |
+| `source_ports_1m` | distinct `(protocol, dst_port)` of connections from that source |
+| `source_hosts_1m` | distinct `dst_ip` of connections from that source |
+| `destination_sources_1m` | distinct `src_ip` of connections to the observed connection's `dst_ip` |
+
+**Window, formally.** For the observed event `e` at `t = min(timestamp, received_at)`: the
+window is `(t − 60 s, t]` of event time, sliding with `e` (not the calendar minute); an
+event `x` counts if it is the same `(network, host)`, its event time is in the window, it
+was received by `e.received_at`, and each `event_id` once. An event without the entity (a
+process event, a login without a source) counts 0, as does an observation of no event.
+
+**Exactness.** The reference (`extract_feature_vector`), the incremental state
+(`HostFeatureState`) and the backfill (`scripts/backfill_feature_vectors.py`) are the same
+definition. The incremental state keeps exact per-source and per-destination multisets in
+the one-minute window; an observation behind its windows (an event whose event time is
+older than events already processed, such as a long flow reported after short ones) is
+recomputed from the retained events, and one reaching before the retained history raises
+`IncompleteHistoryError`, so the history is loaded from `security_events`. Tests compare
+the three on random streams, the reviewer's out-of-order case and compaction.
+
+**Overflow.** See [FEATURE_GENERATOR.md](FEATURE_GENERATOR.md#bounded-state-and-overflow-step-210):
+a vector whose windows may miss an event an overflowing state dropped is stored with
+`state_complete = false` and never feeds a model.
+
+### Feature set 5.0: entity windows
+
+University plan Step 2.20 ([PHASE2_UNIVERSITY_PLAN.md](PHASE2_UNIVERSITY_PLAN.md)),
+`packages/features/windows.py`. Sets 1.0 to 4.0 describe a host when one of its events
+arrives. A sensor network (NetFlow, capture) detected per internal address (entity scope,
+OD-50) needs a vector per *entity* per *tick*, with windows long enough for attacks that
+unfold over hours. Set 5.0 is a separate contract: `EntityWindowVector`
+(`packages/features/window_record.py`), on `adis.features.windows`, stored in
+`feature_vectors` with `window_trigger = 'tick'`. `EventFeatureVector` and sets 1.0–4.0
+are unchanged.
+
+**Records.** Each flow is oriented and seen by each of its internal endpoints as a
+`FlowRecord`: outbound when the entity initiated it, inbound when a peer did. A
+unidirectional reply record is kept as a *reply*: it carries the answer's bytes and
+answers its request, but is no flow of its own (counts count requests; byte sums count
+both). *External* means outside the network's `cidrs`, not outside RFC 1918.
+
+**Failed and answered.** A request is answered in a window when its record reports bytes
+back to its initiator (bidirectional) or a reply with the same key (protocol, addresses,
+ports) lies in the same window (unidirectional). It is failed when the record is
+bidirectional and reports no bytes back, or unidirectional with no reply in the window.
+A bidirectional record without the counter is neither.
+
+**Ticks.** Ticks are the multiples of `FEATURE_GENERATOR_ENTITY_TICK_SECONDS` since the
+Unix epoch. At tick `b` an entity is observed at `as_of = b`, `known_at = b +
+FEATURE_GENERATOR_ALLOWED_LATENESS_SECONDS`, and gets a vector when it has a known record
+in `(b − 5 min, b]`. `anchor_event_id` is its latest such record. The id derives from
+`(5.0, network, entity, as_of, trigger)`.
+
+| Group | Features | Detects |
+|---|---|---|
+| Outbound, per 1m/5m/1h | `out_flows_w`, `out_peers_w`, `out_ports_w`, `out_bytes_w`, `out_failed_w` | volume, fan-out, failure |
+| Scan shape | `out_max_ports_per_peer_5m/1h` (vertical), `out_max_peers_per_port_5m/1h` (horizontal, portless under −1), `out_small_flows_5m` (< 200 bytes), `out_failed_ratio_5m` | fast and slow scans, sweeps, worms |
+| External | `out_external_flows_5m`, `out_external_peers_5m`, `out_external_bytes_5m/1h` (sent, either direction), `upload_ratio_1h` | exfiltration and staging |
+| Inbound, per 1m/5m/1h | `in_flows_w`, `in_sources_w`, `in_ports_w`; and `in_external_sources_5m`, `in_failed_5m`, `in_bytes_5m` | inbound scans, guessing, floods |
+| DNS and administration | `dns_flows_5m`, `dns_servers_1h`, `dns_bytes_out_1h`, `out_admin_peers_1h` (internal peers on TCP 22/445/3389/5985/5986) | DNS tunnels, rogue resolvers, lateral movement |
+| Novelty (1h) | `new_peers_1h`, `new_external_peers_1h`, `new_services_1h`, `new_listening_ports_1h` (answered inbound), `rare_destination_flows_1h`, `rare_destination_peers_1h` | C2, implanted services |
+| Beaconing (6h) | `beacon_score_6h`, `beacon_candidates_6h`, `beacon_pairs_6h` | low-rate beaconing |
+| Calendar and flags | `hour_of_day`, `day_of_week`, `window_state_complete`, `profile_complete` | seasonality, completeness |
+
+**Beaconing.** Per pair (peer, protocol, port) of outbound requests in six hours to an
+external peer that is not popular (popularity ≥ 3 in a ready snapshot), with 6 to 512
+requests: `regularity = 1 − min(1, MAD(gaps)/median(gaps))` (0 when the median gap is 0),
+`size_stability = 1 − min(1, MAD(bytes)/max(median(bytes), 1))`, `coverage = min(1, (last −
+first)/6 h)`, `score = regularity × (0.5 + 0.5 × size_stability) × coverage`. More than 256
+pairs: none is scored (`beacon_pairs_6h` still counts them).
+
+**Profiles** (`packages/features/profiles.py`, Step 2.20-d). The daily profile of an
+entity holds the exact peers, services and answered listening ports of one UTC day
+(records with an event time in the day, received before 00:30 the next day), each capped
+(2,000 / 500 / 200, keeping the smallest values; a capped day is *saturated*). The
+snapshot of day `X` is the union of days `X − 13` to `X`, with each destination's
+popularity (entities that contacted it). A vector at `as_of` uses the snapshot of
+`(as_of − 1 h).date() − 1 day`, *ready* when its `built_at` is at or before the vector's
+`known_at` and it covers at least 7 processed days. Without a ready snapshot, or for an
+entity saturated on a day or with more than 10,000 peers, every novelty feature is 0 and
+`profile_complete` is 0; training must use novelty only where `profile_complete = 1`.
+These rules are constants of the contract, not settings.
+
+**Exactness.** The reference (`extract_entity_window`), the streaming state
+(`EntityWindowState`, `packages/features/window_state.py`: sliding aggregates, beaconing
+records held six hours and the others one hour) and the offline path
+(`ml/evaluation/detection/windows_v5.py`) are one definition; tests compare them on
+random streams with out-of-order receipts, duplicates, replies, compaction and overflow,
+and the live generator against the offline reference. Measured cost of the streaming
+state: 65 to 83 µs per record amortized (an entity of 600 to 20,000 flows an hour).
+
 ## Avoiding future-data leakage
 
 A feature is always computed **as of an `ObservationPoint`** `(host_id, as_of, known_at)`:

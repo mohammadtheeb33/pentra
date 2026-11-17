@@ -39,6 +39,12 @@ WINDOWED_FUNCTIONS: Final[Mapping[str, WindowedFeatureFunction]] = MappingProxyT
         "external_bytes_sent_5m": functions.external_bytes_sent,
         "unique_destination_ips_5m": functions.unique_destination_ips,
         "dominant_signature_connections_1m": functions.dominant_signature_connections,
+        "signature_count_1m": functions.signature_connections,
+        "service_count_1m": functions.service_connections,
+        "source_rate_1m": functions.source_rate,
+        "source_ports_1m": functions.source_ports,
+        "source_hosts_1m": functions.source_hosts,
+        "destination_sources_1m": functions.destination_sources,
         "unique_destination_ports_1m": functions.unique_destination_ports,
         "unique_destination_ips_1m": functions.unique_destination_ips,
     }

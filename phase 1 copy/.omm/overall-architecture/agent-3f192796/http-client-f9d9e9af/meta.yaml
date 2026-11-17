@@ -1,0 +1,9 @@
+created: 2026-10-23T19:08:01.983Z
+updated: 2026-10-23T19:08:01.986Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: http-client-f9d9e9af
+children: []
+parentPath:
+  - agent-3f192796

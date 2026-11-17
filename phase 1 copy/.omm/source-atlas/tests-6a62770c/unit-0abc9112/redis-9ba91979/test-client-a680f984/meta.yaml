@@ -1,0 +1,11 @@
+created: 2026-10-23T19:09:41.308Z
+updated: 2026-10-23T19:09:41.309Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: test-client-a680f984
+children: []
+parentPath:
+  - tests-6a62770c
+  - unit-0abc9112
+  - redis-9ba91979

@@ -1,0 +1,11 @@
+created: 2026-10-23T19:12:21.608Z
+updated: 2026-10-23T19:12:21.609Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: script-py-mako-3955ddc1
+children: []
+parentPath:
+  - packages-3bd51173
+  - database-fbf18393
+  - migrations-e9a8c9de

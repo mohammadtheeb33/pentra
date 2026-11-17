@@ -1,0 +1,12 @@
+created: 2026-10-23T19:10:44.682Z
+updated: 2026-10-23T19:10:45.542Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: provisioning-0a2f3976
+children:
+  - dashboards-b556bbcf
+  - datasources-04b8de3f
+parentPath:
+  - infrastructure-7fde840c
+  - grafana-34e45d0c

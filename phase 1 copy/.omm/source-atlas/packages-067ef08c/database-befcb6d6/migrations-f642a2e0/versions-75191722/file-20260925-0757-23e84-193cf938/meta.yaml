@@ -1,0 +1,12 @@
+created: 2026-10-23T19:08:57.025Z
+updated: 2026-10-23T19:08:57.027Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: file-20260925-0757-23e84-193cf938
+children: []
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6
+  - migrations-f642a2e0
+  - versions-75191722

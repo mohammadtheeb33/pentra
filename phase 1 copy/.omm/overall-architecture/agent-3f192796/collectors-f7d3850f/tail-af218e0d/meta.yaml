@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:04.410Z
+updated: 2026-10-23T19:08:04.411Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: tail-af218e0d
+children: []
+parentPath:
+  - agent-3f192796
+  - collectors-f7d3850f

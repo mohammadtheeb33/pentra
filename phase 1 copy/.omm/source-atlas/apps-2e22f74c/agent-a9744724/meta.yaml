@@ -1,0 +1,21 @@
+created: 2026-10-23T19:08:33.027Z
+updated: 2026-10-23T19:08:37.152Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: agent-a9744724
+children:
+  - agent-e2f8c3ff
+  - backoff-57b9a88f
+  - batcher-d1e72e20
+  - client-d47c5291
+  - collectors-a8ebb2e6
+  - identity-472d20f3
+  - module-main-c6e8bf74
+  - package-init-fb7f607a
+  - registration-65b783e5
+  - settings-98303aad
+  - spool-cc7a4426
+  - spool-crypto-95d18c8f
+parentPath:
+  - apps-2e22f74c

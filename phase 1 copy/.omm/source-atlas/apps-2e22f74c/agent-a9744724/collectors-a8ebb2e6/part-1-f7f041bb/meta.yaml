@@ -1,0 +1,21 @@
+created: 2026-10-23T19:08:37.394Z
+updated: 2026-10-23T19:08:40.792Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: part-1-f7f041bb
+children:
+  - base-27574eaa
+  - flows-a2075897
+  - live-capture-a94422d1
+  - logfile-14ce70ae
+  - netflow-57286a44
+  - package-init-8c3361ff
+  - packets-5d18dc13
+  - pcap-fac7f9fc
+  - sessions-4737dcfe
+  - simulation-c46ccebc
+parentPath:
+  - apps-2e22f74c
+  - agent-a9744724
+  - collectors-a8ebb2e6

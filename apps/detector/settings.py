@@ -1,6 +1,6 @@
 """Compose only the configuration sections required by each independent detector mode."""
 
-from typing import Self
+from typing import Final, Self
 
 from pydantic import model_validator
 
@@ -12,6 +12,7 @@ from packages.config import (
     FusionSettings,
     KafkaSettings,
     ModelStorageSettings,
+    SeasonalSettings,
     StatisticalGroupSettings,
     StatisticalSettings,
     SupabaseStorageSettings,
@@ -61,6 +62,7 @@ class FusionServiceSettings(
     SupabaseStorageSettings,
     AutoencoderSettings,
     StatisticalSettings,
+    SeasonalSettings,
     FusionSettings,
 ):
     """Authoritative fusion worker; standalone component groups remain independent."""
@@ -75,4 +77,14 @@ class FusionServiceSettings(
             raise ValueError(
                 "FUSION_CONSUMER_GROUP must differ from each independent detector group"
             )
+        if self.fusion_input == "windows" and self.fusion_consumer_group == EVENTS_FUSION_GROUP:
+            # Both workers run side by side; one group would split each topic between them.
+            raise ValueError(
+                "FUSION_INPUT=windows needs its own FUSION_CONSUMER_GROUP "
+                "(for example adis-fusion-windows)"
+            )
         return self
+
+
+EVENTS_FUSION_GROUP: Final = "adis-fusion"
+"""The default group, the per-event fusion worker's."""

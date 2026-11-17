@@ -31,6 +31,34 @@ sealed by a database trigger. Evaluation can be recorded while training, then fr
 at candidate creation. A changed model, evaluation after approval, or changed dependency
 environment requires a new version. The registry does not overwrite objects.
 
+## Network scope and detector bundles (Step 2.9)
+
+A version may belong to a network (`TrainingRun.network_id`, immutable); NULL is the lab.
+At most one version per family **and network** is active. A network never falls back
+to the lab: `get_active_version(..., network_id=X)` raises `NoActiveModelError` when X has
+none.
+
+A network's versions are never activated or retired one by one (`activate_version` and
+`retire_version` refuse them). They are grouped in an immutable **detector bundle**
+(`packages/model_registry/bundles.py`), because a fusion calibration is valid only for
+the exact models it was measured with:
+
+- `DetectorBundles.create(network, members)` checks each member's family, network and
+  validation, and that a `fusion_calibration` member's `metadata.calibrated_models`
+  names exactly the other members. The id is derived from the content (recording the
+  same set twice gives the same bundle).
+- `activate(bundle)` verifies every member artifact, then in one transaction retires each
+  family's previous active version in the network, activates the members, replaces the
+  network's active bundle and journals the change (`network_detection_events`, and
+  `model_version_events` per version).
+- `set_mode(network, mode)`: `shadow` needs an active bundle, `enforcing` a calibrated
+  one; `learning` is always allowed.
+
+Fusion loads a network's bundle as one immutable set
+(`apps/detector/network_detectors.py`) and refreshes it live. Per-network model
+selection takes effect with fusion `weighted-mean-v6` (Step 2.11); `v2`–`v5` keep using
+the lab's active versions for every network, so deployments are unchanged.
+
 ## Actual lifecycle
 
 ```text
@@ -213,3 +241,59 @@ The harness honors the existing test DB port setting. It never reads hosted Supa
 CI runs Storage fidelity separately and registry concurrency on both PostgreSQL and
 Supabase, including the transaction-pooler configuration path. Exact executed counts
 and remaining deployment prerequisites are in [PHASE2_4_VERIFICATION_REPORT.md](PHASE2_4_VERIFICATION_REPORT.md).
+
+## Network training and calibration jobs (Step 2.12)
+
+`train_network_detectors` registers three candidates of one network, named
+`novelty-<network hex>`, `if-<network hex>` and `ae-<network hex>` with the request's
+version; their `training_dataset` records the split plan and the clean selection (excluded
+share, reasons, stop conditions, any written override). They are recorded as one bundle
+and nothing is activated. `calibrate_network_fusion` registers `calibration-<network hex>`
+with metadata `calibrated_models` (the bundle members it was measured with) and
+`fusion_version` (the policy the replayed decision ran under), and `training_dataset.period`
+(the `CAL` period); the TEST gates refuse results of another fusion version.
+
+## Known-threat models (Step 2.13)
+
+`train_known_threat` registers `known-<network hex>`: a `SupervisedModel` (XGBoost, safe JSON
+artifact) over the feature set's windowed features (no calendar features), with its SELECT
+operating point, metadata `known_eligible` and `eligibility_reasons`, the label card, and
+TEST metrics for confirmed and synthetic labels separately. `KnownThreatValidator` refuses a
+lab version, another feature set, a missing operating point or eligibility. When the network
+has an active bundle, a new bundle with the model is recorded (uncalibrated: calibrate again).
+
+## Role models (Step 2.21-a)
+
+Feature set 5.0 (entity windows) is trained per **role** of the network's address ranges
+(`network_profiles.range_roles`, set by the `set_range_roles` job; roles `servers`, `lab`,
+`staff`, `wifi`, `infrastructure`; packages/features/roles.py). An address takes the role
+of the most specific assigned range containing it.
+
+- **Identity.** `model_versions.scope_role` names the role a version was trained for
+  (NULL: the whole network, as every earlier version). It is part of the immutable
+  identity, needs a network, and at most one version per family, network **and role** is
+  active. Role models are named `if-<network hex>-<role>` and `ae-<network hex>-<role>`.
+- **Training** (`train_network_detectors` with `feature_set` 5.0,
+  `ml/training/role_detectors.py`). It reads the network's stored windows (`known_at` is the
+  tick plus the generator's allowed lateness). Windows without a ready profile are left out.
+  Clean windows are selected with the window danger rules that raise a level. The network's
+  pair is trained on every kept window; each role gets its own pair only with at least
+  `DETECTION_ROLE_MIN_ENTITIES` addresses and `DETECTION_ROLE_MIN_VECTORS` TRAIN windows,
+  every weekday and hour, and a vouched-for address (`normal_hosts`) for the Autoencoder.
+  Otherwise the report gives the reason (`ROLE_TOO_FEW_ENTITIES`, `ROLE_TOO_FEW_WINDOWS`,
+  `ROLE_CALENDAR_UNCOVERED`, `ROLE_NO_NORMAL_HOSTS`, `ROLE_TRAINING_FAILED`) and the role
+  uses the network's pair. The embargo is at least six hours (the beaconing window). No
+  novelty baseline is learnt: novelty is part of feature set 5.0.
+- **Preprocessing.** The existing version-aware encodings apply to 5.0 (`iforest-1.0`:
+  windowed features as they are, the calendar as sine and cosine; `autoencoder-1.0`: `log1p`
+  of the windowed features, then standard scaling). Completeness flags are never inputs.
+  A model of another feature set refuses a window, and a 5.0 model refuses a per-event vector.
+- **Bundle.** One bundle holds the network's pair, the role pairs
+  (`detector_bundle_roles`, guarded by `guard_detector_bundle_role`), `feature_set` 5.0,
+  the ranges and roles it was trained for (`scope`) and their SHA-256 (`scope_fingerprint`).
+  The bundle id includes the role models and the fingerprint only when present, so earlier
+  ids are unchanged. A network-level member may not be a role model. Activation switches
+  the role models too: roles the new bundle lacks are retired.
+- **Not built yet.** The calibration of a bundle with role models is refused, so window
+  decisions reach `shadow` and never `enforcing`. Roles are assigned by the administrator
+  only; the automatic suggestion is the console's (Step 2.25).

@@ -1,0 +1,10 @@
+created: 2026-10-23T19:08:47.308Z
+updated: 2026-10-23T19:08:47.309Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: module-main-f415ba7b
+children: []
+parentPath:
+  - apps-2e22f74c
+  - normalizer-ddfffb32

@@ -5,16 +5,22 @@
 # Configuration comes from environment variables only: no .env or secret is copied in.
 
 FROM python:3.12-slim AS build
+# CONSTRAINTS pins exact library versions (a pip constraints file in the build context). The
+# default constrains nothing; the campus image uses infrastructure/docker/campus/constraints.txt
+# so the models it trains and the detectors that load them share one set of versions.
+ARG CONSTRAINTS=infrastructure/docker/no-constraints.txt
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /src
+COPY ${CONSTRAINTS} ./constraints.txt
 COPY pyproject.toml README.md ./
 COPY apps ./apps
 COPY packages ./packages
 COPY ml ./ml
 RUN python -m venv /opt/adis \
-    && /opt/adis/bin/pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cpu \
-    && /opt/adis/bin/pip install .
+    && /opt/adis/bin/pip install -c constraints.txt "torch>=2.14,<2.15" \
+        --index-url https://download.pytorch.org/whl/cpu \
+    && /opt/adis/bin/pip install -c constraints.txt .
 
 FROM python:3.12-slim
 ENV PATH=/opt/adis/bin:$PATH \

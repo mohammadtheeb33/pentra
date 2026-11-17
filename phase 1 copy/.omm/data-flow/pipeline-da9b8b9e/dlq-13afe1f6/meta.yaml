@@ -1,0 +1,9 @@
+created: 2026-10-23T19:08:14.745Z
+updated: 2026-10-23T19:08:14.746Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: dlq-13afe1f6
+children: []
+parentPath:
+  - pipeline-da9b8b9e

@@ -1,0 +1,33 @@
+{
+  "dataset": "cicids2017",
+  "detectors": [
+    "isolation_forest",
+    "autoencoder"
+  ],
+  "select_a_rows": 568277,
+  "select_b_rows": 568774,
+  "fpr_budget": 0.01,
+  "specification": {
+    "weights": {
+      "isolation_forest": 0.4,
+      "autoencoder": 0.4
+    },
+    "recall_b": 0.5697247153785917
+  },
+  "chosen_on_a": {
+    "weights": {
+      "isolation_forest": 0.5,
+      "autoencoder": 0.5
+    },
+    "recall_a": 0.5669657318056152,
+    "recall_b": 0.5697247153785917
+  },
+  "difference_b": {
+    "point": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  "justified_change": false
+}

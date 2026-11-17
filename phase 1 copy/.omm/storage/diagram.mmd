@@ -1,0 +1,19 @@
+graph LR
+    sqlite-b4e044b3["SQLite spool\napps/agent/spool.py"]
+    cipher-aea682f5["PayloadCipher\napps/agent/spool_crypto.py"]
+    database-a595a819["Database / session\npackages/database/database.py"]
+    agents-27a70e32["adis.agents\npackages/database/models/agents.py"]
+    events-e0f98163["adis.security_events\npackages/database/models/security_events.py"]
+    migrations-20afa590["Alembic / SQL / RLS\npackages/database/migrations/"]
+    redis-481f0ce3["Redis transient\npackages/redis/client.py"]
+    kafka-4782bb1e["Kafka retention\npackages/kafka/topics.py"]
+    cipher-aea682f5 -->|"seal / open"| sqlite-b4e044b3
+    database-a595a819 -->|"AgentRepository.upsert_registrations"| agents-27a70e32
+    database-a595a819 -->|"SecurityEventRepository"| events-e0f98163
+    events-e0f98163 -->|"agent_id -> id / ON DELETE SET NULL"| agents-27a70e32
+    migrations-20afa590 -->|"إنشاء وقيود وRLS"| agents-27a70e32
+    migrations-20afa590 -->|"إنشاء وفهارس وRLS"| events-e0f98163
+    kafka-4782bb1e -->|"Normalizer يخزن القياس المقبول"| database-a595a819
+    redis-481f0ce3 -->|"يضبط الإدخال قبل النشر عبر API"| kafka-4782bb1e
+    classDef store fill:#a6e3a1,stroke:#a6e3a1,color:#1e1e2e
+    class sqlite-b4e044b3,agents-27a70e32,events-e0f98163,redis-481f0ce3,kafka-4782bb1e store

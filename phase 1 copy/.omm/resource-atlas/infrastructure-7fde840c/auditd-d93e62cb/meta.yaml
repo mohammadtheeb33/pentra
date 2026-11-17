@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:39.989Z
+updated: 2026-10-23T19:10:42.687Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: auditd-d93e62cb
+children:
+  - adis-rules-92538b41
+parentPath:
+  - infrastructure-7fde840c

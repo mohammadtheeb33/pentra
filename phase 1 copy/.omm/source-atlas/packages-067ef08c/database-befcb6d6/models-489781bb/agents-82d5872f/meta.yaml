@@ -1,0 +1,11 @@
+created: 2026-10-23T19:08:58.121Z
+updated: 2026-10-23T19:08:58.122Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: agents-82d5872f
+children: []
+parentPath:
+  - packages-067ef08c
+  - database-befcb6d6
+  - models-489781bb

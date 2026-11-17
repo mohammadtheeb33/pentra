@@ -27,11 +27,13 @@ class FeatureType(StrEnum):
     """Share of qualifying events in the window (float 0..maximum)."""
     CYCLIC = "cyclic"
     """Position in a calendar cycle (integer 0..maximum); encode cyclically, not linearly."""
+    FLAG = "flag"
+    """A property of the observation itself, 0 or 1 (feature set 5.0: completeness flags)."""
 
     @property
     def is_windowed(self) -> bool:
-        """Whether the feature aggregates events over a window (all but calendar features)."""
-        return self is not FeatureType.CYCLIC
+        """Whether the feature aggregates events over a window (all but calendar and flags)."""
+        return self not in (FeatureType.CYCLIC, FeatureType.FLAG)
 
     @property
     def value_type(self) -> type[int] | type[float]:

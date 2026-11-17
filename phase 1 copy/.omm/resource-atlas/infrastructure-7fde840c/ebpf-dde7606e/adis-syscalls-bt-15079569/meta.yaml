@@ -1,0 +1,10 @@
+created: 2026-10-23T19:10:43.850Z
+updated: 2026-10-23T19:10:43.851Z
+update_count: 1
+last_field: description
+kind: nested-class
+title: adis-syscalls-bt-15079569
+children: []
+parentPath:
+  - infrastructure-7fde840c
+  - ebpf-dde7606e

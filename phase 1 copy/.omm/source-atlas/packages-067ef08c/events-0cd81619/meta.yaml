@@ -1,0 +1,14 @@
+created: 2026-10-23T19:08:50.490Z
+updated: 2026-10-23T19:09:01.726Z
+update_count: 2
+last_field: diagram
+kind: nested-class
+title: events-0cd81619
+children:
+  - agents-152efa34
+  - canonical-31b3e266
+  - envelope-c7d9a2f5
+  - package-init-31064591
+  - validation-f7b5a16d
+parentPath:
+  - packages-067ef08c

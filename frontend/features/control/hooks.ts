@@ -83,6 +83,18 @@ export const JOB_LABELS: Record<JobKind, string> = {
   service_action: "Service action",
   start_sensor: "Start sensor",
   stop_sensor: "Stop sensor",
+  train_network_detectors: "Train network detectors",
+  calibrate_network_fusion: "Calibrate detection",
+  activate_detector_bundle: "Activate detector bundle",
+  start_detection_test: "Start TEST period",
+  evaluate_detection_gates: "Evaluate gates",
+  set_detection_mode: "Change detection mode",
+  monitor_detection: "Monitor alert budgets",
+  train_known_threat: "Train known-threat model",
+  retention_run: "Retention pass",
+  build_profiles: "Build entity profiles",
+  manage_context_entry: "Change detection context",
+  set_range_roles: "Set address range roles",
 };
 
 /** A sortable, readable version label for new models: 20261029-1415. */

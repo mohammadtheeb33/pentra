@@ -78,3 +78,21 @@ async def test_corruption_schema_and_version_pin_cannot_be_degraded(error: Excep
 def test_fusion_group_cannot_compete_with_independent_components(group: str) -> None:
     with pytest.raises(ValueError, match="FUSION_CONSUMER_GROUP"):
         settings(fusion_consumer_group=group)
+
+
+async def test_a_window_worker_has_its_own_group_topic_and_model_free_runtime() -> None:
+    with pytest.raises(ValueError, match="its own FUSION_CONSUMER_GROUP"):
+        settings(fusion_algorithm="weighted-mean-v7", fusion_input="windows")
+    configuration = settings(
+        fusion_algorithm="weighted-mean-v7",
+        fusion_input="windows",
+        fusion_consumer_group="adis-fusion-windows",
+    )
+    service = fusion_service(configuration, Mock(spec=ModelRegistry), Mock(spec=Database))
+    assert service._loader is not None
+    runtime = await service._loader()  # no model is loaded for windows
+    assert isinstance(runtime, FusionRuntime)
+    assert runtime.decides_windows
+    assert {rule.signal for rule in runtime.policy.danger.rules} >= {"BEACONING"}  # type: ignore[union-attr]
+    assert service._consumer is not None
+    assert service._consumer._topics == ("adis.features.windows",)

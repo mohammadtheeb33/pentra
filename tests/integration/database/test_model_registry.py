@@ -295,7 +295,7 @@ async def test_database_alone_rejects_second_active_version(
     await candidate(registry, trained_model)
     target = await candidate(registry, trained_model, other)
     await registry.activate_version(KEY, audit=AUDIT)
-    with pytest.raises(SqlIntegrityError, match="uq_model_versions_active_family"):
+    with pytest.raises(SqlIntegrityError, match="uq_model_versions_active_scope"):
         async with migrated_database.transaction() as session:
             await session.execute(
                 text("UPDATE adis.model_versions SET status='active', is_active=true WHERE id=:id"),

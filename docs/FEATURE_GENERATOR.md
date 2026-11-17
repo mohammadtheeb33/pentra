@@ -41,6 +41,115 @@ For every poll, and once per poll timeout when nothing arrives:
    A stored row therefore implies a published vector.
 5. **Commit** Kafka offsets only up to each partition's first pending event.
 
+## Network scope (Step 2.9)
+
+Rolling state, history reads and stored vectors are keyed by `(network_id, host_id)`, so
+two networks reporting the same host name never share a baseline.
+
+- An event's network is its agent's (`packages/workspaces/networks.py`, the rule of
+  trigger `assign_event_network`), resolved once per batch. The stored event row is not
+  read: the normalizer publishes before it commits. Bindings are immutable, so they are
+  cached for the process lifetime; an unbound agent is re-checked after
+  `DETECTION_NETWORK_CACHE_SECONDS`.
+- An event of no network is detected in the lab scope, or dead-lettered as
+  `NetworkIdentityMissingError` under `DETECTION_UNSCOPED_POLICY=reject` (the default in
+  staging and production, where `lab` is refused). Counted as `unscoped`.
+- Events an agent sent before it was bound stay in the lab scope.
+
+## Entity scope (Step 2.19)
+
+A NetFlow exporter or a capture sensor reports every flow of a network under one
+`host_id`. In a network whose `scope_mode` is `entity` (`network_profiles`, OD-50), state
+is keyed by each **internal address** in the network's `cidrs` instead
+(`packages/features/entity.py`):
+
+1. **Orientation.** A bidirectional record names its initiator as source. A unidirectional
+   record (`metadata.direction_model`) whose source is the service side is a reply: a port
+   below 1024 against one above, else the lower port; ICMP replies by type. A reply gets no
+   vector and is counted (`reply`): its request already counts.
+2. **Projection.** The flow joins the state of each internal endpoint, initiator first.
+   The vector is the first one's, named `ip:<address>`; an internal responder's state sees
+   the flow without a vector of its own (a responder without state keeps it until its state
+   is built). A flow with no internal endpoint is counted (`out_of_scope`).
+3. **History.** An entity's state is warmed from the network's events with its address as
+   source or destination (`find_address_history`, two partial indexes), oriented and
+   projected the same way.
+
+Scopes are read from `network_profiles` and re-read after `DETECTION_NETWORK_CACHE_SECONDS`.
+Non-flow events of an entity-scoped network stay per host. Feature set 4.0 is unchanged;
+its `external_*` features still mean outside RFC 1918, not outside the network's ranges.
+
+## Bounded state and overflow (Step 2.10)
+
+Memory is bounded at three levels and never by evicting held events silently:
+
+| Limit | Setting | Over it |
+|---|---|---|
+| Events per `(network, host)` state (`M`) | `FEATURE_GENERATOR_STATE_MAX_RECORDS` | the state **overflows** |
+| Events of all states of one network | `FEATURE_GENERATOR_NETWORK_MAX_RECORDS` | idle states dropped first (rebuilt from history), then the largest frozen (they overflow) |
+| Events of all states | `FEATURE_GENERATOR_GLOBAL_MAX_RECORDS` | the same |
+| States | `FEATURE_GENERATOR_MAX_SCOPES` | idle states dropped first |
+
+**Overflow.** A full state holds no new event's details (`Admission.DROPPED`) and keeps a
+constant-size summary of what it dropped. A vector whose windows may include a dropped
+event (conservatively) is stored **incomplete**: `feature_vectors.state_complete = false`,
+with `feature_vectors.ingest` set to the scope's exact one-minute ingest counters
+(`packages/features/ingest.py`: events, connections, connection bytes and failed logins
+received in the 60 whole seconds before the event's receipt second), which every event
+updates before its details are kept or dropped. Values of an incomplete vector are lower
+bounds; fusion, training and calibration never use them for models. The period is
+journaled in `feature_state_gaps` and closed when:
+
+- **compacted**: compaction passed every dropped event (windows reaching that far then
+  load history), or
+- **rebuilt**: the state, with no pending event and at most `FEATURE_GENERATOR_REBUILD_FRACTION`
+  of its limit, is dropped and rebuilt exactly from `security_events` (also when it is idle).
+
+Metrics: `adis_feature_generator_dropped_events`, `_incomplete_vectors`,
+`_overflowing_scopes` (detection capability reduced), `_held_records`, `_memory_pressure`.
+Known limits: after a restart or rebalance the ingest counters start empty (an undercount
+for at most a minute); a redelivered event whose details were dropped may count twice.
+
+## Backfill (Step 2.10)
+
+`scripts/backfill_feature_vectors.py --feature-set 4.0 --since … --until … [--network-id]`
+recomputes the vectors of a period from `security_events`, per `(network, host)`, in receipt
+order through the same exact state (no limit: every vector complete), inserts idempotently
+(conflicts counted, stored rows kept) and publishes nothing.
+
+## Entity window ticks (Step 2.20)
+
+With `FEATURE_GENERATOR_ENTITY_CADENCE=tick` (or `both`), an entity-scoped network also
+produces feature set 5.0 window vectors ([FEATURES.md](FEATURES.md#feature-set-50-entity-windows),
+`apps/feature_generator/windows.py`):
+
+- Every flow is held by each of its internal endpoints, reply records included. With
+  `tick`, a flow of such a network gets no per-event vector; with `both` it still does.
+- **A tick closes** per partition like a pending event received at `known_at = b + L`
+  (`L` the allowed lateness): once the partition delivered a record received `L` after
+  it, or once the partition is quiet and caught up. Each active entity of the partition
+  then gets its vector. A record arriving after a tick that reads it closed counts in
+  later ticks only (`late_records`).
+- **State.** An entity's state is built at its first tick from `security_events` (six
+  hours of history plus the records already delivered), extended when a window reaches
+  further back, compacted after every tick, and dropped after
+  `FEATURE_GENERATOR_IDLE_HOST_SECONDS` without records. Beyond
+  `FEATURE_GENERATOR_ENTITY_MAX_RECORDS` records the windows are incomplete.
+- **Storage and publication.** The closed ticks' vectors are stored in `feature_vectors`
+  (`window_trigger = 'tick'`) and published to `adis.features.windows` in one transaction
+  per batch; a recomputed vector that differs is a conflict (logged, stored one kept). A
+  batch that cannot be stored for a non-transient reason is logged and not retried
+  (`window_failures`); the backfill recomputes it.
+- **Offsets.** Commits stop at the first record an open tick still needs, so a restart
+  never skips an unclosed tick. Trailing ticks of an entity with no new record after a
+  restart are not produced live (declared limit; the offline path computes them).
+- **Profiles** are read once per network and day (`ProfileStore.snapshot`); a missing
+  snapshot is asked again after `FEATURE_GENERATOR_PROFILE_RETRY_SECONDS`. A snapshot
+  built inside that interval is seen late: vectors meanwhile have `profile_complete = 0`
+  where the offline path, reading `built_at`, gives 1 (a counted conflict on recompute).
+- Not built yet: the early `burst` trigger (a vector before the tick closes for a flagrant
+  entity) and fusion's consumption of `adis.features.windows` (Step 2.21).
+
 ## Rolling statistics
 
 `packages.features.HostFeatureState` keeps one host's recent events. For each window

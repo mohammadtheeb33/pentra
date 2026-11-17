@@ -1,0 +1,39 @@
+graph LR
+    package-init-fb7f607a["__init__.py\napps/agent/__init__.py"]
+    module-main-c6e8bf74["__main__.py\napps/agent/__main__.py"]
+    agent-e2f8c3ff["agent.py\napps/agent/agent.py"]
+    backoff-57b9a88f["backoff.py\napps/agent/backoff.py"]
+    batcher-d1e72e20["batcher.py\napps/agent/batcher.py"]
+    client-d47c5291["client.py\napps/agent/client.py"]
+    collectors-a8ebb2e6["collectors\napps/agent/collectors/"]
+    identity-472d20f3["identity.py\napps/agent/identity.py"]
+    registration-65b783e5["registration.py\napps/agent/registration.py"]
+    settings-98303aad["settings.py\napps/agent/settings.py"]
+    spool-cc7a4426["spool.py\napps/agent/spool.py"]
+    spool-crypto-95d18c8f["spool_crypto.py\napps/agent/spool_crypto.py"]
+    agent-e2f8c3ff -->|"import"| backoff-57b9a88f
+    agent-e2f8c3ff -->|"import"| batcher-d1e72e20
+    agent-e2f8c3ff -->|"import"| client-d47c5291
+    agent-e2f8c3ff -->|"import"| collectors-a8ebb2e6
+    agent-e2f8c3ff -->|"import"| identity-472d20f3
+    agent-e2f8c3ff -->|"import"| registration-65b783e5
+    agent-e2f8c3ff -->|"import"| settings-98303aad
+    agent-e2f8c3ff -->|"import"| spool-cc7a4426
+    agent-e2f8c3ff -->|"import"| spool-crypto-95d18c8f
+    batcher-d1e72e20 -->|"import"| backoff-57b9a88f
+    batcher-d1e72e20 -->|"import"| client-d47c5291
+    batcher-d1e72e20 -->|"import"| spool-cc7a4426
+    collectors-a8ebb2e6 -->|"import"| identity-472d20f3
+    identity-472d20f3 -->|"import"| settings-98303aad
+    module-main-c6e8bf74 -->|"import"| agent-e2f8c3ff
+    module-main-c6e8bf74 -->|"import"| collectors-a8ebb2e6
+    module-main-c6e8bf74 -->|"import"| identity-472d20f3
+    module-main-c6e8bf74 -->|"import"| registration-65b783e5
+    module-main-c6e8bf74 -->|"import"| settings-98303aad
+    module-main-c6e8bf74 -->|"import"| spool-cc7a4426
+    module-main-c6e8bf74 -->|"import"| spool-crypto-95d18c8f
+    registration-65b783e5 -->|"import"| backoff-57b9a88f
+    registration-65b783e5 -->|"import"| client-d47c5291
+    registration-65b783e5 -->|"import"| identity-472d20f3
+    registration-65b783e5 -->|"import"| spool-cc7a4426
+    spool-cc7a4426 -->|"import"| spool-crypto-95d18c8f
