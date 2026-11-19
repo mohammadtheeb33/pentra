@@ -34,7 +34,7 @@ from apps.detector.interfaces import DetectorRuntime, ModelRuntime
 from packages.features import EventFeatureVector
 from packages.features.roles import RoleMap
 from packages.features.windows import FEATURE_SET_V5
-from packages.fusion.calibration import FusionCalibration
+from packages.fusion.calibration import FusionCalibration, calibrated_models_of
 from packages.fusion.network import KnownInput, OperatingPoint
 from packages.fusion.novelty import NoveltyBaseline
 from packages.known_threat.model_input import matrix, schema_of
@@ -277,11 +277,14 @@ class NetworkDetectorProvider:
             if "fusion_calibration" in keys:
                 resolved = await self._resolve(keys["fusion_calibration"])
                 calibration = FusionCalibration.model_validate_json(resolved.data)
-                expected = {
-                    family: str(version)
-                    for family, version in bundle.members.items()
-                    if family != "fusion_calibration"
-                }
+                expected = calibrated_models_of(
+                    {
+                        family: version
+                        for family, version in bundle.members.items()
+                        if family != "fusion_calibration"
+                    },
+                    bundle.roles,
+                )
                 if calibration.calibrated_models != expected:
                     raise ValueError("the bundle's calibration was measured with other models")
         except Exception as error:

@@ -443,7 +443,7 @@ async def test_runtime_compatibility_is_checked_again_before_activation(
 ) -> None:
     await candidate(registry, trained_model)
     monkeypatch.setattr(
-        "packages.model_registry.isolation_forest.SUPPORTED_FEATURE_SCHEMA_VERSIONS", ("2.0",)
+        "packages.model_registry.isolation_forest.MODEL_FEATURE_SETS", ("2.0",)
     )
     with pytest.raises(CompatibilityError):
         await registry.activate_version(KEY, audit=AUDIT)

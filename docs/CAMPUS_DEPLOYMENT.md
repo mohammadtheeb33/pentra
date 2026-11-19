@@ -137,3 +137,80 @@ Grafana (through the proxy or an SSH tunnel) shows:
 - the age of the newest flow.
 
 Alert at 70 % disk use and when no flow has arrived for five minutes.
+
+Gauges `adis_feature_generator_window_entities` and
+`adis_feature_generator_window_held_records` show the window state against
+`FEATURE_GENERATOR_WINDOW_MAX_ENTITIES` and `FEATURE_GENERATOR_WINDOW_MAX_RECORDS`.
+
+## 10. Load and failure drills (Step 2.22)
+
+**Target.** The rate to sustain is five times the pilot's measured peak (the 24-hour
+measurement of §6, `scripts/campus_sizing.py`). Until that peak is known, the defaults
+below are sized for about 2,000 flows per second.
+
+**Offline costs** (`python -m ml.experiments.sensor_cost`, one development machine, no
+database; `ml/experiments/sensor_cost_20261117/report.json`):
+
+| What | Measured | What it means for the pilot |
+|---|---|---|
+| Window state, per flow view | 36–48 µs CPU, about 530 bytes held | One generator process handles about 20,000 views per second; an hour of views at 1,000 flows/s holds about 2 GB |
+| Scan burst, one address at 5,000 flows/s for a minute | 9.6 µs per record; the state stops at its 100,000-record limit | Its windows become incomplete (danger evidence only); memory stays bounded |
+| Window decision without the database | 1.8 ms model-free, 3.4 ms with IF and AE (p99 6 ms) | The database round trips dominate (about 40 ms per per-event decision in Step 2.14) |
+
+A flow between two internal addresses is two views. Size
+`FEATURE_GENERATOR_WINDOW_MAX_RECORDS` to an hour of views at the target rate.
+
+**Scaling.** Window vectors are keyed by their address, so several window fusion workers
+in one consumer group keep every address's windows in order. The generator receives one
+sensor's flows on one partition (the normalized topic is keyed by the exporter), so one
+process serves one sensor. Splitting one sensor across generators needs a re-keying stage
+by internal address, with internal-to-internal flows sent to both. That stage is designed
+here and not built; it is a condition of expansion beyond the pilot.
+
+**The load matrix** (`tests/e2e/test_phase2_sensor_load.py`, opt-in, on the campus bundle or
+the disposable test stack):
+
+```bash
+TEST_E2E=1 ADIS_SENSOR_RATES=200,1000,5000 ADIS_SENSOR_REPORT=sensor_load.json python -m pytest tests/e2e/test_phase2_sensor_load.py
+```
+
+Acceptance at five times the peak: no window lost, backlog not growing, mean decision under
+50 ms and p99 at most 150 ms, memory stable for 24 hours; after the scan burst the backlog
+drains in a stated time. Run it once for 24 hours (`ADIS_SENSOR_SECONDS=86400`) as the
+soak.
+
+**First live run** (2026-11-18, the development machine, the disposable test stack, one
+generator and one window fusion worker, 200 addresses, 120 s per rate). It is also the
+first run of the whole window chain on real services; no window was lost.
+
+| Rate | Windows decided (per second) | Decision mean / p99 | Backlog at end of input | Drained in | Tick to final, p50 |
+|---|---|---|---|---|---|
+| 200 flows/s | 2,226 (18.5/s) | 42 ms / 76 ms | 0 | 30 s | 10.5 s |
+| 1,000 flows/s | 6,800 (57/s) | 48 ms / 93 ms | 180 | 33 s | 37 s |
+| 5,000 flows/s | 36,000 (300/s) | 62 ms / 136 ms | 9,104 | 530 s | 4.7 min |
+| Scan burst, one address at 5,000 flows/s | 137 | 94 ms / 188 ms | 0 | 30 s | 3.5 min |
+
+- **The bound is windows per second, not flows.** One worker decides about 20 windows per
+  second. A window is one active address per minute, so 500 addresses give at most
+  8.3 windows per second, and five times that needs about three workers. Windows are
+  keyed by address, so workers scale out in one consumer group (§10, Scaling).
+- At 57 windows per second the backlog drained within a minute; at 300 it grew, and the
+  mean decision passed the 50 ms target. The scan burst stopped at the state limit
+  (100,000 records per address) and its backlog drained.
+- **Not measured yet:** process memory (not read on Windows), the 24-hour soak and the
+  failure drills on the campus bundle, and the rate at the pilot's measured peak.
+
+**Failure drills.** Each drill is run once on the rehearsal machine, and its outcome is
+recorded:
+
+| Drill | How | Expected |
+|---|---|---|
+| PostgreSQL outage | stop the database for 60 s during the load | workers retry; every window decided once after it returns (per-event path: `tests/e2e/test_phase2_resilience.py`) |
+| Kafka outage | stop the broker for 60 s | no window lost or duplicated after it returns |
+| Redis restart | restart Redis | rate limits fall back to local; nothing else changes |
+| Exporter silent | stop the exporter for 6 minutes | a `SILENT` sensor gap opens within 5 minutes and closes when flows return |
+| Exporter restart | restart the exporter | its sequence restarts; no record is lost or doubled |
+| Duplicate export | send the same export twice | the second is the same event (its id derives from exporter, sequence and flow) |
+| Exporter clock ahead | set the exporter clock 10 minutes ahead | event times are clamped to receipt (`exporter_clock_ahead_seconds` recorded) |
+| Disk at 70 % | fill a scratch file | the Grafana alert fires; retention keeps running |
+| Server restart mid-tick | restart the server between ticks | no tick skipped (commits wait for open ticks); recomputed windows equal the stored ones |

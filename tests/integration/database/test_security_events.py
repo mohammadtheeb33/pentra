@@ -75,6 +75,9 @@ async def test_expected_indexes_exist(migrated_database: Database) -> None:
         "ix_security_events_network_id_timestamp",
         "ix_security_events_src_ip",
         "ix_security_events_dst_ip",
+        # entity scope (Step 2.19): an address's history by its endpoint
+        "ix_security_events_network_id_src_ip_received_at",
+        "ix_security_events_network_id_dst_ip_received_at",
     }
     assert "USING brin" in indexes["ix_security_events_received_at_brin"]
     assert "WHERE (host_id IS NOT NULL)" in indexes["ix_security_events_host_id_timestamp"]

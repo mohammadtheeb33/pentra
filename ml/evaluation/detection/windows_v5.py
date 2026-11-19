@@ -76,38 +76,68 @@ def entity_windows(
     reference: bool = False,
 ) -> list[EntityWindowVector]:
     """Every window vector of ``events`` at the ticks in ``[first_tick, last_tick]``."""
+    vectors: list[EntityWindowVector] = []
+    for entity, records in sorted(entity_records(events, scope).items()):
+        vectors.extend(
+            entity_window_vectors(
+                entity,
+                records,
+                network_id=network_id,
+                tick_seconds=tick_seconds,
+                lateness_seconds=lateness_seconds,
+                first_tick=first_tick,
+                last_tick=last_tick,
+                snapshot_for=snapshot_for,
+                reference=reference,
+            )
+        )
+    return vectors
+
+
+def entity_window_vectors(
+    entity: str,
+    records: list[FlowRecord],
+    *,
+    network_id: UUID | None,
+    tick_seconds: float,
+    lateness_seconds: float,
+    first_tick: datetime,
+    last_tick: datetime,
+    snapshot_for: SnapshotFor = _no_snapshot,
+    reference: bool = False,
+) -> list[EntityWindowVector]:
+    """One entity's window vectors (:func:`entity_windows` for one of its entities)."""
     tick = timedelta(seconds=tick_seconds)
     lateness = timedelta(seconds=lateness_seconds)
     vectors: list[EntityWindowVector] = []
-    for entity, records in sorted(entity_records(events, scope).items()):
-        state = None
-        if not reference:
-            state = EntityWindowState(entity, complete_since=first_tick - BEACON_WINDOW)
-            state.backfill(records, since=first_tick - BEACON_WINDOW)
-        for moment in entity_ticks(records, tick, first=first_tick, last=last_tick):
-            at = ObservationPoint(host_id=entity, as_of=moment, known_at=moment + lateness)
-            snapshot = snapshot_for(network_id, moment)
-            if state is None:
-                if not is_active(records, at):
-                    continue
-                features = extract_entity_window(records, at, snapshot)
-                representative = anchor(records, at)
-            else:
-                if not state.active(at):
-                    continue
-                features = state.vector(at, snapshot)
-                representative = state.anchor(at)
-                state.compact(moment)
-            if representative is None:  # unreachable: active means a record in the window
+    state = None
+    if not reference:
+        state = EntityWindowState(entity, complete_since=first_tick - BEACON_WINDOW)
+        state.backfill(records, since=first_tick - BEACON_WINDOW)
+    for moment in entity_ticks(records, tick, first=first_tick, last=last_tick):
+        at = ObservationPoint(host_id=entity, as_of=moment, known_at=moment + lateness)
+        snapshot = snapshot_for(network_id, moment)
+        if state is None:
+            if not is_active(records, at):
                 continue
-            ready = snapshot is not None and snapshot.ready(at.known_at)
-            vectors.append(
-                EntityWindowVector.build(
-                    network_id=network_id,
-                    at=at,
-                    anchor_event_id=representative.event_id,
-                    features=features,
-                    profile_day=getattr(snapshot, "day", None) if ready else None,
-                )
+            features = extract_entity_window(records, at, snapshot)
+            representative = anchor(records, at)
+        else:
+            if not state.active(at):
+                continue
+            features = state.vector(at, snapshot)
+            representative = state.anchor(at)
+            state.compact(moment)
+        if representative is None:  # unreachable: active means a record in the window
+            continue
+        ready = snapshot is not None and snapshot.ready(at.known_at)
+        vectors.append(
+            EntityWindowVector.build(
+                network_id=network_id,
+                at=at,
+                anchor_event_id=representative.event_id,
+                features=features,
+                profile_day=getattr(snapshot, "day", None) if ready else None,
             )
+        )
     return vectors

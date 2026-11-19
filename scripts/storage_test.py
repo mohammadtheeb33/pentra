@@ -100,7 +100,8 @@ def main() -> int:
         "TEST_STORAGE_ANON_KEY": _token(secret, "anon"),
         "TEST_STORAGE_AUTHENTICATED_KEY": _token(secret, "authenticated"),
         "TEST_STORAGE_SERVICE_ROLE_KEY": _token(secret, "service_role"),
-        "TEST_SUPABASE_STORAGE_URL": "http://127.0.0.1:55434",
+        "TEST_SUPABASE_STORAGE_URL": "http://127.0.0.1:"
+        + os.environ.get("TEST_STORAGE_HOST_PORT", "55434"),
     }
     ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

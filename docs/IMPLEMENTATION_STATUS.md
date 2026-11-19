@@ -1,8 +1,8 @@
 # Implementation status
 
-Last updated: 2026-11-17
+Last updated: 2026-11-18
 
-## Phase 2 for the university pilot, Steps 2.17–2.21 (2026-11-16/17)
+## Phase 2 for the university pilot, Steps 2.17–2.21 and parts of 2.22–2.23 (2026-11-16/18)
 
 The plan approved after the level-3 results: [PHASE2_UNIVERSITY_PLAN.md](PHASE2_UNIVERSITY_PLAN.md),
 Steps 2.17–2.26 (a pilot in one building through NetFlow, a server inside the university).
@@ -101,6 +101,139 @@ Done so far:
     - the console views (2.25);
     - a compose service for the window worker (it runs as the fusion image with
       `FUSION_INPUT=windows`).
+- **2.23 Evaluation protocol, first part** (OD-56, annex H of
+  [PHASE2_DEV_PREREGISTRATION.md](PHASE2_DEV_PREREGISTRATION.md), `ml/evaluation/level3e/`).
+  - **Calibration of window decisions** (a 2.21-a debt):
+    - a window is decided at its 5.0 bundle's calibrated operating point; without a
+      calibration `enforcing` still decides as shadow;
+    - the joint calibration replays windows, with their incidents on the address;
+    - a bundle with role models accepts a calibration measured with every role model
+      (`family@role` in `calibrated_models`), and the provider checks the same mapping.
+  - **Found and fixed:** the lifecycle gates counted a window's incident on its anchor
+    event's source, which for an internal responder is the external peer. They now use
+    the window's address, as fusion does.
+  - **The entity path's evaluation** (`python -m ml.evaluation.level3e`):
+    - feature set 5.0 windows from the offline path that equals the live generator;
+    - `v7` through `FusionRuntime`'s window path: shadow over CAL, calibration, then
+      enforcing over TEST;
+    - periods by annex G's time rule, else by window quotas, else an explicit
+      `PERIOD_TOO_SMALL` refusal; a TEST under a day reports raw counts only;
+    - attack episodes per internal address; false incidents with those on confirmed
+      benign traffic apart;
+    - the frozen level-3 `v6` sensor path run unchanged on the same flows and periods.
+  - **Freeze:** `python -m ml.evaluation.level3e.freeze` writes the design and code
+    fingerprints (`ml/experiments/level3e_freeze/manifest.json`). An independent dataset
+    runs once, only while the tree matches it.
+  - **Found before the TON_IoT run and fixed (refrozen, logged in annex H §8):** the
+    window pass held every address's records at once, about 634 MB per million flows on
+    CIDDS-001. TON_IoT's 20.7 million flows would have needed 13–26 GB on a 15.8 GB
+    machine. The pass now holds row indices only and rebuilds one address at a time; a
+    test proves every window equals the offline path over all events. Decisions keep only
+    what the measures read, and `windows_max` is 300,000.
+  - **Run so far** (synthetic flows in tests, and visible CIDDS-001 only, to try the path):
+    - CIDDS-001, the first 300,000 flows of week 2 (all benign, 34 addresses, 14,108
+      windows, split by time);
+    - `v7` by address: 28 false incidents in 2.9 hours of TEST, 19.6 % of benign windows at
+      medium; the frozen `v6` by sensor on the same flows and periods: 1,184 incidents,
+      99.6 % at medium;
+    - the 19.6 % is the calendar: TRAIN covered hours 0–4 only, and the share grew with the
+      distance from them (hour 6: 9 %, 7: 23 %, 8: 30 %). The deployment requires every
+      hour; a short capture cannot give it. Annex H reports it as a diagnostic (`calendar`),
+      not by changing the models.
+  - **The one run on TON_IoT** (independent; `ml/experiments/level3e_ton_iot/`, 3.3 hours):
+    - 20.7 million flows, 357 internal addresses, 95,488 windows (48.5 % labelled
+      malicious); periods by quotas (the time split had failed annex G);
+    - `v7`, both arms: **`CALIBRATION_INFEASIBLE`**. At the strictest point CAL had 0.27 %
+      of windows at medium (within budget) but 0.23 % at high, 0.19 % at critical and 2.6
+      high or critical incidents per day (budgets 0.05 %, 0.2/day and 0). No rule fired on
+      more than 1 % of CAL, so the one demotion step did not apply; no TEST was measured;
+    - frozen `v6` on the same periods: calibrated after demoting the three scan and flood
+      rules; 6 of 12 attack episodes found, 9.9 false incidents per day (6.2 high), 23.4 %
+      of benign vectors at medium;
+    - **insufficient sample** (12 episodes, fewer than 300); the reduction against `v6`
+      cannot be measured.
+  - **Post-hoc diagnosis of the refusal** (does not change the result; scratch, not in the
+    repository):
+    - two thirds of CAL's 7,303 windows are labelled malicious;
+    - at the strictest point, no benign window alerted. All 20 high or critical windows
+      were real attacks (`PORT_SCAN`, two attacker addresses), and so were the 3 incidents;
+    - the cause is CAL not being cleaned of attacks (annexes G and H), so correctly
+      detected attacks counted against the false-alarm budget. Live, confirmed threats
+      leave CAL and the operator reviews its incidents (2.24);
+    - counterfactually, CAL without the malicious windows calibrates at scale 0.05;
+    - recall warning: 4,847 malicious CAL windows got no level at the strictest point;
+      only the scanning was seen;
+    - annex H needs a pre-registered response to confirmed-malicious CAL incidents before
+      any later independent dataset. It is not applied to TON_IoT.
+  - **Training-contamination experiment** (`python -m ml.evaluation.contamination`,
+    development only; report `ml/experiments/contamination_ton_iot_20261119/`). TON_IoT
+    is visible since its one run. 20,000 benign TRAIN windows, malicious ones added at 0,
+    1, 5, 20 and 50 %; TEST holds 15,511 benign and 8,805 malicious windows:
+    - **even with clean training (0 %) the models barely separate the attacks:** the
+      Isolation Forest reaches ROC AUC 0.73 and catches 10.6 % at a 1 % false positive
+      rate; the Autoencoder reaches 0.61 and catches almost none. Per family, the forest
+      reaches xss 0.83, ransomware 0.81, mitm 0.72 and backdoor 0.65;
+    - contamination barely moves the forest (0.73–0.76 up to 50 %); the Autoencoder falls
+      to 0.48 at 50 %;
+    - the label-free cleanings recover little: the rules remove about a fifth of the
+      injected windows, self-cleaning a few points, and the address cap backfires (it
+      drops two thirds of the benign windows, because benign traffic sits on few
+      addresses, and raises the residual share);
+    - so the main problem on TON_IoT is separability (features and models), not
+      contamination. Contamination still matters for the Autoencoder;
+    - caveat: a window is labelled malicious for the hour after its address's malicious
+      flow (annex H-d), so part of the "malicious" windows carry no attack in their short
+      windows. This lowers both the AUC and the diagnosis's count of missed windows; a
+      stricter label is the next measurement.
+  - **Known lint debt:** one docstring line of `apps/detector/fusion.py` (336) is over the
+    length limit. The file is in annex H's freeze, so it is fixed at the next refreeze,
+    not before.
+  - **Annex H, amendment 1: the CAL review** (for every independent dataset after TON_IoT
+    only):
+    - after a refused calibration, CAL is replayed at the strictest point;
+    - an incident whose address has a window labelled malicious during it counts as
+      confirmed, emulating the pilot's reviewer, who sees only the raised incidents;
+    - that address's windows within the incident (± the merge gap) leave CAL, up to 5
+      rounds, then annex G's one demotion step;
+    - `protocol.review` and `fusion_calibration.decisions` (the replay, per window);
+    - tested on synthetic flows: a scan inside CAL broke the first calibration; the review
+      removed the scanner's and its target's incidents; calibration succeeded with no rule
+      demoted, and the TEST scan was still found;
+    - refrozen: `ml/experiments/level3e_freeze/manifest.json` (design `8366ba94…`); the
+      TON_IoT run's manifest is kept as `manifest.ton_iot-20261117T2359Z.json`.
+  - **Not done:**
+    - LITNET-2020 and UGR'16 (not downloaded: needs the owner's approval, then readers
+      registered in annex H before any row is read);
+    - level-1 sealed scenarios (annex D) and Leave-One-Family-Out;
+    - the live window-calibration job.
+- **2.22 Performance and reliability, offline part** (OD-55,
+  [CAMPUS_DEPLOYMENT.md](CAMPUS_DEPLOYMENT.md#10-load-and-failure-drills-step-222)).
+  - **Measured offline** (`ml/experiments/sensor_cost.py`, report in
+    `ml/experiments/sensor_cost_20261117/`):
+    - the window state costs 36–48 µs per flow view and about 530 bytes per held record;
+    - a scan burst of 5,000 flows/s for a minute costs 9.6 µs per record and stops at the
+      entity's 100,000-record limit (incomplete windows);
+    - a window decision without the database costs 1.8 ms model-free and 3.4 ms with IF
+      and AE (p99 6 ms).
+  - **Found and fixed:** window states were bounded per entity only. A sweep across many
+    addresses could grow memory without limit. Now every state and pre-tick buffer shares
+    `FEATURE_GENERATOR_WINDOW_MAX_RECORDS` (10,000,000, about 5.3 GB), with at most
+    `FEATURE_GENERATOR_WINDOW_MAX_ENTITIES` (50,000) entities. Two new gauges.
+  - **Scaling:** windows are keyed by address (tested), so window fusion scales out. One
+    sensor stays on one generator; the re-keying stage is an expansion condition.
+  - **First live run (2026-11-18)** of the sensor load matrix
+    (`tests/e2e/test_phase2_sensor_load.py`), the first run of the whole window chain on
+    real services, with no window lost
+    ([CAMPUS_DEPLOYMENT.md](CAMPUS_DEPLOYMENT.md#10-load-and-failure-drills-step-222)):
+    - one worker decides about 20 windows per second (mean 42–48 ms, p99 76–93 ms up to
+      57 windows/s);
+    - at 300 windows/s the backlog grew (9,104 at the end, drained in 530 s) and the mean
+      reached 62 ms;
+    - a 500-address pilot gives at most 8.3 windows/s; five times that needs about three
+      workers.
+  - **Not done:** the 24-hour soak and the failure drills on the campus bundle, process
+    memory (not read on Windows), the batched store path for windows (only if the pilot's
+    peak needs it), and the re-keying stage.
 - **2.21-a Role models** (OD-54, [MODEL_REGISTRY.md](MODEL_REGISTRY.md#role-models-step-221-a),
   migration `f2c9a4e6b183`).
   - **Roles of ranges:** `network_profiles.range_roles` (`servers`, `lab`, `staff`, `wifi`,
@@ -120,8 +253,8 @@ Done so far:
     network's for an address without one); per-event vectors never use a 5.0 bundle.
     Changed ranges or roles keep the network out of `enforcing`
     (`SCOPE_DEFINITION_CHANGED`).
-  - **Not built (debts):** the calibration of window decisions (a bundle with role models
-    refuses a calibration, so windows reach `shadow`, never `enforcing`); the automatic
+  - **Not built (debts):** the calibration of window decisions (built in 2.23 except the
+    live job, so a network's windows still reach `shadow`, never `enforcing`); the automatic
     role suggestion and every console view of roles (2.25); the 5.0 known-threat layer;
     training on a real 5.0 history (not run: no pilot data yet).
 - **2.20 Entity windows, feature set 5.0** (OD-52, [FEATURES.md](FEATURES.md#feature-set-50-entity-windows),
@@ -176,11 +309,22 @@ Verification so far:
   `tests/integration/database/test_role_bundles.py` is written, not run.
 - **Static checks:** strict mypy clean; ruff clean except two pre-existing Phase 1
   line-length errors; console typecheck, lint and Vitest pass.
-- **Not run:** integration and end-to-end suites (Docker Desktop was not running, and
-starting it would restart the containers of the live pipeline); the two new migrations
-and `tests/integration/database/test_retention.py` are therefore unverified on PostgreSQL;
-so are migration `c7e4a9d2f851` and `tests/integration/database/test_entity_windows.py`
-(written, not run).
+- **Live run (2026-11-18)**, on a disposable test stack under its own compose project
+  (`adis-test`, its own network), so the running live pipeline was not touched:
+  - integration on plain PostgreSQL: 481 passed, 3 skipped (Supabase roles), without the
+    10 Storage tests, which run in their harness;
+  - Supabase Postgres with Storage: 327 passed in session mode; database and response
+    engine suites 317 passed through the transaction pooler. Every migration up to
+    `f2c9a4e6b183` ran up, down to base and up again on both;
+  - end to end: 29 passed, 3 skipped (the frozen v2 simulation's one read is complete);
+  - console: typecheck, lint, Vitest (24) and Playwright (13 journeys) pass.
+- **Found and fixed by the live run:**
+  - the integration cleanup did not empty five tables added in Steps 2.20–2.21-a, so
+    every database test failed at setup;
+  - two tests were stale (the 2.19 address indexes; a constant renamed in 2.21-a);
+  - the Storage harness ignored `TEST_STORAGE_HOST_PORT` for its URL and always joined
+    the live stack's network. It now takes both from `TEST_STORAGE_HOST_PORT` and
+    `TEST_STORAGE_NETWORK`.
 
 ## Phase 2 level-3 evaluation: CTU-13 and TON_IoT (annex G, 2026-11-15)
 
@@ -2056,6 +2200,10 @@ Entries before the Phase 1 verification use the phase numbers of the time: their
 
 | Date | Change |
 |---|---|
+| 2026-11-19 | Training-contamination experiment (`ml/evaluation/contamination`, development only, `tests/unit/contamination` 4 tests). On TON_IoT (visible since its one run): clean training gives the Isolation Forest ROC AUC 0.73 and the Autoencoder 0.61 on TEST; contamination up to 50 % barely moves the forest; the label-free cleanings recover little and the address cap backfires. The barrier is separability, not contamination. Not committed. |
+| 2026-11-18 | Live verification of Phase 2 on a disposable stack under its own compose project (the live pipeline untouched): integration on PostgreSQL 481 passed; Supabase Postgres with Storage 327 passed, and 317 through the transaction pooler; end to end 29 passed, 3 skipped; Playwright 13 passed. First live run of the window chain (sensor load matrix): one worker decides about 20 windows/s; no window lost. Fixed: the integration cleanup (five new tables), two stale tests, and the Storage harness port and network (`TEST_STORAGE_HOST_PORT`, `TEST_STORAGE_NETWORK`). Not committed. |
+| 2026-11-18 | Phase 2 university plan Step 2.23, first part (OD-56): calibration of window decisions (operating point in the window path, replay of windows, `family@role` in `calibrated_models`); lifecycle gates count window incidents on the address; the entity-path evaluation `ml/evaluation/level3e` with quota periods, `PERIOD_TOO_SMALL`, episodes per address and the frozen `v6` comparison; annex H written and frozen (`ml/experiments/level3e_freeze/manifest.json`, design `04fb69d7…`; refrozen before any run after a memory fix, see annex H §8). Unit suite 5,666 passed, 2 POSIX skips (new: `tests/unit/level3e` 9, `test_window_calibration.py` 5); mypy clean (848 files). The one TON_IoT run: `v7` `CALIBRATION_INFEASIBLE` in both arms; frozen `v6` on the same periods 6 of 12 episodes and 9.9 false incidents/day; insufficient sample. Diagnosis: CAL was two thirds attacks, all its high and critical alerts real; annex H amendment 1 (CAL review) for later datasets, refrozen (`8366ba94…`). Unit suite 5,670 passed. Not committed. |
+| 2026-11-17 | Phase 2 university plan Step 2.22, offline part (OD-55): window path costs measured without the database (`ml/experiments/sensor_cost.py`); a shared record budget and entity cap for window states (`FEATURE_GENERATOR_WINDOW_MAX_*`, two gauges); windows keyed by address (tested); sensor load matrix and drill runbook written, not run. Unit suite 5,647 passed (new: `test_window_budget.py` 4, `test_window_partitioning.py` 1); mypy clean (839 files). Not committed. |
 | 2026-11-17 | Phase 2 university plan Step 2.21-a: role models of feature set 5.0 (OD-54): range roles and the `set_range_roles` job, per-role Isolation Forest and Autoencoder training on entity windows with a declared fallback to the network's models, `model_versions.scope_role`, bundles with role models and scope fingerprint (`SCOPE_DEFINITION_CHANGED`), window fusion with role models (migration `f2c9a4e6b183`). Unit suite 5,635 passed. Integration not run (Docker stopped). Not committed. |
 | 2026-11-17 | Phase 2 university plan Step 2.21, second part: fusion of feature set 5.0 entity windows (`FUSION_INPUT=windows`, model-free, OD-53), window danger rules with second conditions and evidence-only rules, seasonal statistics `entity-seasonal-v1`, detection context entries and the `manage_context_entry` job, `SILENT` sensor gaps, behavior classes `beaconing` and `slow_burn` (migration `e4b8d1f6a372`). Unit suite 5,600 passed. Integration not run (Docker stopped). Not committed. |
 | 2026-11-17 | Phase 2 university plan Step 2.20: feature set 5.0 entity windows (OD-52, migration `c7e4a9d2f851`), daily entity profiles and the `build_profiles` job, tick cadence of the feature generator (`adis.features.windows`, opt-in). Streaming state 65–83 µs per record; live path equals the offline reference. Unit suite 5,511 passed. Integration not run (Docker stopped). Not committed. |

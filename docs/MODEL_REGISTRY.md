@@ -294,6 +294,11 @@ of the most specific assigned range containing it.
   The bundle id includes the role models and the fingerprint only when present, so earlier
   ids are unchanged. A network-level member may not be a role model. Activation switches
   the role models too: roles the new bundle lacks are retired.
-- **Not built yet.** The calibration of a bundle with role models is refused, so window
-  decisions reach `shadow` and never `enforcing`. Roles are assigned by the administrator
-  only; the automatic suggestion is the console's (Step 2.25).
+- **Calibration (Step 2.23).** A bundle with role models accepts a fusion calibration
+  measured with exactly its models: the network's families and each role model as
+  `family@role` (`calibrated_models_of`). The provider checks the same mapping when it
+  loads the bundle. A bundle without role models uses the earlier mapping unchanged.
+- **Not built yet.** The live control job that measures that calibration from a
+  network's stored windows, so a network's window decisions still reach `shadow` and
+  never `enforcing`. Roles are assigned by the administrator only; the automatic
+  suggestion is the console's (Step 2.25).

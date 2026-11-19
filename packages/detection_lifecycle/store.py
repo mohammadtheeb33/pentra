@@ -224,7 +224,11 @@ async def alerting(
     bundle_id: UUID | None,
     path: LevelPath,
 ) -> list[tuple[datetime, str, DetectionLevel]]:
-    """``(window_end, entity, level)`` of results at ``medium`` or above, in event order."""
+    """``(window_end, entity, level)`` of results at ``medium`` or above, in event order.
+
+    The entity is fusion's: an entity window's address (Step 2.23: its anchor event's
+    source may be the external peer), else the event's source or host.
+    """
     level = _level(path)
     rows = await session.execute(
         select(
@@ -232,6 +236,7 @@ async def alerting(
             SecurityEventRecord.src_ip,
             FeatureVectorRecord.host_id,
             level,
+            FeatureVectorRecord.window_trigger,
         )
         .select_from(AnomalyResultRecord)
         .join(FeatureVectorRecord, FeatureVectorRecord.id == AnomalyResultRecord.feature_vector_id)
@@ -240,8 +245,14 @@ async def alerting(
         .order_by(FeatureVectorRecord.window_end, FeatureVectorRecord.id)
     )
     return [
-        (at, entity_of(None if source is None else str(source), host), _ALERTING[value])
-        for at, source, host, value in rows
+        (
+            at,
+            host
+            if trigger is not None
+            else entity_of(None if source is None else str(source), host),
+            _ALERTING[value],
+        )
+        for at, source, host, value, trigger in rows
     ]
 
 

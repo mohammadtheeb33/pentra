@@ -1,0 +1,24 @@
+{
+  "label_free": {
+    "recall": null,
+    "false_incidents_per_day": null,
+    "networks_with_daily_rates": 0,
+    "comparison": {
+      "ton_iot": {
+        "v7_false_incidents": null,
+        "v6_false_incidents": 24
+      }
+    }
+  },
+  "benign_only": {
+    "recall": null,
+    "false_incidents_per_day": null,
+    "networks_with_daily_rates": 0,
+    "comparison": {
+      "ton_iot": {
+        "v7_false_incidents": null,
+        "v6_false_incidents": 24
+      }
+    }
+  }
+}

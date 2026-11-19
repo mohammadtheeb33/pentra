@@ -1,0 +1,54 @@
+{
+  "measured_at": "2026-11-17T17:45:35.573330+00:00",
+  "generator": [
+    {
+      "flows_per_minute": 10,
+      "records": 4200,
+      "ms_per_tick": 0.49,
+      "us_per_record": 49.0,
+      "bytes_per_held_record": 601,
+      "held_after_run": 1318
+    },
+    {
+      "flows_per_minute": 60,
+      "records": 25200,
+      "ms_per_tick": 2.329,
+      "us_per_record": 38.8,
+      "bytes_per_held_record": 535,
+      "held_after_run": 7943
+    },
+    {
+      "flows_per_minute": 240,
+      "records": 100800,
+      "ms_per_tick": 9.2,
+      "us_per_record": 38.3,
+      "bytes_per_held_record": 523,
+      "held_after_run": 31521
+    }
+  ],
+  "burst": {
+    "flows": 300000,
+    "seconds_total": 2.71,
+    "us_per_record": 9.0,
+    "held": 100000,
+    "limit": 100000,
+    "overflowed": true,
+    "ticks": 3
+  },
+  "fusion": {
+    "model_free": {
+      "mean_ms": 1.825,
+      "p50_ms": 1.702,
+      "p95_ms": 2.485,
+      "p99_ms": 3.173,
+      "decisions": 2000
+    },
+    "shadow_models": {
+      "mean_ms": 3.486,
+      "p50_ms": 3.32,
+      "p95_ms": 4.509,
+      "p99_ms": 5.662,
+      "decisions": 2000
+    }
+  }
+}

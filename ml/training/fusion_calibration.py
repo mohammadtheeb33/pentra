@@ -13,6 +13,11 @@ calibration period (``CAL``) of one network, for a candidate bundle's models:
 
 The artifact records the models it was measured with (``calibrated_models``), so a bundle
 can only pair it with exactly those (:class:`packages.model_registry.bundles.DetectorBundles`).
+
+Entity windows (feature set 5.0, ``weighted-mean-v7``, Step 2.23) are replayed the same
+way: their incidents belong to the address, and a bundle with role models names every
+role model in ``calibrated_models``
+(:func:`packages.fusion.calibration.calibrated_models_of`).
 """
 
 from collections import defaultdict
@@ -22,7 +27,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from packages.features import EventFeatureVector
+from packages.features.window_record import AnyFeatureVector, EntityWindowVector
 from packages.fusion.calibration import (
     LEVELS,
     BudgetLevel,
@@ -47,12 +52,24 @@ DEFAULT_GRID = tuple(index / 20 for index in range(21))
 
 @dataclass(frozen=True, slots=True)
 class CalibrationEntry:
-    """One clean vector, its event's source, its detector contributions and known-threat view."""
+    """One clean vector, its event's source, its detector contributions and known-threat view.
 
-    vector: EventFeatureVector
+    An entity window (feature set 5.0, Step 2.23) is calibrated like a per-event vector;
+    its incidents belong to its address (``host_id``), as in fusion, and ``source_ip`` is
+    not read.
+    """
+
+    vector: AnyFeatureVector
     source_ip: str | None
     signals: Mapping[DetectorName, Contribution]
     known: KnownInput | None = None
+
+    @property
+    def entity(self) -> str:
+        """The incident entity fusion gives this vector's alerts."""
+        if isinstance(self.vector, EntityWindowVector):
+            return self.vector.host_id
+        return entity_of(self.source_ip, self.vector.host_id)
 
 
 ORDER: list[str] = list(DETECTION_LEVELS)
@@ -72,26 +89,23 @@ def _previous(windows: list[Window], at: datetime, policy: FusionPolicy) -> tupl
     return tuple(kept[-settings.history_limit :])
 
 
-def replay(
+def decisions(
     entries: Sequence[CalibrationEntry],
     policy: FusionPolicy,
     *,
     network_id: UUID,
     bundle_id: UUID,
     baseline: NoveltyBaseline | None,
-    incidents: IncidentPolicy,
     point: OperatingPoint,
-    days: float,
-) -> tuple[dict[BudgetLevel, float], dict[BudgetLevel, float]]:
-    """Vector shares and incidents per day at or above each level, at ``point``."""
+) -> list[tuple[CalibrationEntry, DetectionLevel | None]]:
+    """Every entry's published level at ``point``, in event-time order (causal histories)."""
     levels_policy = policy.levels
     if levels_policy is None:
         raise ValueError("calibration needs a levelled weighted-mean-v6 policy")
     ordered = sorted(entries, key=lambda entry: (entry.vector.window_end, str(entry.vector.id)))
     history: dict[str, list[ScoreSample]] = defaultdict(list)
     windows: dict[str, list[Window]] = defaultdict(list)
-    alerts: dict[BudgetLevel, int] = dict.fromkeys(LEVELS, 0)
-    published: list[tuple[datetime, str, DetectionLevel | None]] = []
+    found: list[tuple[CalibrationEntry, DetectionLevel | None]] = []
     for entry in ordered:
         context = DecisionContext(
             network_id=network_id,
@@ -123,17 +137,31 @@ def replay(
                     alerted=result.corroboration.level in ("medium", "high", "critical"),
                 )
             )
-        for level in LEVELS:
-            alerts[level] += _at_least(result.detection_level, level)
-        published.append(
-            (
-                entry.vector.window_end,
-                entity_of(entry.source_ip, entry.vector.host_id),
-                result.detection_level,
-            )
-        )
+        found.append((entry, result.detection_level))
+    return found
+
+
+def replay(
+    entries: Sequence[CalibrationEntry],
+    policy: FusionPolicy,
+    *,
+    network_id: UUID,
+    bundle_id: UUID,
+    baseline: NoveltyBaseline | None,
+    incidents: IncidentPolicy,
+    point: OperatingPoint,
+    days: float,
+) -> tuple[dict[BudgetLevel, float], dict[BudgetLevel, float]]:
+    """Vector shares and incidents per day at or above each level, at ``point``."""
+    decided = decisions(
+        entries, policy, network_id=network_id, bundle_id=bundle_id, baseline=baseline, point=point
+    )
+    alerts: dict[BudgetLevel, int] = {
+        level: sum(_at_least(found, level) for _, found in decided) for level in LEVELS
+    }
+    published = [(entry.vector.window_end, entry.entity, found) for entry, found in decided]
     spans = incident_spans(published, incidents, network_id=network_id)
-    shares = {level: alerts[level] / max(1, len(ordered)) for level in LEVELS}
+    shares = {level: alerts[level] / max(1, len(decided)) for level in LEVELS}
     per_day = {
         level: sum(_at_least(span.level, level) for span in spans) / days for level in LEVELS
     }

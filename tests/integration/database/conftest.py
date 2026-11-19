@@ -78,6 +78,8 @@ async def migrated_database(database: Database) -> Database:
                 "TRUNCATE adis.audit_log, adis.control_jobs, adis.network_detection_events, "
                 "adis.detection_activity_members, adis.detection_activities, "
                 "adis.detection_incidents, "
+                "adis.detector_bundle_roles, adis.detection_context_entries, adis.sensor_gaps, "
+                "adis.entity_daily_profiles, adis.profile_snapshots, "
                 "adis.network_active_bundles, adis.detector_bundles, adis.feature_state_gaps, "
                 "adis.network_profiles, "
                 "adis.control_workers, adis.workspace_members, adis.workspaces, "

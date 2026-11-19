@@ -1,0 +1,252 @@
+{
+  "network": "ton_iot",
+  "unreadable_rows": 871,
+  "windows": {
+    "network": "ton_iot",
+    "invalid": 0,
+    "out_of_scope": 48228,
+    "flows": 20705628,
+    "entities": 357,
+    "kept_entities": 357,
+    "sampled": false,
+    "windows": 95488,
+    "incomplete_windows": 0,
+    "labels": {
+      "0": 49148,
+      "1": 46340
+    },
+    "window_seconds": 6617.3,
+    "periods": {
+      "method": "quota",
+      "embargo_seconds": 46783.2,
+      "counts": {
+        "train": 47744,
+        "cal": 7303,
+        "test": 24316
+      },
+      "bounds": {
+        "train": [
+          "2019-04-02T09:46:00+00:00",
+          "2019-04-25T08:06:00+00:00"
+        ],
+        "cal": [
+          "2019-04-25T21:05:43.200000+00:00",
+          "2019-04-26T15:35:00+00:00"
+        ],
+        "test": [
+          "2019-04-27T04:34:43.200000+00:00",
+          "2019-04-29T14:46:01+00:00"
+        ]
+      }
+    }
+  },
+  "arms": {
+    "label_free": {
+      "arm": "label_free",
+      "error": "CalibrationInfeasibleError: no grid point meets every budget; at the strictest point vector shares {'medium': 0.0027386005751061206, 'high': 0.0023278104888402027, 'critical': 0.0019170204025742846} and incidents/day {'medium': 3.8944180008654263, 'high': 2.5962786672436176, 'critical': 2.5962786672436176}"
+    },
+    "benign_only": {
+      "arm": "benign_only",
+      "error": "CalibrationInfeasibleError: no grid point meets every budget; at the strictest point vector shares {'medium': 0.0027386005751061206, 'high': 0.0023278104888402027, 'critical': 0.0019170204025742846} and incidents/day {'medium': 3.8944180008654263, 'high': 2.5962786672436176, 'critical': 2.5962786672436176}"
+    }
+  },
+  "v6_sensor_scope": {
+    "flows": 20705628,
+    "stride": 1036,
+    "arms": {
+      "label_free": {
+        "test_days": 2.424511574074074,
+        "episodes": 12,
+        "episodes_detected": 6,
+        "families": {
+          "xss": {
+            "detected": 2,
+            "total": 4
+          },
+          "ransomware": {
+            "detected": 4,
+            "total": 4
+          },
+          "backdoor": {
+            "detected": 0,
+            "total": 2
+          },
+          "mitm": {
+            "detected": 0,
+            "total": 2
+          }
+        },
+        "incidents": 33,
+        "false_incidents": 24,
+        "false_incidents_per_day": 9.898900981392778,
+        "false_high_incidents_per_day": 6.186813113370486,
+        "benign_vectors": 269,
+        "benign_medium_share": 0.2342007434944238,
+        "benign_high_share": 0.11895910780669144,
+        "attacked_entities": 9,
+        "non_malicious_alert_drivers": {
+          "danger:INBOUND_SCAN": 60,
+          "danger:EXFILTRATION": 3
+        },
+        "arm": "label_free",
+        "demoted_rules": [
+          "CONNECTION_FLOOD",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ],
+        "first_refusal": "no grid point meets every budget; at the strictest point vector shares {'medium': 0.981215027977618, 'high': 0.473621103117506, 'critical': 0.06914468425259793} and incidents/day {'medium': 44.1367373431415, 'high': 29.857204673301602, 'critical': 16.875811337083515}",
+        "cal_incomplete": 0,
+        "test_incomplete": 0,
+        "seconds": {
+          "train": 8.9,
+          "cal_decisions": 34.8,
+          "calibration": 647.1,
+          "test_decisions": 51.5
+        },
+        "fit_rows": 8393,
+        "train_clean_vectors": 8393,
+        "cleaning": {
+          "excluded_share": 0.0017840152235965748,
+          "by_rule": {
+            "EXFILTRATION": 15
+          },
+          "rules_not_excluding": [
+            "CONNECTION_FLOOD",
+            "HOST_SWEEP",
+            "PORT_SCAN"
+          ],
+          "overridden_stops": [
+            "SLOT_UNCOVERED"
+          ]
+        },
+        "cal_vectors": 2502,
+        "test_vectors": 2880,
+        "operating_point": {
+          "scale": 0.35,
+          "novelty_scale_max": 4.0,
+          "anomaly_shift_max": 0.3,
+          "known_margin_max": 0.5,
+          "demoted_rules": [
+            "CONNECTION_FLOOD",
+            "HOST_SWEEP",
+            "PORT_SCAN"
+          ]
+        },
+        "if_test": {
+          "count": 2502,
+          "threshold": 0.5,
+          "score_min": 0.3462106420353393,
+          "score_max": 0.4906211405621931,
+          "score_mean": 0.4417912051788856,
+          "score_std": 0.020423838097080784,
+          "score_p50": 0.4438550029711664,
+          "score_p95": 0.475717063418344,
+          "predicted_anomaly_ratio": 0.0,
+          "threshold_ratios": {
+            "0.25": 1.0,
+            "0.5": 0.0,
+            "0.75": 0.0
+          },
+          "labeled": null,
+          "labels_note": "no ground-truth labels available; supervised metrics not computed"
+        }
+      },
+      "benign_only": {
+        "test_days": 2.424511574074074,
+        "episodes": 12,
+        "episodes_detected": 6,
+        "families": {
+          "xss": {
+            "detected": 2,
+            "total": 4
+          },
+          "ransomware": {
+            "detected": 4,
+            "total": 4
+          },
+          "backdoor": {
+            "detected": 0,
+            "total": 2
+          },
+          "mitm": {
+            "detected": 0,
+            "total": 2
+          }
+        },
+        "incidents": 33,
+        "false_incidents": 24,
+        "false_incidents_per_day": 9.898900981392778,
+        "false_high_incidents_per_day": 6.186813113370486,
+        "benign_vectors": 269,
+        "benign_medium_share": 0.2342007434944238,
+        "benign_high_share": 0.11895910780669144,
+        "attacked_entities": 9,
+        "non_malicious_alert_drivers": {
+          "danger:INBOUND_SCAN": 60,
+          "danger:EXFILTRATION": 3
+        },
+        "arm": "benign_only",
+        "demoted_rules": [
+          "CONNECTION_FLOOD",
+          "HOST_SWEEP",
+          "PORT_SCAN"
+        ],
+        "first_refusal": "no grid point meets every budget; at the strictest point vector shares {'medium': 0.981215027977618, 'high': 0.473621103117506, 'critical': 0.06914468425259793} and incidents/day {'medium': 44.1367373431415, 'high': 29.857204673301602, 'critical': 16.875811337083515}",
+        "cal_incomplete": 0,
+        "test_incomplete": 0,
+        "seconds": {
+          "train": 1.7,
+          "cal_decisions": 35.0,
+          "calibration": 646.4,
+          "test_decisions": 51.5
+        },
+        "fit_rows": 344,
+        "train_clean_vectors": 344,
+        "cleaning": {
+          "excluded_share": 0.0,
+          "by_rule": {},
+          "rules_not_excluding": [
+            "CONNECTION_FLOOD",
+            "HOST_SWEEP",
+            "PORT_SCAN"
+          ],
+          "overridden_stops": [
+            "SLOT_UNCOVERED"
+          ]
+        },
+        "cal_vectors": 2502,
+        "test_vectors": 2880,
+        "operating_point": {
+          "scale": 0.4,
+          "novelty_scale_max": 4.0,
+          "anomaly_shift_max": 0.3,
+          "known_margin_max": 0.5,
+          "demoted_rules": [
+            "CONNECTION_FLOOD",
+            "HOST_SWEEP",
+            "PORT_SCAN"
+          ]
+        },
+        "if_test": {
+          "count": 2502,
+          "threshold": 0.5,
+          "score_min": 0.35124650421519943,
+          "score_max": 0.497757548709187,
+          "score_mean": 0.44821734970314336,
+          "score_std": 0.020720916295590284,
+          "score_p50": 0.45031116679577826,
+          "score_p95": 0.4826366819312204,
+          "predicted_anomaly_ratio": 0.0,
+          "threshold_ratios": {
+            "0.25": 1.0,
+            "0.5": 0.0,
+            "0.75": 0.0
+          },
+          "labeled": null,
+          "labels_note": "no ground-truth labels available; supervised metrics not computed"
+        }
+      }
+    }
+  },
+  "seconds": 12043.2
+}

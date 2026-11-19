@@ -898,9 +898,9 @@ class FeatureGeneratorSettings(ADISSettings):
     feature_generator_entity_max_records: Annotated[int, Field(ge=1_000, le=10_000_000)] = 100_000
     """Records one entity's window state holds (an hour of flows, six hours of beaconing
     candidates); beyond it the windows are incomplete (``window_state_complete = 0``)."""
-    feature_generator_window_max_records: Annotated[
-        int, Field(ge=10_000, le=500_000_000)
-    ] = 10_000_000
+    feature_generator_window_max_records: Annotated[int, Field(ge=10_000, le=500_000_000)] = (
+        10_000_000
+    )
     """Records every entity window state of the process holds together (Step 2.22): about
     530 bytes each (ml/experiments/sensor_cost.py), so the default is about 5.3 GB. Beyond
     it records are dropped and windows are incomplete. Size it to an hour of flow views."""

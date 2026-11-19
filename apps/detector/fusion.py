@@ -330,9 +330,10 @@ class FusionRuntime:
         corroboration, accumulated risk and context entries. The models are the network's
         feature set 5.0 bundle (Step 2.21-a): outside ``learning``, the Isolation Forest
         and Autoencoder of the window's role (or the network's, for an address without a
-        trained role) score it. Without such a bundle the network is ``learning`` for
-        windows and the models abstain. A bundle trained for other ranges or roles never
-        enforces (``SCOPE_DEFINITION_CHANGED``). An incomplete window (overflow) keeps
+        trained role) score it, at the bundle's calibrated operating point (Step 2.23;
+        uncalibrated, ``enforcing`` decides as shadow). Without such a bundle the network
+        is ``learning`` for windows and the models abstain. A bundle trained for other
+        ranges or roles never enforces (``SCOPE_DEFINITION_CHANGED``). An incomplete window (overflow) keeps
         only its danger evidence, as an incomplete per-event vector does.
         """
         started = time.perf_counter()
@@ -401,6 +402,8 @@ class FusionRuntime:
             network_id=scope.network_id,
             requested_mode="learning" if snapshot is None else snapshot.mode,  # type: ignore[arg-type]
             bundle_id=None if snapshot is None else snapshot.bundle_id,
+            calibration_id=None if snapshot is None else snapshot.calibration_id,
+            operating_point=None if snapshot is None else snapshot.operating_point,
             critical_verified=snapshot is not None and snapshot.critical_verified,
             scope_changed=snapshot is not None and snapshot.scope_changed,
             state_complete=complete,

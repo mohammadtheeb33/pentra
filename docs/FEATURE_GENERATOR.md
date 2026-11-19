@@ -135,6 +135,13 @@ produces feature set 5.0 window vectors ([FEATURES.md](FEATURES.md#feature-set-5
   further back, compacted after every tick, and dropped after
   `FEATURE_GENERATOR_IDLE_HOST_SECONDS` without records. Beyond
   `FEATURE_GENERATOR_ENTITY_MAX_RECORDS` records the windows are incomplete.
+- **Bounded memory** (Step 2.22). Every state and the records buffered before an
+  entity's first tick share one budget, `FEATURE_GENERATOR_WINDOW_MAX_RECORDS` (about
+  530 bytes per record): beyond it a record is dropped like one beyond an entity's own
+  limit, and the windows that may read it are incomplete. Compaction and dropped
+  entities return their records. At most `FEATURE_GENERATOR_WINDOW_MAX_ENTITIES`
+  entities are held; records of further new entities are refused (`refused_entities`)
+  and rebuilt from their stored events once there is room.
 - **Storage and publication.** The closed ticks' vectors are stored in `feature_vectors`
   (`window_trigger = 'tick'`) and published to `adis.features.windows` in one transaction
   per batch; a recomputed vector that differs is a conflict (logged, stored one kept). A
@@ -148,7 +155,7 @@ produces feature set 5.0 window vectors ([FEATURES.md](FEATURES.md#feature-set-5
   built inside that interval is seen late: vectors meanwhile have `profile_complete = 0`
   where the offline path, reading `built_at`, gives 1 (a counted conflict on recompute).
 - Not built yet: the early `burst` trigger (a vector before the tick closes for a flagrant
-  entity) and fusion's consumption of `adis.features.windows` (Step 2.21).
+  entity).
 
 ## Rolling statistics
 

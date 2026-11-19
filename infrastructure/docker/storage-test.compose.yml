@@ -1,5 +1,7 @@
 # Optional disposable Storage fidelity harness. See docs/MODEL_REGISTRY.md.
-# Requires the existing supabase-db-test service on adis_default.
+# Requires the existing supabase-db-test service on adis_default, or on the network named by
+# TEST_STORAGE_NETWORK (for example adis-test_default when the test services run under
+# COMPOSE_PROJECT_NAME=adis-test, apart from a running live stack).
 name: adis-storage-test
 services:
   storage:
@@ -33,6 +35,6 @@ services:
 networks:
   adis:
     external: true
-    name: adis_default
+    name: ${TEST_STORAGE_NETWORK:-adis_default}
 volumes:
   artifacts:

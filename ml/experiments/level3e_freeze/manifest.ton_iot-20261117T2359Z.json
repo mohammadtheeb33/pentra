@@ -1,0 +1,37 @@
+{
+  "annex": "H (docs/PHASE2_DEV_PREREGISTRATION.md)",
+  "code": {
+    "apps/detector/fusion.py": "9fcb25f9f986e6cc3fe04811586ee1e50385da82c6dded295f2c0f241da56d62",
+    "ml/evaluation/detection/windows_v5.py": "9bf14ebcee1e4e9a0ee0e98d10cfc66f97b707df87f365dc54a6478b040320f4",
+    "ml/evaluation/level3/flows.py": "a5c12b237894b4624113c811686602ebe0525c368006a2f8f23e9dfd6f037afd",
+    "ml/evaluation/level3/pipeline.py": "32ec79731090bd15ee1015e12b296dd7b683dc234ad3e10b5a867a8a2eefd475",
+    "ml/evaluation/level3e/__init__.py": "e35129be870432e5e7286382727acaf457043f602553e0bd17b9b282b80f16e8",
+    "ml/evaluation/level3e/__main__.py": "2257c51e8f9c4cfbe0e0663b068ceae1a5b084dca0b74386998e00f786fdebeb",
+    "ml/evaluation/level3e/freeze.py": "e0c70ecd2f704e2787b4dd411132a108d509d9b1d3605689ada3490391dadfd9",
+    "ml/evaluation/level3e/pipeline.py": "79f3be641589c38b892496306de7263f812e379854470fccd4649d6862bf2bf8",
+    "ml/evaluation/level3e/protocol.py": "03e9242a1a178b941a23e81f955f153fa9d0a1016c0c1dc6e0ebb670e91ab8e0",
+    "ml/training/fusion_calibration.py": "a5a22bd1ca3ad71ed06fc312cf422b052511c11e2ca308dfd5671ce299f89f92",
+    "packages/features/entity.py": "50d2a19be0e36a90cf0632bf92acbc8cc9a4cc53a1a70bd595a40f502c68c31a",
+    "packages/features/window_state.py": "20497e2b0a00fb8edabbf97e379fa64051fbeef7c6e0cae2526ccc43818090e2",
+    "packages/features/windows.py": "e888c683b0d12e7e63cc3063ffeb6780fcdf19e08664dd94844922d216e0e44e",
+    "packages/fusion/corroboration.py": "105fce547c6feff055176712286270c31eec0fb793cd8f93d81dfb3db7f727b5",
+    "packages/fusion/danger.py": "97e3df5d5bcf69350560de02681fb681dc5f0e72756f5f4f2aa555c51ef9dd5f",
+    "packages/fusion/engine.py": "bfd9ecf81e49ca61695d6519b993c2076e9c4e3c8a0fda2f0d3a4e2edceb7403",
+    "packages/fusion/incidents.py": "2bb25fb91a3d9d4cbf165188780222731a1066ae852ecb0c30e24fadab8fe1a1",
+    "packages/fusion/network.py": "875366067645428364d8f733ec9f465fd2b5e7792b62d94fa401f79ce1002209",
+    "packages/statistical/seasonal.py": "4391b4d53dd73615a5f72b0d7cac245e9fee7a35c3b97c38334c42bb9258557e"
+  },
+  "design_sha256": "04fb69d76bb89562888fc6cc68a3cbb3b99094fcaac7ce9dbde1c92488f164cc",
+  "frozen_at": "2026-11-17T23:59:36.226905+00:00",
+  "fusion_version": "v1:ef894794de661a3ee2a21358c616c201a7939e4c2f60a794656659354924a848",
+  "parts": {
+    "autoencoder": "d2ed43fe17850451b5935aba148465084e21e27dd31605896797ee8723b0e062",
+    "calibration": "29cd44b4ee88b2f413b77fe7f1f5bc27da3cab4a51f80d851294a87eaf6f37bb",
+    "features_5_0": "518ccc2def9cedd7091af599995b139236c5bea97286a1bad6b707178646eddb",
+    "fusion_policy_v7_windows": "cbba4bca650f9c75d187bae6ef09a6e4a6e3368ccf4871b58a16bb340a6dc993",
+    "isolation_forest": "037cfbf840212fbc640d1a5d67b6e182865892cea659bfb84a623e5d36966387",
+    "protocol": "16bda99c113ba6d0ab1682093660ac230452e37dc0aa5dfbb2fd05085ff21701",
+    "seasonal": "3549978dec4b8ddb790fc6ec90230ca0c5e87839f80df0a4473da07f39df1a6c",
+    "window_danger_rules": "ead919c187ba99c240c5cbf93dbe23f584694210d91a23ea9f0fd167e095bd98"
+  }
+}

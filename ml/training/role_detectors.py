@@ -360,6 +360,8 @@ async def train_window_detectors(
         "bundle_id": str(bundle.id),
         "next_steps": [
             "activate_detector_bundle: the network's windows are decided in shadow",
-            "enforcing needs a calibration of window decisions, which is not built yet",
+            "enforcing needs a calibration of window decisions: the bundle accepts one "
+            "measured with every role model, but the live calibration job of windows is "
+            "not built yet",
         ],
     }

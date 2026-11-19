@@ -416,6 +416,21 @@ migrations. Never point it at staging or production.
   make test-integration
   ```
 
+- **Beside a running live stack** (the `adis` project's containers up): run the test
+  services under their own project and network, so the live services never see the test
+  broker as `kafka`:
+
+  ```bash
+  COMPOSE_PROJECT_NAME=adis-test docker compose --profile test up -d --wait kafka postgres-test redis
+  export TEST_KAFKA_CONTAINER=adis-test-kafka-1 TEST_DATABASE_CONTAINER=adis-test-postgres-test-1 TEST_REDIS_CONTAINER=adis-test-redis-1
+  ```
+
+  For the Storage harness under that project, also set
+  `TEST_STORAGE_NETWORK=adis-test_default`. On Windows, Hyper-V may reserve the default
+  test ports (55432–55434; see `netsh interface ipv4 show excludedportrange
+  protocol=tcp`): then set `TEST_POSTGRES_HOST_PORT`, `TEST_SUPABASE_DB_HOST_PORT` and
+  `TEST_STORAGE_HOST_PORT` to free ports and use them in `TEST_DATABASE_URL`.
+
 - **Against local Supabase:**
   `TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@127.0.0.1:54322/postgres`.
 
@@ -1479,6 +1494,32 @@ acceptance gates (`--gates` JSON, strict defaults). Passing makes the version a
 candidate; failing marks it failed. `--report-only` changes nothing. Exit codes: 0
 eligible, 1 not eligible, 2 error. Nothing is activated. It needs the registry settings
 and adds no environment variables. See [POLICY_EVALUATION.md](POLICY_EVALUATION.md).
+
+## Training-contamination experiment (development only)
+
+`python -m ml.evaluation.contamination <cidds|ctu13|ton_iot> --out DIR` measures what
+attacks inside the training data cost the window detectors, and what each label-free
+cleaning recovers (`ml/evaluation/contamination/experiment.py`). It runs on **visible**
+datasets only, never on an independent one: CIDDS-001, CTU-13, and TON_IoT after its one
+annex-H run.
+
+- **Data:** the level-3e window pass and its periods. TRAIN's benign windows are the
+  clean base, CAL validates, TEST measures.
+- **Contamination:** TRAIN's malicious windows are added to shares `--rates` (default
+  0, 1, 5, 20 and 50 %).
+- **Cleaning** (`--methods`): `none`, `rules` (the level-raising window rules),
+  `entity_cap` (at most 2 % of the set per address), `self_clean` (fit, drop the 2 %
+  most anomalous, refit, twice), and `all`.
+- **Models** (`--families`): the system's Isolation Forest and Autoencoder trainers.
+- **Measures on TEST:** ROC AUC overall and per family, recall at a 1 % false positive
+  rate, the training set's residual malicious share, and the benign windows the
+  cleaning removed.
+- `--windows-cache FILE` (one network) keeps the windows of a first run in a pickle so
+  later experiments skip the pass; load only a file this command wrote.
+
+A window is labelled malicious for the hour after a malicious flow of its address (annex
+H-d), so part of the "malicious" windows carry no attack in their short windows. The
+residual rate is therefore an upper bound of the attack still visible to the models.
 
 ## Threat clustering
 

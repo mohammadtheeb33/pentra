@@ -439,11 +439,24 @@ Fields left at their defaults (`and_feature`, `and_min`, `evidence_only`, `floor
 serialized. The rules, results and versions of every earlier algorithm are therefore
 unchanged.
 
+**Calibration of window decisions (Step 2.23).** A window is decided at the operating
+point of its network's feature set 5.0 bundle, as a per-event vector is under `v6`:
+- the window path passes the bundle's calibration and operating point to the decision;
+- without a calibration, `enforcing` still decides as shadow (`BUNDLE_UNCALIBRATED`);
+- the joint calibration replays windows like per-event vectors
+  (`ml/training/fusion_calibration.py`), with their incidents on the address;
+- a calibration of a bundle with role models names every role model as `family@role` in
+  `calibrated_models` (`packages.fusion.calibration.calibrated_models_of`), and the bundle
+  and the provider accept it only for exactly those models.
+
+The offline evaluation calibrates windows this way (`ml/evaluation/level3e`, annex H).
+
 Not built yet:
-- the calibration of window decisions;
+- the live control job that calibrates a network's windows from its stored CAL results;
 - promotion of evidence-only rules once a calibration has validated them.
 
-Until then window decisions are evidence for review and do not enforce.
+Until the live job exists, a network's window decisions are evidence for review and do
+not enforce.
 
 ## Explainability and confidence
 

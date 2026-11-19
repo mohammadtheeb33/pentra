@@ -50,6 +50,7 @@ from packages.database.models.control import DETECTION_MODES
 from packages.database.models.detection_scope import ROLE_FAMILIES
 from packages.database.repositories.model_versions import ModelVersionRepository, snapshot
 from packages.features.roles import scope_fingerprint
+from packages.fusion.calibration import calibrated_models_of
 from packages.model_registry.domain import AuditContext, ModelKey, ModelVersion
 from packages.model_registry.errors import (
     InvalidTransitionError,
@@ -225,14 +226,12 @@ class DetectorBundles:
 
         ``roles`` adds role models (Step 2.21-a) and needs ``scope``: the network's
         ``cidrs`` and ``range_roles`` they were trained with. ``feature_set``, when given,
-        must be every model's. A calibration of a bundle with role models is refused (it
-        is not built yet).
+        must be every model's. A calibration of a bundle with role models must have been
+        measured with every role model too (``family@role``, Step 2.23).
         """
         roles = roles or {}
         if roles and scope is None:
             raise BundleError("role models need the scope they were trained with")
-        if roles and CALIBRATION in members:
-            raise BundleError("the calibration of role models is not supported yet")
         unknown = sorted(set(members) - set(FAMILIES))
         if unknown:
             raise BundleError(f"unknown bundle families: {', '.join(unknown)}")
@@ -289,11 +288,14 @@ class DetectorBundles:
         }
         if CALIBRATION in versions:
             measured = versions[CALIBRATION].metadata.get(CALIBRATED_MODELS)
-            expected = {
-                family: str(version.id)
-                for family, version in versions.items()
-                if family != CALIBRATION
-            }
+            expected = calibrated_models_of(
+                {
+                    family: version.id
+                    for family, version in versions.items()
+                    if family != CALIBRATION
+                },
+                role_ids,
+            )
             if measured != expected:
                 raise BundleError("the calibration was measured with other models than these")
         ids = {family: version.id for family, version in versions.items()}

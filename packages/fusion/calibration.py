@@ -73,7 +73,8 @@ class FusionCalibration(BaseModel):
     format: Literal["adis-fusion-calibration-v1"] = CALIBRATION_FORMAT
     network_id: UUID
     calibrated_models: dict[str, str]
-    """Family → registry version id of the models it was measured with."""
+    """Family → registry version id of the models it was measured with; a role model is
+    ``family@role`` (:func:`calibrated_models_of`)."""
     operating_point: OperatingPoint
     pick: Literal["most_sensitive", "strictest"]
     budgets: Budgets
@@ -95,6 +96,20 @@ class FusionCalibration(BaseModel):
         """Content address of the artifact."""
         encoded = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def calibrated_models_of(
+    members: Mapping[str, object], roles: Mapping[str, Mapping[str, object]] | None = None
+) -> dict[str, str]:
+    """A bundle's ``calibrated_models``: each family's version, and ``family@role`` per role.
+
+    A calibration is valid only for exactly these models (Step 2.23). Without role models
+    the mapping is the one used before (family → version id).
+    """
+    found = {family: str(version) for family, version in members.items()}
+    for role, models in (roles or {}).items():
+        found |= {f"{family}@{role}": str(version) for family, version in models.items()}
+    return found
 
 
 Measure = Callable[[float], tuple[Mapping[BudgetLevel, float], Mapping[BudgetLevel, float]]]
